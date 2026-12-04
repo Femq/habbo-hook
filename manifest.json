@@ -1,0 +1,138 @@
+{
+  "manifest_version": 3,
+  "name": "Hook Packet Tools",
+  "version": "1.0.0",
+  "description": "Packet log, composer, plugins and tools for the Habbo HTML5 client. Runs locally and collects no data.",
+  "minimum_chrome_version": "111",
+  "icons": {
+    "16": "icons/icon16.png",
+    "32": "icons/icon32.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "permissions": [
+    "declarativeNetRequest"
+  ],
+  "declarative_net_request": {
+    "rule_resources": [
+      {
+        "id": "block_original_launcher",
+        "enabled": true,
+        "path": "rules.json"
+      }
+    ]
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://www.habbo.com/client/*",
+        "https://www.habbo.fi/client/*",
+        "https://www.habbo.com.br/client/*",
+        "https://www.habbo.es/client/*",
+        "https://www.habbo.de/client/*",
+        "https://www.habbo.fr/client/*",
+        "https://www.habbo.it/client/*",
+        "https://www.habbo.nl/client/*",
+        "https://www.habbo.com.tr/client/*"
+      ],
+      "js": [
+        "core/patcher.js",
+        "core/fallback.js",
+        "core/hook.js",
+        "core/notify.js",
+        "core/launch.js",
+        "data/names128.js",
+        "data/names133.js",
+        "data/names134.js",
+        "data/shapes.js",
+        "data/namesauto.js",
+        "core/adapt.js",
+        "data/decode.js",
+        "data/summaries.js",
+        "core/state.js",
+        "data/composer.js",
+        "data/hab.js",
+        "ui/habedit.js",
+        "ui/imgedit.js",
+        "ui/codeedit.js",
+        "ui/theme.js",
+        "ui/themelive.js",
+        "ui/themeedit.js",
+        "ui/habindex.js",
+        "ui/debug.js",
+        "ui/dialog.js",
+        "ui/popmirror.js",
+        "ui/ui.js",
+        "core/chatcmd.js",
+        "plugins/runtime.js",
+        "plugins/store.js",
+        "plugins/builtin/load.js",
+        "core/loader.js"
+      ],
+      "run_at": "document_start",
+      "world": "MAIN",
+      "all_frames": true,
+      "exclude_matches": [
+        "https://www.habbo.com/client/*/conversion-tracking*",
+        "https://www.habbo.com/client/conversion-tracking*",
+        "https://www.habbo.fi/client/*/conversion-tracking*",
+        "https://www.habbo.fi/client/conversion-tracking*",
+        "https://www.habbo.com.br/client/*/conversion-tracking*",
+        "https://www.habbo.com.br/client/conversion-tracking*",
+        "https://www.habbo.es/client/*/conversion-tracking*",
+        "https://www.habbo.es/client/conversion-tracking*",
+        "https://www.habbo.de/client/*/conversion-tracking*",
+        "https://www.habbo.de/client/conversion-tracking*",
+        "https://www.habbo.fr/client/*/conversion-tracking*",
+        "https://www.habbo.fr/client/conversion-tracking*",
+        "https://www.habbo.it/client/*/conversion-tracking*",
+        "https://www.habbo.it/client/conversion-tracking*",
+        "https://www.habbo.nl/client/*/conversion-tracking*",
+        "https://www.habbo.nl/client/conversion-tracking*",
+        "https://www.habbo.com.tr/client/*/conversion-tracking*",
+        "https://www.habbo.com.tr/client/conversion-tracking*"
+      ]
+    },
+    {
+      "matches": [
+        "https://www.habbo.com/client/*",
+        "https://www.habbo.fi/client/*",
+        "https://www.habbo.com.br/client/*",
+        "https://www.habbo.es/client/*",
+        "https://www.habbo.de/client/*",
+        "https://www.habbo.fr/client/*",
+        "https://www.habbo.it/client/*",
+        "https://www.habbo.nl/client/*",
+        "https://www.habbo.com.tr/client/*"
+      ],
+      "js": [
+        "core/bridge.js"
+      ],
+      "run_at": "document_start",
+      "all_frames": true,
+      "exclude_matches": [
+        "https://www.habbo.com/client/*/conversion-tracking*",
+        "https://www.habbo.com/client/conversion-tracking*",
+        "https://www.habbo.fi/client/*/conversion-tracking*",
+        "https://www.habbo.fi/client/conversion-tracking*",
+        "https://www.habbo.com.br/client/*/conversion-tracking*",
+        "https://www.habbo.com.br/client/conversion-tracking*",
+        "https://www.habbo.es/client/*/conversion-tracking*",
+        "https://www.habbo.es/client/conversion-tracking*",
+        "https://www.habbo.de/client/*/conversion-tracking*",
+        "https://www.habbo.de/client/conversion-tracking*",
+        "https://www.habbo.fr/client/*/conversion-tracking*",
+        "https://www.habbo.fr/client/conversion-tracking*",
+        "https://www.habbo.it/client/*/conversion-tracking*",
+        "https://www.habbo.it/client/conversion-tracking*",
+        "https://www.habbo.nl/client/*/conversion-tracking*",
+        "https://www.habbo.nl/client/conversion-tracking*",
+        "https://www.habbo.com.tr/client/*/conversion-tracking*",
+        "https://www.habbo.com.tr/client/conversion-tracking*"
+      ]
+    }
+  ],
+  "background": {
+    "service_worker": "background.js"
+  }
+}

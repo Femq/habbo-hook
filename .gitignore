@@ -1,0 +1,14 @@
+node_modules/
+*.zip
+.DS_Store
+dist/
+build/
+out/
+*.log
+
+habbo-hook-extension/
+
+# Builtin plugin sources stay private; public tree ships .hook + generated load.js only.
+plugins/builtin/*.js
+!plugins/builtin/load.js
+

@@ -1,0 +1,1298 @@
+(() => {
+  if (globalThis.__habboPlugins) return;
+  const H = globalThis.__habboHook, D = globalThis.__habboDecode, ST = globalThis.__habboState;
+  const host = () => (globalThis.__habboHookUI && globalThis.__habboHookUI.host) || null;
+  const API_VERSION = 4, MAX_SIZE = 512 * 1024, MAX_KV = 4 * 1024 * 1024;
+  const ID_RE = /^[a-z0-9][a-z0-9._-]{1,62}$/;
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+  // ---------- format ----------
+  function parsePlugin(text) {
+    text = String(text || '').replace(/^\uFEFF/, '');
+    if (text.length > MAX_SIZE) throw new Error(`plugin file is too big (${Math.round(text.length / 1024)} kB, limit ${MAX_SIZE / 1024} kB)`);
+    const m = /^[ \t]*\/\/[ \t]*==HabboPlugin==[ \t]*\r?\n([\s\S]*?)^[ \t]*\/\/[ \t]*==\/HabboPlugin==[ \t]*$/m.exec(text);
+    if (!m) throw new Error('not a Habbo plugin: the file needs a "// ==HabboPlugin==" … "// ==/HabboPlugin==" header (see PLUGINS.md)');
+    const meta = {};
+    for (const line of m[1].split(/\r?\n/)) {
+      const x = /^[ \t]*\/\/[ \t]*@([A-Za-z]+)[ \t]+(.*?)[ \t]*$/.exec(line); if (!x) continue;
+      meta[x[1].toLowerCase()] = x[2];
+    }
+    if (!meta.id || !ID_RE.test(meta.id)) throw new Error('@id is missing or invalid (use 2-63 chars: a-z 0-9 . _ -)');
+    if (!meta.name) throw new Error('@name is missing');
+    if (!meta.version) throw new Error('@version is missing');
+    if (meta.api && Number(meta.api) > API_VERSION) throw new Error(`this plugin needs plugin API ${meta.api}; this extension has API ${API_VERSION}`);
+    const body = text.slice(m.index + m[0].length);
+    const list = v => String(v || '').split(/[\s,]+/).map(x => x.trim()).filter(Boolean).slice(0, 200);
+    return { meta: { id: meta.id, name: meta.name.slice(0, 60), version: meta.version.slice(0, 20), author: (meta.author || 'unknown').slice(0, 60), description: (meta.description || '').slice(0, 300), api: Number(meta.api || 1),
+      permissions: list(meta.permissions).map(x => x.toLowerCase()), sends: list(meta.sends), injects: list(meta.injects) }, body, source: text };
+  }
+
+  // ---------- .hook container ----------
+  // A .hook file is a compressed plugin: "HOOK/1 {json id/version/api}\n<base64 deflate-raw source>".
+  // It only deters casual reading; page code is always recoverable. The source runs through the exact .js path.
+  const isHook = t => /^HOOK\/1[ \t]/.test(t);
+  function b64ToU8(b64) { const s = atob(String(b64).replace(/\s+/g, '')); const u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return u; }
+  async function inflateRaw(u8) {
+    const ds = new DecompressionStream('deflate-raw');
+    const buf = await new Response(new Blob([u8]).stream().pipeThrough(ds)).arrayBuffer();
+    return new Uint8Array(buf);
+  }
+  async function decodeHook(text) {
+    const nl = text.indexOf('\n'); if (nl < 0) throw new Error('bad .hook file');
+    let meta; try { meta = JSON.parse(text.slice(6, nl).trim()); } catch { throw new Error('bad .hook header'); }
+    const source = new TextDecoder().decode(await inflateRaw(b64ToU8(text.slice(nl + 1))));
+    return { meta, source };
+  }
+  // Returns { source, container }. Accepts a string or bytes; a .hook is decoded, plain .js passes through.
+  async function toSource(input) {
+    const text = typeof input === 'string' ? input.replace(/^\uFEFF/, '') : new TextDecoder().decode(input);
+    if (isHook(text)) { const d = await decodeHook(text); return { source: d.source, container: d.meta }; }
+    return { source: text, container: null };
+  }
+
+  // ---------- IndexedDB ----------
+  let dbP = null;
+  function db() {
+    if (dbP) return dbP;
+    dbP = new Promise((res, rej) => {
+      const r = indexedDB.open('habboHookPlugins', 1);
+      r.onupgradeneeded = () => { const d = r.result; if (!d.objectStoreNames.contains('plugins')) d.createObjectStore('plugins', { keyPath: 'id' }); if (!d.objectStoreNames.contains('kv')) d.createObjectStore('kv'); if (!d.objectStoreNames.contains('flags')) d.createObjectStore('flags'); };
+      r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
+    });
+    return dbP;
+  }
+  async function tx(store, mode, fn) {
+    const d = await db();
+    return new Promise((res, rej) => { const t = d.transaction(store, mode), s = t.objectStore(store); let out; const r = fn(s); if (r) r.onsuccess = () => { out = r.result; }; t.oncomplete = () => res(out); t.onerror = () => rej(t.error); t.onabort = () => rej(t.error); });
+  }
+  const idb = {
+    all: () => tx('plugins', 'readonly', s => s.getAll()),
+    put: rec => tx('plugins', 'readwrite', s => s.put(rec)),
+    del: id => tx('plugins', 'readwrite', s => s.delete(id)),
+    flag: k => tx('flags', 'readonly', s => s.get(k)),
+    setFlag: (k, v) => tx('flags', 'readwrite', s => s.put(v, k)),
+    kvGet: k => tx('kv', 'readonly', s => s.get(k)),
+    kvPut: (k, v) => tx('kv', 'readwrite', s => s.put(v, k)),
+    kvDel: k => tx('kv', 'readwrite', s => s.delete(k)),
+    kvKeys: pre => tx('kv', 'readonly', s => s.getAllKeys(IDBKeyRange.bound(pre, pre + '\uffff'))),
+  };
+
+  // ---------- registry ----------
+  const reg = new Map();          // id -> rec
+  let builtinFlags = {};          // id -> enabled (built-ins default to on)
+  const ready = { done: false };
+  function newRec(meta, extra) {
+    return Object.assign({ id: meta.id, meta, builtin: false, enabled: true, status: 'off', errors: [], errorCount: 0, log: [], ctx: null, loadedVia: null, hasOpen: false, stoppedReason: '' }, extra);
+  }
+  function registerBuiltin(def) {
+    try {
+      let p, main = null, body = null, source = def.source || null;
+      if (source) { p = parsePlugin(source); body = p.body; }
+      else { p = parsePlugin(def.header + '\n'); main = def.main; }
+      if (reg.has(p.meta.id) && reg.get(p.meta.id).builtin) return;
+      reg.set(p.meta.id, newRec(p.meta, { builtin: true, main, body, source, enabled: true, fileKey: def.file || p.meta.id }));
+      if (ready.done) { const r = reg.get(p.meta.id); r.enabled = builtinFlags[r.id] !== false; if (r.enabled && started) start(r); renderSoon(); }
+    } catch (e) { console.warn('[habbo-hook] bad built-in plugin', e); }
+  }
+  async function registerBuiltinHook(text) {
+    const { source, container } = await toSource(text);
+    const p = parsePlugin(source);
+    if (container && (container.id !== p.meta.id || container.version !== p.meta.version)) throw new Error('.hook header does not match the plugin');
+    registerBuiltin({ source, file: p.meta.id });
+  }
+
+  // ---------- errors ----------
+  function fail(rec, where, err) {
+    const msg = err && err.message ? err.message : String(err);
+    const entry = { t: Date.now(), where, msg: msg.slice(0, 400), stack: String(err && err.stack || '').split('\n').slice(0, 6).join('\n') };
+    rec.errors.push(entry); if (rec.errors.length > 20) rec.errors.shift(); rec.errorCount++;
+    console.warn(`[habbo-hook] plugin "${rec.meta.name}" error in ${where}: ${msg}`);
+    const now = Date.now(); rec._burst = (rec._burst || []).filter(t => now - t < 5000); rec._burst.push(now);
+    if (rec._burst.length >= 25 && rec.status === 'running') stop(rec, 'stopped after repeated errors (25 in 5 s)', 'error');
+    hostNotice('error', rec.meta.name, `error in ${where}: ${msg}`.slice(0, 110), 'perr:' + rec.id + ':' + Math.floor(now / 30000));
+    renderSoon();
+  }
+  const guard = (rec, where, fn) => function (...a) { if (rec.status !== 'running') return; try { return fn.apply(this, a); } catch (e) { fail(rec, where, e); } };
+  const ownerOf = (file, stack) => {
+    const s = String(file || '') + '\n' + String(stack || '');
+    let m = /habbo-plugin:([a-z0-9._-]+)\.js/.exec(s); if (m) return reg.get(m[1]) || null;
+    m = /plugins\/builtin\/([a-z0-9._-]+)\.(?:js|hook)/.exec(s); if (m) { for (const r of reg.values()) if (r.builtin && r.fileKey === m[1]) return r; }
+    return null;
+  };
+  addEventListener('error', ev => { const r = ownerOf(ev.filename, ev.error && ev.error.stack); if (r) { ev.preventDefault(); fail(r, 'async', ev.error || ev.message); } });
+  addEventListener('unhandledrejection', ev => { const r = ownerOf('', ev.reason && ev.reason.stack); if (r) { ev.preventDefault(); fail(r, 'promise', ev.reason); } });
+
+  // ---------- loading code under the page CSP ----------
+  const pending = new Map(); let tok = 0;
+  function _def(token, fn) { const p = pending.get(token); if (p) { pending.delete(token); p(fn); } }
+  function compile(rec) {
+    if (rec.builtin && typeof rec.main === 'function') { rec.loadedVia = 'built-in (extension file)'; return rec.main; }
+    const token = 'p' + (++tok) + '_' + Math.random().toString(36).slice(2), url = `habbo-plugin:${rec.id}.js`;
+    let fn = null, synErr = null;
+    pending.set(token, f => { fn = f; });
+    const onErr = ev => { if (fn) return; synErr = ev.error || new Error(ev.message); ev.preventDefault(); };
+    const parent = document.head || document.documentElement;
+    if (parent) {
+      const s = document.createElement('script');
+      s.textContent = `globalThis.__habboPlugins._def(${JSON.stringify(token)}, function (api) { "use strict";\n${rec.body}\n});\n//# sourceURL=${url}`;
+      addEventListener('error', onErr, true);
+      try { parent.appendChild(s); }
+      catch (e) { synErr = e; }
+      finally { removeEventListener('error', onErr, true); s.remove(); }
+    }
+    pending.delete(token);
+    if (fn) { rec.loadedVia = rec.builtin ? 'built-in (.hook)' : 'inline <script>'; return fn; }
+    if (synErr) { const msg = String(synErr && synErr.message || synErr).replace(/^Failed to execute 'appendChild' on 'Node': /, ''); throw new SyntaxError(msg); }
+    try { fn = new Function('api', '"use strict";\n' + rec.body + '\n//# sourceURL=' + url); rec.loadedVia = rec.builtin ? 'built-in (.hook, new Function)' : 'new Function (inline scripts blocked)'; return fn; }
+    catch (e) { if (e instanceof SyntaxError) throw e; throw new Error('the page blocks both inline scripts and eval (CSP), so plugins cannot load here: ' + e.message); }
+  }
+
+  // ---------- packets ----------
+  const names = () => (H && H.names) || globalThis.__HABBO_NAMES || { in: {}, out: {} };
+  const tblOf = (dir, h) => (names()[dir] || {})[h] || null;
+  const CHAT = { Chat: 'normal', Shout: 'shout', Whisper: 'whisper' };
+  function packetView(e) {
+    const tbl = tblOf(e.dir, e.h), name = tbl && tbl.n || null;
+    let dec, chat;
+    const decoded = () => dec || (dec = (() => { try { return D.decode(e, tbl); } catch { return { tokens: [], labels: null, structure: '', source: 'error' }; } })());
+    const v = {
+      dir: e.dir, header: e.h, name, time: e.t, seq: e.seq, manual: !!e.by, length: e.data.length,
+      get bytes() { return e.data.slice(); }, by: e.by || null,
+      reader() { return reader(e.data); },
+      get structure() { return decoded().structure || ''; },
+      get fields() { return decoded().tokens.map(k => k.t === 'X' ? Array.from(k.v) : k.v); },
+      get named() { const d = decoded(), o = {}; for (const k of d.tokens) { const l = k.label || (d.labels && k.k >= 0 && d.labels[k.k]); if (l && !(l in o)) o[l] = k.t === 'X' ? Array.from(k.v) : k.v; } return o; },
+      get chat() {
+        if (chat !== undefined) return chat;
+        if (e.dir !== 'in' || !CHAT[name] || !ST) return (chat = null);
+        try {
+          const m = ST.parseChat(e.data), c = ST.classifyChat(m), u = ST.user(m.index);
+          chat = Object.freeze({ type: c.wired ? 'wired' : CHAT[name], bubble: CHAT[name], wiredReason: c.why, index: m.index, text: m.text, styleId: m.styleId, gesture: m.gesture,
+            userName: ST.userName(m.index), userId: u ? u.id : null, userKind: u ? u.kind : null, bot: !!(u && u.kind === 'bot') || ST.BOT_STYLE(m.styleId), self: ST.isSelf(m.index),
+            hideUsername: m.hideUsername, location: m.location, links: m.links.map(l => l[0]) });
+        } catch { chat = null; }
+        return chat;
+      },
+    };
+    return Object.freeze(v);
+  }
+  function matches(sub, e, view) {
+    if (sub.dir !== 'both' && sub.dir !== e.dir) return false;
+    const f = sub.filter; if (f == null || f === '*') return true;
+    const one = x => typeof x === 'number' ? x === e.h : /^\d+$/.test(String(x)) ? Number(x) === e.h : !!view.name && String(x).toLowerCase() === view.name.toLowerCase();
+    if (Array.isArray(f)) return f.some(one);
+    if (typeof f === 'function') return !!f(view);
+    return one(f);
+  }
+  if (H && H.subscribe) H.subscribe(e => {
+    if (!activated) activate();
+    if (e.by && String(e.by).startsWith('render:')) return;
+    let view = null;
+    for (const rec of reg.values()) {
+      if (rec.status !== 'running' || !rec.ctx.subs.size) continue;
+      for (const sub of rec.ctx.subs) {
+        try { view = view || packetView(e); if (matches(sub, e, view)) sub.fn(view); }
+        catch (err) { fail(rec, 'onPacket(' + (view && view.name || e.h) + ')', err); }
+        if (rec.status !== 'running') break;
+      }
+    }
+  });
+  if (ST) ST.on((type, data) => {
+    for (const rec of reg.values()) {
+      if (rec.status !== 'running') continue;
+      for (const s of rec.ctx.stateSubs) if (s.type === type || s.type === '*') { try { s.fn(data, type); } catch (err) { fail(rec, 'on ' + type, err); } }
+    }
+  });
+
+  // ---------- sending (v1.6.0) ----------
+  // Plugins may send packets when the user allows it per plugin ("Can send" on the Plugins row; asked on first use).
+  // Safety: header @sends allow-list, extra confirm for sensitive packets, per-plugin + global rate limits,
+  // global Stop (chip, :hookstop, :stop) and automatic abort of running jobs on room change / disconnect.
+  const CAP = (() => { try { return H && H.claimPlugins ? H.claimPlugins() : null; } catch (e) { console.warn('[habbo-hook] plugin send capability unavailable', e); return null; } })();
+  const SENSITIVE = /purchase|buy|marketplace|trad(e|ing)|^mod|moderat|sanction|callforhelp|^quit$|^chat$|^shout$|^whisper$|sendmsg|roominvite|friend|redeem|donate|gift|credit|vault|changeusername|approvename|deleteroom|banuser|kickuser|muteuser|recycl|exchange|sell|bid|bet|respect|wallet|clubgift|pet(respect|purchase)/i;
+  const LIM_KEY = 'habboHook.pluginLimits';
+  const LIM_DEF = { perPlugin: 15, burst: 5, global: 20, floorMs: 25 };
+  const limits = (() => { try { return Object.assign({}, LIM_DEF, JSON.parse(localStorage.getItem(LIM_KEY) || '{}')); } catch { return { ...LIM_DEF }; } })();
+  function setLimits(o) {
+    for (const k of Object.keys(LIM_DEF)) if (o && o[k] != null && Number.isFinite(+o[k])) limits[k] = Math.max(k === 'floorMs' ? 0 : 1, Math.min(k === 'floorMs' ? 2000 : 50, +o[k]));
+    try { localStorage.setItem(LIM_KEY, JSON.stringify(limits)); } catch {}
+    renderSoon(); return { ...limits };
+  }
+  let grants = {};                // id -> { send: bool, at, ok: [sensitive names allowed] }
+  const saveGrants = () => idb.setFlag('sendGrants', grants).catch(() => {});
+  let allowAll = false;            // :hookallow — every plugin may send without asking, until :hookstop
+  let stopped = false, lastGlobal = 0;
+  const gBucket = { tokens: 0, t: 0 };
+  class StopError extends Error { constructor(m) { super(m); this.name = 'StopError'; this.stopped = true; } }
+  const outHeader = n => { const t = names().out || {}; const want = String(n).toLowerCase(); for (const h in t) if (t[h] && t[h].n && t[h].n.toLowerCase() === want) return +h; return null; };
+  const inHeader = n => { const t = names().in || {}; const want = String(n).toLowerCase(); for (const h in t) if (t[h] && t[h].n && t[h].n.toLowerCase() === want) return +h; return null; };
+  const cmdsAvailable = () => { try { return !!(H && H.status && Array.isArray(H.status.anchors) && H.status.anchors.some(a => a.name === 'out-veto' && a.ok)); } catch { return false; } };
+
+  function stuffFields(st, stateFallback) {
+    if (st && typeof st === 'object') {
+      const type = Number.isInteger(st.type) ? st.type : (st.map ? 1 : Array.isArray(st.ints) ? 5 : Array.isArray(st.arr) ? 2 : 0);
+      const flags = st.flags | 0, out = [type | flags];
+      if (type === 1) { const map = st.map || {}, keys = Object.keys(map); out.push(keys.length); for (const k of keys) out.push(String(k), String(map[k] ?? '')); }
+      else if (type === 2) { const arr = st.arr || []; out.push(arr.length, ...arr.map(x => String(x))); }
+      else if (type === 3) out.push(String(st.state ?? ''), st.result | 0);
+      else if (type === 4) { /* empty */ }
+      else if (type === 5) { const ints = st.ints || []; out.push(ints.length, ...ints.map(x => x | 0)); }
+      else if (type === 7) out.push(String(st.state ?? ''), st.hits | 0, st.target | 0);
+      else out.push(String(st.state != null ? st.state : (stateFallback != null ? stateFallback : '')));
+      if (flags & 256) out.push(st.uniqueSerial | 0, st.uniqueSize | 0);
+      return out;
+    }
+    return [0, String(stateFallback != null ? stateFallback : '')];
+  }
+  function stuffSig(st, stateFallback) { return JSON.stringify(stuffFields(st, stateFallback)); }
+  function encodeFields(fields) {
+    const out = [], sig = [];
+    const i32 = v => { const b = new Uint8Array(4); new DataView(b.buffer).setInt32(0, v | 0); out.push(b); };
+    const one = (t, v) => {
+      if (t === 's') { const b = new TextEncoder().encode(String(v)); if (b.length > 65535) throw new Error('string too long'); const l = new Uint8Array(2); new DataView(l.buffer).setUint16(0, b.length); out.push(l, b); }
+      else if (t === 'i') { if (!Number.isFinite(+v)) throw new Error('not a number: ' + v); i32(Math.trunc(+v)); }
+      else if (t === 'B') out.push(new Uint8Array([v ? 1 : 0]));
+      else if (t === 'u') { const b = new Uint8Array(2); new DataView(b.buffer).setInt16(0, +v | 0); out.push(b); }
+      else if (t === 'b') out.push(new Uint8Array([(+v) & 255]));
+      else if (t === 'l') { const b = new Uint8Array(8); new DataView(b.buffer).setBigInt64(0, BigInt(v)); out.push(b); }
+      else if (t === 'X') { const u = v instanceof Uint8Array ? v : Uint8Array.from(v || []); i32(u.length); out.push(u); }
+      else throw new Error('unknown field type ' + t);
+      sig.push(t);
+    };
+    for (const f of fields) {
+      if (typeof f === 'string') one('s', f);
+      else if (typeof f === 'boolean') one('B', f);
+      else if (typeof f === 'number') { if (!Number.isInteger(f)) throw new Error('fields must be integers (got ' + f + ')'); one('i', f); }
+      else if (typeof f === 'bigint') one('l', f);
+      else if (f instanceof Uint8Array) { out.push(f); sig.push('?'); }
+      else if (f && typeof f === 'object' && typeof f.t === 'string') one(f.t, f.v);
+      else if (Array.isArray(f)) { i32(f.length); sig.push('i'); for (const x of f) { if (typeof x === 'string') one('s', x); else one('i', x); } }
+      else throw new Error('cannot encode field ' + String(f));
+    }
+    let n = 0; for (const b of out) n += b.length;
+    const u8 = new Uint8Array(n); let o = 0; for (const b of out) { u8.set(b, o); o += b.length; }
+    return { u8, sig: sig.join('') };
+  }
+  function reader(u8) {
+    u8 = u8 instanceof Uint8Array ? u8 : Uint8Array.from(u8 || []);
+    const v = new DataView(u8.buffer, u8.byteOffset, u8.byteLength); let o = 0;
+    const need = n => { if (o + n > u8.length) throw new RangeError('read past end of packet (at ' + o + ', need ' + n + ')'); };
+    const r = {
+      get pos() { return o; }, set pos(x) { o = Math.max(0, Math.min(u8.length, x | 0)); },
+      get left() { return u8.length - o; }, get eof() { return o >= u8.length; },
+      i() { need(4); const x = v.getInt32(o); o += 4; return x; },
+      s() { need(2); const n = v.getUint16(o); o += 2; need(n); const x = new TextDecoder().decode(u8.subarray(o, o + n)); o += n; return x; },
+      B() { need(1); return u8[o++] !== 0; },
+      b() { need(1); return v.getInt8(o++); },
+      u() { need(2); const x = v.getInt16(o); o += 2; return x; },
+      l() { need(8); const x = v.getBigInt64(o); o += 8; return x; },
+      bytes(n) { need(n); const x = u8.slice(o, o + n); o += n; return x; },
+      ints() { const n = r.i(); if (n < 0 || n > 100000) throw new RangeError('bad count ' + n); const a = []; for (let k = 0; k < n; k++) a.push(r.i()); return a; },
+      strs() { const n = r.i(); if (n < 0 || n > 100000) throw new RangeError('bad count ' + n); const a = []; for (let k = 0; k < n; k++) a.push(r.s()); return a; },
+    };
+    return r;
+  }
+  function writer() {
+    const fields = [];
+    const w = {
+      i(v) { fields.push({ t: 'i', v }); return w; }, s(v) { fields.push({ t: 's', v }); return w; }, B(v) { fields.push({ t: 'B', v: !!v }); return w; },
+      b(v) { fields.push({ t: 'b', v }); return w; }, u(v) { fields.push({ t: 'u', v }); return w; }, l(v) { fields.push({ t: 'l', v }); return w; },
+      ints(a) { w.i(a.length); for (const x of a) w.i(x); return w; }, strs(a) { w.i(a.length); for (const x of a) w.s(x); return w; },
+      bytes(u8) { fields.push(u8 instanceof Uint8Array ? u8 : Uint8Array.from(u8)); return w; },
+      toBytes() { return encodeFields(fields).u8; }, get fields() { return fields.slice(); },
+    };
+    return w;
+  }
+
+  // token buckets
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
+  function take(b, rate, cap) { const now = performance.now(); if (!b.t) { b.t = now; b.tokens = cap; } b.tokens = Math.min(cap, b.tokens + (now - b.t) * rate / 1000); b.t = now; if (b.tokens >= 1) { b.tokens -= 1; return 0; } return Math.ceil((1 - b.tokens) * 1000 / rate); }
+  async function waitTurn(rec, job) {
+    for (;;) {
+      if (stopped) throw new StopError('sending is stopped (Resume to continue)');
+      if (job && job.aborted) throw new StopError(job.reason || 'aborted');
+      if (rec.status !== 'running') throw new StopError('plugin stopped');
+      const b = rec.bucket || (rec.bucket = { tokens: 0, t: 0 });
+      const wFloor = Math.max(0, lastGlobal + limits.floorMs - performance.now());
+      const wp = wFloor ? 0 : take(b, limits.perPlugin, Math.max(1, limits.burst));
+      if (!wFloor && !wp) { const wg = take(gBucket, limits.global, Math.max(1, Math.min(limits.global, 5))); if (!wg) { lastGlobal = performance.now(); return; } b.tokens += 1; await sleep(wg); continue; }
+      await sleep(Math.max(wFloor, wp, 5));
+    }
+  }
+
+  // permission
+  const asks = new Map();
+  async function ensureGrant(rec) {
+    if (grants[rec.id] && grants[rec.id].send) return true;
+    if (allowAll) { grants[rec.id] = { send: true, at: Date.now(), ok: (grants[rec.id] && grants[rec.id].ok) || [] }; await saveGrants(); renderSoon(); return true; }
+    if (asks.has(rec.id)) return asks.get(rec.id);
+    const p = (async () => {
+      const h = host(); if (!h) return false;
+      const list = rec.meta.sends && rec.meta.sends.length ? rec.meta.sends.join(', ') : 'any packet (no list in its header)';
+      const r = await h.dialog({ title: 'Allow sending?', text: `${rec.meta.name} wants to send packets to the hotel for you.\n\nPackets: ${list}\n\nYou can turn this off on the Plugins window, and stop all sending with :hookstop.`, buttons: [{ id: 'ok', label: 'Allow', kind: 'go' }, { id: 'cancel', label: 'Not now' }], enter: 'cancel' });
+      if (r !== 'ok') return false;
+      grants[rec.id] = { send: true, at: Date.now(), ok: (grants[rec.id] && grants[rec.id].ok) || [] }; await saveGrants(); renderSoon(); return true;
+    })();
+    asks.set(rec.id, p); try { return await p; } finally { asks.delete(rec.id); }
+  }
+  async function ensureSensitive(rec, name) {
+    const g = grants[rec.id]; if (!g) return false;
+    if (g.ok && g.ok.includes(name)) return true;
+    const key = rec.id + '|' + name; if (asks.has(key)) return asks.get(key);
+    const p = (async () => {
+      const h = host(); if (!h) return false;
+      const r = await h.dialog({ title: 'Sensitive packet', text: `${rec.meta.name} wants to send ${name}. This can act on your account (chat, trades, purchases, moderation).\n\nAllow ${name} for this plugin?`, buttons: [{ id: 'ok', label: 'Allow ' + name, kind: 'danger' }, { id: 'cancel', label: 'Block' }], enter: 'cancel' });
+      if (r !== 'ok') return false;
+      (g.ok = g.ok || []).push(name); await saveGrants(); return true;
+    })();
+    asks.set(key, p); try { return await p; } finally { asks.delete(key); }
+  }
+  async function pluginSend(rec, job, target, fields, raw) {
+    if (!CAP) throw new Error('sending is not available on this page');
+    let h, name;
+    if (typeof target === 'number') { h = target; const t = tblOf('out', h); name = t && t.n || null; }
+    else { name = String(target); h = outHeader(name); if (h == null) throw new Error('Waiting for header map: ' + name + ' (no outgoing header has this name on client build ' + ((H && H.build) || '?') + ')'); name = tblOf('out', h).n; }
+    if (!(Number.isInteger(h) && h >= 0 && h <= 32767)) throw new Error('header must be 0..32767');
+    const allow = rec.meta.sends;
+    if (allow && allow.length && !(name && allow.some(a => a.toLowerCase() === name.toLowerCase())) && !allow.includes(String(h))) throw new Error(`${name || h} is not in this plugin's @sends list`);
+    if (!(await ensureGrant(rec))) throw new Error('send permission was not given');
+    if (name && SENSITIVE.test(name) && !(await ensureSensitive(rec, name))) throw new Error(name + ' was blocked (sensitive packet)');
+    const enc = raw ? { u8: raw instanceof Uint8Array ? raw : Uint8Array.from(raw), sig: null } : encodeFields(fields || []);
+    await waitTurn(rec, job);
+    if (!CAP.live()) { abortAll('connection closed', false); throw new StopError('no live connection'); }
+    CAP.send(h, enc.u8, enc.sig, 'plugin:' + rec.id);
+    rec.sent = (rec.sent || 0) + 1; rec.lastSent = Date.now();
+    return true;
+  }
+
+  const jobs = new Set();
+  function makeJob(rec, label, opts = {}) {
+    const ctx = rec.ctx; const aborters = new Set();
+    const job = {
+      id: Math.random().toString(36).slice(2), label: String(label || 'Working').slice(0, 40), rec, aborted: false, reason: '', progress: null, paused: false,
+      stopOnRoomChange: opts.stopOnRoomChange !== false,
+      abort(reason) { if (job.aborted) return; job.aborted = true; job.reason = reason || 'aborted'; for (const f of [...aborters]) { try { f(job.reason); } catch {} } jobs.delete(job); ctx && ctx.jobs.delete(job); chip(); },
+      onAbort(fn) { aborters.add(fn); return () => aborters.delete(fn); },
+      check() { if (job.aborted) throw new StopError(job.reason); },
+    };
+    jobs.add(job); ctx.jobs.add(job); chip();
+    return job;
+  }
+  function abortAll(reason, pause) {
+    if (pause) stopped = true;
+    const n = jobs.size;
+    for (const j of [...jobs]) j.abort(reason);
+    for (const rec of reg.values()) if (rec.ctx) for (const w of [...rec.ctx.waits]) w.cancel(reason);
+    chip(); renderSoon();
+    return n;
+  }
+  function resume() { stopped = false; chip(); renderSoon(); }
+
+  // the Stop chip: visible while a plugin job runs or sending is stopped
+  let chipEl = null;
+  function chip() {
+    const h = host(); if (!h) return;
+    if (!chipEl) {
+      chipEl = document.createElement('div'); chipEl.className = 'hkchip';
+      const st = document.createElement('style'); st.textContent = `.hkchip{position:fixed;left:50%;top:6px;transform:translateX(-50%);z-index:2147483000;display:none;align-items:center;gap:6px;font:11px/16px Verdana,Ubuntu,Arial,sans-serif;color:#fff;background:rgba(20,40,55,.94);border:1px solid #000;border-radius:3px;padding:2px 4px 2px 8px;box-shadow:2px 2px 0 rgba(0,0,0,.35);max-width:min(560px,96vw);pointer-events:auto}
+.hkchip.on{display:flex}.hkchip .t{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}.hkchip .d{width:7px;height:7px;border-radius:50%;background:#7ed957;flex:none}.hkchip.stop .d{background:#e74c3c}
+.hkchip button{font:inherit;color:#000;background:#e8e8e8;border:1px solid #000;border-radius:2px;padding:0 6px;cursor:pointer}.hkchip button.x{background:#e74c3c;color:#fff}`;
+      h.root.appendChild(st); h.root.appendChild(chipEl);
+      for (const ev of ['mousedown', 'pointerdown', 'click', 'keydown']) chipEl.addEventListener(ev, e => e.stopPropagation());
+      chipEl.addEventListener('click', ev => { const b = ev.target.closest('button'); if (!b) return; if (b.dataset.a === 'stop') abortAll('stopped by you', true); else if (b.dataset.a === 'resume') resume(); });
+    }
+    const list = [...jobs];
+    const on = stopped || list.length > 0;
+    chipEl.classList.toggle('on', on); chipEl.classList.toggle('stop', stopped);
+    if (!on) return;
+    const j = list[0];
+    const txt = stopped ? 'Plugin sending stopped' : `${j.rec.meta.name}: ${j.label}${j.progress ? ' ' + j.progress : ''}${list.length > 1 ? ' +' + (list.length - 1) : ''}`;
+    chipEl.innerHTML = `<span class="d"></span><span class="t"></span>${stopped ? '<button type="button" data-a="resume" title="Allow plugins to send again">Resume</button>' : '<button type="button" class="x" data-a="stop" title="Stop all plugin sending (:hookstop)">Stop</button>'}`;
+    chipEl.querySelector('.t').textContent = txt;
+  }
+  if (ST) ST.on((type, data) => { if (type === 'room') for (const j of [...jobs]) if (j.stopOnRoomChange) j.abort('room changed'); });
+
+  const CORE_CMDS = { ':stop': () => { abortAll('stopped by you (:stop)', true); notice(null, 'Plugin sending stopped. Resume on the Stop chip.'); }, ':a': () => coreAbort(), ':abort': () => coreAbort(),
+    ':hookallow': () => hookAllow(), ':hookstop': () => hookStop() };
+  async function hookAllow() {
+    allowAll = true; idb.setFlag('sendAllowAll', true).catch(() => {});
+    let n = 0;
+    for (const r of reg.values()) if ((r.meta.permissions || []).includes('send') && !(grants[r.id] && grants[r.id].send)) { grants[r.id] = { send: true, at: Date.now(), ok: (grants[r.id] && grants[r.id].ok) || [] }; n++; }
+    await saveGrants(); resume();
+    notice(null, `Sending allowed for all plugins${n ? ' (' + n + ' new)' : ''}. :hookstop to stop.`);
+  }
+  function hookStop() {
+    allowAll = false; idb.setFlag('sendAllowAll', false).catch(() => {});
+    abortAll('stopped by you (:hookstop)', true);
+    notice(null, 'Plugin sending stopped. :hookallow to allow again.');
+  }
+  function coreAbort() { const n = abortAll('aborted (:abort)', false); if (!n) notice(null, 'Nothing to abort'); }
+  function chatText(fields) { return Array.isArray(fields) && typeof fields[0] === 'string' ? fields[0] : null; }
+  // keys held at the moment of a click (read when a tile click arrives): Ctrl/Cmd, Shift, Alt
+  const MODS = { ctrl: false, shift: false, alt: false };
+  try {
+    const upd = e => {
+      MODS.ctrl = !!(e.ctrlKey || e.metaKey); MODS.shift = !!e.shiftKey; MODS.alt = !!e.altKey;
+      if (e.type === 'pointerdown' || e.type === 'mousedown') { MODS.dctrl = MODS.ctrl; MODS.dshift = MODS.shift; MODS.dalt = MODS.alt; MODS.btn = e.button | 0; }
+    };
+    for (const t of ['pointerdown', 'pointerup', 'mousedown', 'mouseup', 'click', 'keydown', 'keyup']) window.addEventListener(t, upd, true);
+    window.addEventListener('blur', () => { MODS.ctrl = MODS.shift = MODS.alt = false; });
+  } catch { /* no window (tests in node) */ }
+  function vetoOut(h, fields) {
+    const t = tblOf('out', h), name = (t && t.n) || null;   // unnamed headers can still be blocked by number
+    if (FAKE.size && Array.isArray(fields) && !CHAT_OUT.has(name) && isFakeRef(fields)) return true;
+    // one-shot captures (tile picks, next chat line)
+    for (const rec of reg.values()) {
+      if (rec.status !== 'running' || !rec.ctx) continue;
+      for (const w of rec.ctx.captures) {
+        if (w.name !== name) continue;
+        let val; try { val = w.read(fields); } catch { continue; }
+        if (val === undefined) continue;
+        rec.ctx.captures.delete(w); setTimeout(() => w.done(val), 0); return true;
+      }
+    }
+    if (name === 'MoveAvatar' && Array.isArray(fields) && Number.isInteger(fields[0])) {
+      for (const rec of reg.values()) {
+        if (rec.status !== 'running' || !rec.ctx || !rec.ctx.tileWatch.size) continue;
+        const t = { x: fields[0], y: fields[1], ctrl: MODS.ctrl, shift: MODS.shift, alt: MODS.alt };
+        for (const w of [...rec.ctx.tileWatch]) setTimeout(() => { try { w(t); } catch (e) { fail(rec, 'tile watcher', e); } }, 0);
+        return true;
+      }
+    }
+    if (name === 'MoveAvatar' && PICK.rec && PICK.rec.status === 'running') return true;
+    if (name === 'Chat' || name === 'Shout' || name === 'Whisper') {
+      const text = chatText(fields); if (text == null) return false;
+      const CC = globalThis.__hkChatCmd;
+      const parsed = CC && CC.parse ? CC.parse(text) : null;
+      if (!parsed) return false;
+      // Never swallow Habbo's own commands (:floor, :pickall, :chooser, :furni, …).
+      if (CC.isHabbo(parsed.name)) return false;
+      if (CORE_CMDS[parsed.name]) { setTimeout(CORE_CMDS[parsed.name], 0); return true; }
+      const low = parsed.raw;
+      for (const rec of reg.values()) {
+        if (rec.status !== 'running' || !rec.ctx) continue;
+        for (const c of rec.ctx.cmds) {
+          const m = c.test(low); if (!m) continue;
+          setTimeout(() => { try { const r = c.fn(m.args, low); if (r && r.catch) r.catch(e => fail(rec, 'command ' + c.label, e)); } catch (e) { fail(rec, 'command ' + c.label, e); } }, 0);
+          return true;
+        }
+      }
+    }
+    if (INTERCEPTS.n && interceptHit('out', h, name, fields, null)) return true;
+    for (const rec of reg.values()) {
+      if (rec.status !== 'running' || !rec.ctx) continue;
+      for (const b of rec.ctx.blocks) if (b.dir === 'out' && (b.names.has(name) || b.names.has(String(h)))) { if (b.onBlocked) setTimeout(() => { try { b.onBlocked(name); } catch {} }, 0); return true; }
+    }
+    return false;
+  }
+  function vetoIn(h, payload) {
+    const t = tblOf('in', h), name = t && t.n;
+    if (INTERCEPTS.n) { const r = interceptHit('in', h, name || null, null, payload); if (r) return r; }
+    for (const rec of reg.values()) {
+      if (rec.status !== 'running' || !rec.ctx) continue;
+      for (const b of rec.ctx.blocks) if (b.dir === 'in' && ((name && b.names.has(name)) || b.names.has(String(h)))) return true;
+    }
+    return false;
+  }
+  if (CAP) { CAP.setVeto(vetoOut); CAP.setInVeto(vetoIn); }
+
+  const INTERCEPTS = { n: 0 };
+  const CHAT_OUT = new Set(['Chat', 'Shout', 'Whisper']);
+  const modsNow = () => Object.freeze({ ctrl: !!MODS.ctrl, shift: !!MODS.shift, alt: !!MODS.alt });
+  function interceptInView(dir, name, h, payload) {
+    let chat;
+    return Object.freeze({
+      dir, name, header: h, get bytes() { return payload ? payload.slice() : new Uint8Array(0); }, reader: () => reader(payload ? payload.slice() : new Uint8Array(0)),
+      get chat() {
+        if (chat !== undefined) return chat;
+        if (!CHAT[name] || !ST || !payload) return (chat = null);
+        try {
+          const m = ST.parseChat(payload), c = ST.classifyChat(m), u = ST.user(m.index);
+          chat = Object.freeze({ type: c.wired ? 'wired' : CHAT[name], bubble: CHAT[name], index: m.index, text: m.text, styleId: m.styleId,
+            userName: ST.userName(m.index), userId: u ? u.id : null, userKind: u ? u.kind : null, bot: !!(u && u.kind === 'bot') || ST.BOT_STYLE(m.styleId), self: ST.isSelf(m.index) });
+        } catch { chat = null; }
+        return chat;
+      },
+    });
+  }
+  function interceptHit(dir, h, name, fields, payload) {
+    let view = null;
+    for (const rec of reg.values()) {
+      if (rec.status !== 'running' || !rec.ctx || !rec.ctx.intercepts.size) continue;
+      for (const ic of rec.ctx.intercepts) {
+        if (ic.dir !== dir || !((name && ic.names.has(name.toLowerCase())) || ic.names.has(String(h)))) continue;
+        if (!view) view = dir === 'out'
+          ? Object.freeze({ dir, name, header: h, fields: Array.isArray(fields) ? fields.slice() : null, mods: modsNow() })
+          : interceptInView(dir, name, h, payload);
+        let r = false;
+        try { const v = ic.fn(view); r = v === true || (dir === 'in' && v instanceof Uint8Array ? v : false); } catch (e) { fail(rec, 'intercept(' + (name || h) + ')', e); }
+        if (r) return r;
+      }
+    }
+    return false;
+  }
+  const FAKE = new Map();               // fake furni id -> plugin id
+  let fakeNext = 2147400000;
+  const fakeId = () => { for (let k = 0; k < 80000; k++) { const id = fakeNext++; if (fakeNext > 2147480000) fakeNext = 2147400000; if (!FAKE.has(id)) return id; } throw new Error('too many highlights'); };
+  function isFakeRef(fields) {
+    for (let k = 0; k < Math.min(2, fields.length); k++) {
+      const v = fields[k];
+      if (typeof v === 'number' && FAKE.has(v)) return true;
+      if (typeof v === 'string' && FAKE.has(parseInt(v, 10))) return true;
+    }
+    return false;
+  }
+  const injectOk = () => { try { return !!(CAP && H && H.status && Array.isArray(H.status.anchors) && H.status.anchors.some(a => a.name === 'inject' && a.ok)); } catch { return false; } };
+  const AREA = { owner: null };
+  const PICK = { rec: null, end: null };
+  function pickStop(rec, why, silent) {
+    if (!rec || PICK.rec !== rec) return false;
+    const e = PICK.end; PICK.rec = null; PICK.end = null;
+    try { const a = globalThis.__hkArea; a && typeof a.__hkAreaUnpick === 'function' && a.__hkAreaUnpick(); } catch {}
+    if (!silent && e) { try { e(why); } catch {} }
+    return true;
+  }
+  const areaObj = () => { try { const a = globalThis.__hkArea; return a && typeof a.__hkAreaSet === 'function' ? a : null; } catch { return null; } };
+  const areaOk = () => { try { return !!(H && H.status && Array.isArray(H.status.anchors) && H.status.anchors.some(a => a.name === 'area-highlight' && a.ok) && areaObj()); } catch { return false; } };
+  const areaWhy = () => { try { if (!(H && H.status && Array.isArray(H.status.anchors) && H.status.anchors.some(a => a.name === 'area-highlight' && a.ok))) return 'the client could not be patched for the area highlight (Hook status: In-room area highlight)'; if (!areaObj()) return 'the room area tool is not ready yet (enter a room)'; return ''; } catch { return 'unknown'; } };
+  // largest axis-aligned rectangle inside a tile set (greedy; sets are small)
+  function bigRect(set) {
+    let best = null; const has = (x, y) => set.has(x + ',' + y);
+    for (const k of set) { const [x, y] = k.split(',').map(Number); if (has(x - 1, y) && has(x, y - 1)) continue;
+      let w = 0; while (has(x + w, y)) w++;
+      for (let mw = w; mw >= 1; mw--) { let h = 1; outer: while (true) { for (let i = 0; i < mw; i++) if (!has(x + i, y + h)) break outer; h++; } if (!best || mw * h > best.w * best.h) best = { x, y, w: mw, h }; } }
+    return best;
+  }
+  const areaMulti = () => { try { const a = areaObj(); return a && typeof a.__hkAreaAdd === 'function' ? a : null; } catch { return null; } };
+  const MAX_RECTS = 600;
+  // exact decomposition of a tile set into non-overlapping rectangles (greedy, row-major)
+  function decompose(set) {
+    const left = new Set(set), out = [];
+    const ks = [...set].map(k => { const [x, y] = k.split(',').map(Number); return [x, y]; }).sort((a, b) => a[1] - b[1] || a[0] - b[0]);
+    for (const [x, y] of ks) {
+      if (!left.has(x + ',' + y)) continue;
+      let w = 1; while (left.has((x + w) + ',' + y)) w++;
+      let h = 1;
+      grow: while (true) { for (let i = 0; i < w; i++) if (!left.has((x + i) + ',' + (y + h))) break grow; h++; }
+      for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) left.delete((x + i) + ',' + (y + j));
+      out.push([x, y, w, h]);
+    }
+    return out;
+  }
+  function areaDrop(rec, key, why) {
+    const ctx = rec.ctx; if (!ctx || !ctx.areas || !ctx.areas.has(key)) return;
+    const ent = ctx.areas.get(key);
+    ctx.areas.delete(key);
+    if (ent && ent.multi) { try { const a = areaMulti(); a && a.__hkAreaRemove(rec.id + '\u0001' + key); } catch {} return; }
+    if (AREA.owner === rec.id + '\u0001' + key) { AREA.owner = null; if (why !== 'room') { try { const a = areaObj(); a && a.__hkAreaOff(); } catch {} } }
+  }
+  function renderAvailable(needWall) {
+    if (!injectOk()) return 'the client could not be patched for injecting (Hook status: Inject to client)';
+    if (inHeader('ObjectAdd') == null || inHeader('ObjectRemove') == null) return 'Waiting for header map: ObjectAdd / ObjectRemove';
+    if (needWall && (inHeader('ItemAdd') == null || inHeader('ItemRemove') == null)) return 'Waiting for header map: ItemAdd / ItemRemove';
+    return '';
+  }
+  const injQ = []; let injT = 0;
+  function renderSend(rec, name, fields) {
+    injQ.push({ rec, name, fields, tries: 0 });
+    if (!injT) injT = setTimeout(pumpInj, 0);
+  }
+  function pumpInj() {
+    injT = 0; let n = 0;
+    while (injQ.length && n < 24) {
+      const x = injQ.shift();
+      try { CAP.inject(inHeader(x.name), encodeFields(x.fields).u8, 'render:' + x.rec.id); n++; }
+      catch (e) {
+        x.tries++;
+        if (x.tries < 5) { injQ.unshift(x); if (!injT) injT = setTimeout(pumpInj, 16); }
+        break;
+      }
+    }
+    if (injQ.length && !injT) injT = setTimeout(pumpInj, 16);
+  }
+  function hlRemove(rec, f) { FAKE.delete(f.id); try { if (f.kind === 'wall') renderSend(rec, 'ItemRemove', [String(f.id), 0, false]); else renderSend(rec, 'ObjectRemove', [String(f.id), false, 0, 0, false]); } catch {} }
+  function hlClear(rec, key, inject = true) {
+    const ctx = rec.ctx; if (!ctx || !ctx.hl) return;
+    if (ctx.areas) for (const k of key == null ? [...ctx.areas.keys()] : [String(key)]) areaDrop(rec, k, inject ? 'clear' : 'room');
+    for (const k of key == null ? [...ctx.hl.keys()] : [String(key)]) {
+      const m = ctx.hl.get(k); if (!m) continue;
+      for (const f of m.values()) { if (inject) hlRemove(rec, f); else FAKE.delete(f.id); }
+      ctx.hl.delete(k);
+    }
+  }
+  if (ST) ST.on(type => { if (type !== 'room') return; if (PICK.rec) pickStop(PICK.rec, 'room'); for (const rec of reg.values()) if (rec.ctx && rec.ctx.hl) hlClear(rec, null, false); });   // the client dropped them already
+
+  // attention alert: Habbo popup, tab title flash and an OS notification while the tab is in the background
+  const ALERT = { t: new Map(), flashT: 0, title: null };
+  function flashTitle(text) {
+    try {
+      if (!document.hidden && document.hasFocus()) return;
+      if (ALERT.title == null) ALERT.title = document.title;
+      clearInterval(ALERT.flashT); let on = false, n = 0;
+      const stop = () => { clearInterval(ALERT.flashT); ALERT.flashT = 0; if (ALERT.title != null) document.title = ALERT.title; ALERT.title = null; removeEventListener('focus', stop); };
+      ALERT.flashT = setInterval(() => { on = !on; document.title = on ? '\u2022 ' + text : ALERT.title; if (++n > 60) stop(); }, 1000);
+      addEventListener('focus', stop);
+    } catch {}
+  }
+  function alertUser(rec, text, opts) {
+    opts = opts || {}; text = String(text == null ? '' : text).slice(0, 150); if (!text) return false;
+    const now = Date.now(), last = ALERT.t.get(rec.id) || 0; if (now - last < 2000) return false; ALERT.t.set(rec.id, now);
+    const title = String(opts.title || rec.meta.name).slice(0, 60);
+    if (opts.habbo !== false) { try { if (!(globalThis.__hkNotify && globalThis.__hkNotify(title, text, null, {}))) toast(title + ': ' + text); } catch {} }
+    if (opts.flash !== false) flashTitle(text);
+    if (opts.os !== false) {
+      try {
+        const N = globalThis.Notification;
+        if (N && (document.hidden || !document.hasFocus())) {
+          if (N.permission === 'granted') new N(title, { body: text, tag: 'hk-' + rec.id });
+          else if (N.permission === 'default') N.requestPermission().catch(() => {});
+        }
+      } catch {}
+    }
+    return true;
+  }
+  // local-only notice in the game chat (a whisper bubble only you see); falls back to a toast
+  let noticeT = [];
+  function notice(rec, text) {
+    text = String(text == null ? '' : text).slice(0, 400);
+    const now = Date.now(); noticeT = noticeT.filter(t => now - t < 1000);
+    const h = inHeader('Whisper');
+    if (CAP && h != null && noticeT.length < 6) {
+      try {
+        noticeT.push(now);
+        const { u8 } = encodeFields([-1, text, 0, 30, 0, -1]);
+        CAP.inject(h, u8, rec ? 'plugin:' + rec.id : 'you (injected)'); return true;
+      } catch {}
+    }
+    toast((rec ? rec.meta.name + ': ' : '') + text); return false;
+  }
+
+  function noteNeeds(rec, dir, filter) {
+    const ctx = rec && rec.ctx; if (!ctx || !ctx.needs || filter == null || typeof filter === 'function') return;
+    const set = ctx.needs[dir === 'both' ? 'both' : dir === 'out' ? 'out' : 'in'];
+    let added = false;
+    for (const f of [].concat(filter)) if (typeof f === 'string' && f && !/^\d+$/.test(f) && !set.has(f)) { set.add(f); added = true; }
+    if (added) refreshNeeds(rec);
+  }
+  function missingNeeds(rec) {
+    const n = rec && rec.ctx && rec.ctx.needs; if (!n) return [];
+    const out = [];
+    for (const x of n.in) if (inHeader(x) == null) out.push(x);
+    for (const x of n.out) if (outHeader(x) == null && !out.includes(x)) out.push(x);
+    for (const x of n.both) if (inHeader(x) == null && outHeader(x) == null && !out.includes(x)) out.push(x);
+    return out;
+  }
+  function refreshNeeds(rec) {
+    const ctx = rec && rec.ctx; if (!ctx || !ctx.chips || !ctx.chips.size) return;
+    const miss = missingNeeds(rec); const b = H && H.build;
+    const txt = miss.length ? 'Waiting for header map: ' + miss.slice(0, 6).join(', ') + (miss.length > 6 ? ` +${miss.length - 6}` : '') : '';
+    const tip = miss.length ? `Client build ${b || '?'} has no header for: ${miss.join(', ')}.\nThe names table for this build is missing or only partly auto-mapped, so these packets cannot be matched yet. ` +
+      'Everything else keeps working; this clears itself when the table arrives (update the extension for a new Habbo build).' : '';
+    for (const c of ctx.chips) { c.hidden = !miss.length; c.textContent = txt; c.title = tip; }
+  }
+  function refreshAllNeeds() { for (const r of reg.values()) if (r.ctx) refreshNeeds(r); }
+  let needStyled = false;
+  function needStyle() {
+    if (needStyled) return; const h = host(); if (!h) return; needStyled = true;
+    const st = document.createElement('style');
+    st.textContent = '.hkneed{flex:none;margin:4px 6px 0;padding:2px 8px;border:1px solid #b8860b;border-radius:10px;background:#fff4cc;color:#5c4400;font:11px/16px Verdana,Ubuntu,Arial,sans-serif;align-self:flex-start;max-width:calc(100% - 12px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.hkneed[hidden]{display:none}';
+    h.root.appendChild(st);
+  }
+  try { if (H) (H._statusSubs = H._statusSubs || []).push(() => setTimeout(refreshAllNeeds, 0)); } catch {}
+
+  // ---------- the API ----------
+  function makeApi(rec) {
+    const ctx = rec.ctx = { needs: { in: new Set(), out: new Set(), both: new Set() }, chips: new Set(), subs: new Set(), stateSubs: new Set(), windows: new Set(), styles: new Set(), timers: new Set(), unload: [], open: null, jobs: new Set(), waits: new Set(), captures: new Set(), cmds: new Set(), blocks: new Set(), intercepts: new Set(), hl: new Map(), areas: new Map(), injectT: [], tileWatch: new Set() };
+    if (rec.meta && rec.meta.sends && rec.meta.sends.length) noteNeeds(rec, 'out', rec.meta.sends);
+    const G = (where, fn) => guard(rec, where, fn);
+    const kvKey = k => rec.id + '\u0001' + String(k);
+    const fmt = t => { const h = host(); if (h) return h.fmtTime(t); const d = new Date(t), hh = d.getHours(); return `${hh % 12 || 12}:${String(d.getMinutes()).padStart(2, '0')}${hh < 12 ? 'am' : 'pm'}`; };
+    const ui = Object.freeze({
+      window(title, opts = {}) {
+        const h = host(); if (!h) throw new Error('UI is not available on this page');
+        const w = h.makeWindow({ title, key: 'plugin:' + rec.id + ':' + (opts.id || title), width: opts.width, height: opts.height, minWidth: opts.minWidth, minHeight: opts.minHeight, cls: 'plug-' + rec.id.replace(/[^a-z0-9_-]/g, '_'), parent: opts.parent, onDock: opts.onDock });
+        ctx.windows.add(w);
+        try { const c = document.createElement('div'); c.className = 'hkneed'; c.hidden = true; w.body.parentNode.insertBefore(c, w.body); ctx.chips.add(c); needStyle(); refreshNeeds(rec); } catch {}
+        const handle = Object.freeze({
+          body: w.body, element: w.el,
+          get document() { return w.document; },
+          get isOpen() { return w.isOpen; }, get poppedOut() { return w.poppedOut; },
+          show: () => { w.show(); return handle; }, hide: () => { w.hide(); return handle; }, close: () => { w.close(); return handle; },
+          toggle: () => { if (w.isOpen) w.close(); else w.show(); return handle; },
+          setTitle: t => w.setTitle(t), popOut: () => w.popOut(), dock: () => w.dock(),
+          snapBack: () => { w.snapBack(); return handle; }, setDock: (parent, fn) => { w.setDock(parent, fn); return handle; },
+          reveal: () => { w.reveal(); return handle; },
+          get compact() { return w.compact; }, setCompact: v => { w.setCompact(v); return handle; }, onCompact: f => w.onCompact(G('window compact', f)),
+          setStatus: (text, on) => { w.setStatus(text, on); return handle; },
+          onClose: f => w.onClose(G('window close', f)),
+          set onResize(f) { w.onResize = f ? G('window resize', f) : null; },
+          set onPopOut(f) { w.onPop = f ? G('window pop-out', f) : null; },
+        });
+        return handle;
+      },
+      contextMenu(ev, items) {
+        const h = host(); if (!h) return;
+        if (ev && ev.preventDefault) ev.preventDefault();
+        const list = (items || []).filter(Boolean).map(it => it === '-' ? '-' : [String(it.label), G('menu: ' + it.label, it.action || (() => {})), !!it.disabled]);
+        const doc = ev && ev.view && ev.view.document, parent = doc && doc !== document ? doc.body : null;
+        h.showMenu(list, ev ? ev.clientX : 40, ev ? ev.clientY : 40, parent);
+      },
+      style(css) { const h = host(); if (!h) return () => {}; const st = document.createElement('style'); st.dataset.plugin = rec.id; st.textContent = String(css); h.root.appendChild(st); ctx.styles.add(st); return () => { st.remove(); ctx.styles.delete(st); }; },
+      toast: t => { const h = host(); if (h) h.toast(String(t)); },
+      confirm: async (title, text, okLabel = 'OK') => { const h = host(); if (!h) return false; return (await h.dialog({ title: String(title), text: String(text), buttons: [{ id: 'ok', label: okLabel, kind: 'go' }, { id: 'cancel', label: 'Cancel' }] })) === 'ok'; },
+      el(tag, props, ...kids) {
+        const e = document.createElement(tag);
+        for (const [k, v] of Object.entries(props || {})) { if (k === 'class') e.className = v; else if (k === 'text') e.textContent = v; else if (k.startsWith('on') && typeof v === 'function') e.addEventListener(k.slice(2), G(tag + ' ' + k, v)); else if (k === 'style' && typeof v === 'object') Object.assign(e.style, v); else if (v != null && v !== false) e.setAttribute(k, v === true ? '' : v); }
+        for (const c of kids.flat()) if (c != null) e.appendChild(typeof c === 'string' || typeof c === 'number' ? document.createTextNode(String(c)) : c);
+        return e;
+      },
+    });
+    const api = {
+      apiVersion: API_VERSION,
+      meta: Object.freeze({ ...rec.meta }),
+      onPacket(dir, filter, fn) {
+        if (dir && typeof dir === 'object' && !Array.isArray(dir)) { fn = filter; filter = dir.name != null ? dir.name : dir.header; dir = dir.dir || 'in'; }
+        if (typeof filter === 'function' && fn === undefined) { fn = filter; filter = null; }
+        if (!['in', 'out', 'both'].includes(dir)) throw new Error('onPacket: dir must be "in", "out" or "both"');
+        if (typeof fn !== 'function') throw new Error('onPacket: handler must be a function');
+        noteNeeds(rec, dir, filter);
+        const sub = { dir, filter, fn }; ctx.subs.add(sub); return () => ctx.subs.delete(sub);
+      },
+      on(type, fn) { if (!['room', 'users', 'self', 'move', 'friends', '*'].includes(type)) throw new Error('on: event must be room, users, self, move, friends or *'); const s = { type, fn }; ctx.stateSubs.add(s); return () => ctx.stateSubs.delete(s); },
+      room: () => ST ? ST.room() : null,
+      users: () => ST ? ST.users() : [],
+      user: idx => ST ? ST.user(idx) : null,
+      userName: idx => ST ? ST.userName(idx) : null,
+      self: () => ST ? ST.self() : null,
+      friends: () => ST && ST.friends ? ST.friends() : [],
+      friend: id => ST && ST.friend ? ST.friend(id) : null,
+      mods: () => modsNow(),
+      alert: (text, opts) => alertUser(rec, text, opts),
+      packetName: (dir, h) => { const t = tblOf(dir, h); return t && t.n || null; },
+      hotel: () => (H && H.hotel) || location.hostname,
+      build: () => (H && H.build) || null,
+      ui,
+      storage: Object.freeze({
+        async get(k, def) { const v = await idb.kvGet(kvKey(k)); return v === undefined ? def : v; },
+        async set(k, v) { const s = JSON.stringify(v); if (s === undefined) throw new Error('storage.set: value is not JSON-serialisable'); if (s.length > MAX_KV) throw new Error('storage.set: value too big'); await idb.kvPut(kvKey(k), JSON.parse(s)); return true; },
+        async remove(k) { await idb.kvDel(kvKey(k)); return true; },
+        async keys() { return (await idb.kvKeys(rec.id + '\u0001')).map(k => String(k).slice(rec.id.length + 1)); },
+      }),
+      download(filename, text, mime = 'text/plain') { const h = host(); if (!h) throw new Error('UI is not available'); h.download(String(filename).replace(/[\\/:*?"<>|]+/g, '_'), String(text), mime); },
+      log(...a) { const line = a.map(x => typeof x === 'string' ? x : (() => { try { return JSON.stringify(x); } catch { return String(x); } })()).join(' '); rec.log.push({ t: Date.now(), line: line.slice(0, 500) }); if (rec.log.length > 50) rec.log.shift(); console.debug(`[plugin ${rec.id}]`, ...a); renderSoon(); },
+      formatTime: fmt,
+      setTimeout(fn, ms) { const id = setTimeout(() => { ctx.timers.delete(id); G('timer', fn)(); }, ms); ctx.timers.add(id); return id; },
+      clearTimeout(id) { clearTimeout(id); ctx.timers.delete(id); },
+      onOpen(fn) { ctx.open = G('open', fn); rec.hasOpen = true; renderSoon(); },
+      onUnload(fn) { ctx.unload.push(fn); },
+      needs(spec) { if (spec) for (const d of ['in', 'out', 'both']) if (spec[d]) noteNeeds(rec, d, spec[d]); return missingNeeds(rec); },
+      missingNames: () => missingNeeds(rec),
+    };
+    const needCtx = () => { if (rec.status !== 'running' || rec.ctx !== ctx) throw new StopError('plugin stopped'); };
+    function waitFor(dir, filter, opts = {}, job) {
+      needCtx(); noteNeeds(rec, dir, filter);
+      if (typeof opts === 'number') opts = { timeout: opts };
+      const timeout = opts.timeout == null ? 5000 : +opts.timeout, match = opts.match || null;
+      return new Promise((res, rej) => {
+        let tm = 0, off = null;
+        const w = { cancel(reason) { cleanup(); rej(new StopError(reason || 'cancelled')); } };
+        const sub = { dir, filter, fn: v => { let ok = true; if (match) { try { ok = !!match(v); } catch (e) { ok = false; } } if (ok) { cleanup(); res(v); } } };
+        function cleanup() { clearTimeout(tm); ctx.subs.delete(sub); ctx.waits.delete(w); if (off) off(); }
+        if (job) { if (job.aborted) return rej(new StopError(job.reason)); off = job.onAbort(r => w.cancel(r)); }
+        ctx.subs.add(sub); ctx.waits.add(w);
+        if (timeout > 0) tm = setTimeout(() => { cleanup(); const e = new Error('timed out waiting for ' + (Array.isArray(filter) ? filter.join('/') : filter)); e.timeout = true; rej(e); }, timeout);
+      });
+    }
+    function sleepFor(ms, job) {
+      needCtx();
+      return new Promise((res, rej) => {
+        let off = null;
+        const w = { cancel(reason) { clearTimeout(t); ctx.waits.delete(w); if (off) off(); rej(new StopError(reason || 'cancelled')); } };
+        if (job) { if (job.aborted) return rej(new StopError(job.reason)); off = job.onAbort(r => w.cancel(r)); }
+        const t = setTimeout(() => { ctx.waits.delete(w); if (off) off(); res(); }, Math.max(0, +ms || 0));
+        ctx.waits.add(w);
+      });
+    }
+    function capture(name, read, opts = {}, job) {
+      needCtx();
+      if (!cmdsAvailable()) return Promise.reject(new Error('chat commands and tile picking are not available on this client build'));
+      return new Promise((res, rej) => {
+        let tm = 0, off = null;
+        const c = { name, read, done: v => { clearTimeout(tm); if (off) off(); res(v); } };
+        const w = { cancel(reason) { clearTimeout(tm); ctx.captures.delete(c); ctx.waits.delete(w); if (off) off(); rej(new StopError(reason || 'cancelled')); } };
+        if (job) { if (job.aborted) return rej(new StopError(job.reason)); off = job.onAbort(r => w.cancel(r)); }
+        ctx.captures.add(c); ctx.waits.add(w);
+        const timeout = opts.timeout == null ? 120000 : +opts.timeout;
+        if (timeout > 0) tm = setTimeout(() => w.cancel('timed out'), timeout);
+      });
+    }
+    const pickTile = (opts, job) => capture('MoveAvatar', f => Array.isArray(f) && Number.isInteger(f[0]) ? { x: f[0], y: f[1] } : undefined, opts, job);
+    const nextLine = (opts, job) => capture('Chat', f => typeof (f && f[0]) === 'string' ? f[0] : undefined, opts, job);
+    const sendNow = (job, target, fields) => { needCtx(); return pluginSend(rec, job, target, fields, null); };
+    const sendRawNow = (job, target, bytes) => { needCtx(); return pluginSend(rec, job, target, null, bytes); };
+    function job(label, opts) {
+      needCtx();
+      const j = makeJob(rec, label, opts);
+      return Object.freeze({
+        get aborted() { return j.aborted; }, get reason() { return j.reason; },
+        send: (t, ...f) => sendNow(j, t, f), sendRaw: (t, b) => sendRawNow(j, t, b),
+        waitFor: (dir, filter, o) => waitFor(dir, filter, o, j), sleep: ms => sleepFor(ms, j),
+        pickTile: o => pickTile(o, j), nextLine: o => nextLine(o, j),
+        progress(t) { j.progress = t == null ? null : String(t).slice(0, 40); chip(); },
+        onAbort: fn => j.onAbort(G('job abort', fn)), check: () => j.check(),
+        abort: reason => j.abort(reason), done() { j.abort('done'); },
+      });
+    }
+    function block(dir, list, onBlocked) {
+      needCtx();
+      if (!['in', 'out'].includes(dir)) throw new Error('block: dir must be "in" or "out"');
+      if (!(grants[rec.id] && grants[rec.id].send)) throw new Error('block: needs send permission');
+      noteNeeds(rec, dir, list);
+      const b = { dir, names: new Set([].concat(list).map(String)), onBlocked: onBlocked ? G('blocked', onBlocked) : null };
+      ctx.blocks.add(b); return () => ctx.blocks.delete(b);
+    }
+    function intercept(dir, list, fn) {
+      needCtx();
+      if (!['in', 'out'].includes(dir)) throw new Error('intercept: dir must be "in" or "out"');
+      if (typeof fn !== 'function') throw new Error('intercept: handler must be a function');
+      if (!(grants[rec.id] && grants[rec.id].send)) throw new Error('intercept: needs send permission');
+      if (dir === 'out' && !cmdsAvailable()) throw new Error('intercept: the client could not be patched for this (Hook status: Plugin chat commands)');
+      noteNeeds(rec, dir, list);
+      const ic = { dir, names: new Set([].concat(list).map(x => String(x).toLowerCase())), fn };
+      ctx.intercepts.add(ic); INTERCEPTS.n++;
+      return () => { if (ctx.intercepts.delete(ic)) INTERCEPTS.n--; };
+    }
+    function pluginInject(target, fields, bytes) {
+      needCtx();
+      if (!CAP) throw new Error('inject: not available on this page');
+      if (!injectOk()) throw new Error('inject: the client could not be patched for this (Hook status: Inject to client)');
+      if (!(grants[rec.id] && grants[rec.id].send)) throw new Error('inject: needs send permission');
+      let h, name;
+      if (typeof target === 'number') { h = target; const t = tblOf('in', h); name = t && t.n || null; }
+      else { name = String(target); h = inHeader(name); if (h == null) { noteNeeds(rec, 'in', [name]); throw new Error('Waiting for header map: ' + name + ' (no incoming header has this name on client build ' + ((H && H.build) || '?') + ')'); } }
+      const allow = rec.meta.injects;
+      if (allow && allow.length && !(name && allow.some(a => a.toLowerCase() === name.toLowerCase())) && !allow.includes(String(h))) throw new Error(`${name || h} is not in this plugin's @injects list`);
+      const now = Date.now(); ctx.injectT = ctx.injectT.filter(t => now - t < 1000);
+      if (ctx.injectT.length >= 400) throw new Error('inject: too fast (400 per second)');
+      ctx.injectT.push(now);
+      const u8 = bytes ? (bytes instanceof Uint8Array ? bytes : Uint8Array.from(bytes)) : encodeFields(fields || []).u8;
+      CAP.inject(h, u8, 'plugin:' + rec.id);
+      return true;
+    }
+    function highlight(key, tiles, opts = {}) {
+      needCtx(); key = String(key == null ? 'default' : key);
+      const mode = opts.mode === 'area' || opts.mode === 'furni' ? opts.mode : 'auto';
+      const style = 'highlight_' + (['brighten', 'blue', 'darken'].includes(opts.style) ? opts.style : 'darken');
+      const want = new Map(); let plain = true, needWall = false;
+      for (const t of [].concat(tiles || [])) {
+        let x, y, o = {};
+        if (typeof t === 'string') [x, y] = t.split(',').map(Number); else if (Array.isArray(t)) [x, y] = t; else if (t) { o = t; x = t.x; y = t.y; }
+        const wall = o.wall || o.location && /^:w=/.test(String(o.location)) && String(o.location);
+        if (wall) {
+          plain = false; needWall = true;
+          const typeId = o.typeId != null ? o.typeId : opts.typeId;
+          const f = { kind: 'wall', loc: String(wall), typeId, state: String(o.state != null ? o.state : (opts.state != null ? opts.state : '')) };
+          want.set('w:' + f.loc + (o.layer != null ? '#' + o.layer : ''), f);
+          if (want.size > 1500) throw new Error('room.highlight: at most 1500 tiles');
+          continue;
+        }
+        if (!Number.isInteger(x) || !Number.isInteger(y)) continue;
+        if (o.layer != null) plain = false;
+        const typeId = o.typeId != null ? o.typeId : opts.typeId;
+        const rawZ = o.z != null ? o.z : (typeof opts.z === 'function' ? opts.z(x, y) : opts.z);
+        const z = rawZ == null || rawZ === '' || Number.isNaN(Number(rawZ)) ? 0 : Number(rawZ);
+        const f = { kind: 'floor', x, y, z: Math.round(z * 1000) / 1000, typeId, dir: ((o.dir != null ? o.dir : opts.dir) | 0) & 7, extra: (o.extra != null ? o.extra : opts.extra) | 0, state: String(o.state != null ? o.state : (opts.state != null ? opts.state : '')), stuff: o.stuff || opts.stuff || null };
+        want.set(x + ',' + y + (o.layer != null ? '#' + o.layer : ''), f);
+        if (want.size > 1500) throw new Error('room.highlight: at most 1500 tiles');
+      }
+      // 1) area (the client's own highlight), one rectangle at a time
+      let area = null; const me = rec.id + '\u0001' + key;
+      const multi = mode !== 'furni' && plain && areaOk() ? areaMulti() : null;
+      if (multi && want.size) {
+        const rects = decompose(new Set(want.keys()));
+        const sig = style + '|' + rects.join(';'), prev = ctx.areas.get(key);
+        let ok = false;
+        if (prev && prev.multi && prev.sig === sig) ok = true;
+        else if (rects.length <= MAX_RECTS) { try { ok = multi.__hkAreaAdd(me, rects, style) === true; } catch { ok = false; } }
+        if (ok) { const n = want.size; ctx.areas.set(key, { multi: true, sig, rects, style, n, w: n, h: 1 }); area = { rects: rects.map(q => q.slice()), tiles: n }; want.clear(); }
+      }
+      const canArea = !multi && mode !== 'furni' && plain && areaOk() && (AREA.owner == null || AREA.owner === me);
+      if (canArea && want.size) {
+        const set = new Set([...want.keys()]);
+        let r = null;
+        if (mode === 'area') r = bigRect(set);
+        else { const xs = [...want.values()].map(f => f.x), ys = [...want.values()].map(f => f.y), x0 = Math.min(...xs), y0 = Math.min(...ys), w = Math.max(...xs) - x0 + 1, h = Math.max(...ys) - y0 + 1; if (w * h === want.size) r = { x: x0, y: y0, w, h }; }
+        if (r) {
+          const prev = ctx.areas.get(key);
+          if (!prev || prev.x !== r.x || prev.y !== r.y || prev.w !== r.w || prev.h !== r.h || prev.style !== style) {
+            let ok = false; try { ok = areaObj().__hkAreaSet(r.x, r.y, r.w, r.h, style) === true; } catch { ok = false; }
+            if (ok) { AREA.owner = me; ctx.areas.set(key, { ...r, style }); area = r; }
+          } else area = prev;
+          if (area) for (let yy = area.y; yy < area.y + area.h; yy++) for (let xx = area.x; xx < area.x + area.w; xx++) want.delete(xx + ',' + yy);
+        }
+      }
+      if (!area) areaDrop(rec, key, 'clear');
+      // 2) client-only furni for what is left
+      const todo = [...want.values()];
+      if (todo.length && !Number.isInteger(todo[0].typeId) && todo.some(f => !Number.isInteger(f.typeId))) {
+        if (area) todo.length = 0;   // area-only caller (no typeId): nothing more to draw
+        else throw new Error('room.highlight: give a typeId (a furni type id from furnidata) or use the area mode');
+      }
+      const old = ctx.hl.get(key) || new Map(), next = new Map();
+      if (todo.length || old.size) { const why = renderAvailable(needWall || todo.some(f => f.kind === 'wall')); if (why && todo.length) throw new Error('room.highlight: ' + why); }
+      const same = (a, b) => a && b && a.kind === b.kind && a.typeId === b.typeId && (a.kind === 'wall' ? a.loc === b.loc && a.state === b.state : a.z === b.z && a.dir === b.dir && a.extra === b.extra && stuffSig(a.stuff, a.state) === stuffSig(b.stuff, b.state));
+      for (const [k, f] of old) { const w = want.get(k); if (same(w, f)) { next.set(k, f); want.delete(k); } else hlRemove(rec, f); }
+      for (const [k, f] of want) {
+        if (!Number.isInteger(f.typeId)) continue;
+        f.id = fakeId(); FAKE.set(f.id, rec.id);
+        if (f.kind === 'wall') renderSend(rec, 'ItemAdd', [String(f.id), f.typeId, f.loc, String(f.state || ''), -1, 0, 0, '']);
+        else renderSend(rec, 'ObjectAdd', [f.id, f.typeId, f.x, f.y, f.dir, String(f.z), '0.0', f.extra | 0, ...stuffFields(f.stuff, f.state), -1, 0, 0, '']);
+        next.set(k, f);
+      }
+      if (next.size) ctx.hl.set(key, next); else ctx.hl.delete(key);
+      return { mode: area ? (next.size ? 'mixed' : 'area') : 'furni', tiles: next.size + (area ? (area.rects ? area.tiles : area.w * area.h) : 0), area: area ? (area.rects ? area : { ...area }) : null };
+    }
+    function pick(fn, opts = {}) {
+      needCtx(); if (typeof fn !== 'function') throw new Error('room.pick: handler must be a function');
+      const a = globalThis.__hkArea;
+      if (!areaOk() || !a || typeof a.__hkAreaPick !== 'function') throw new Error('room.pick: not available (' + (areaWhy() || 'this client build has no drag-select patch') + ')');
+      if (PICK.rec && PICK.rec !== rec) throw new Error('room.pick: another plugin is already selecting in the room');
+      if (PICK.rec === rec) pickStop(rec, 'restart', true);
+      const h = G('room pick', fn), style = 'highlight_' + (['brighten', 'blue', 'darken'].includes(opts.style) ? opts.style : 'darken');
+      const end = why => { if (PICK.rec === rec) { PICK.rec = null; PICK.end = null; } if (typeof opts.onEnd === 'function') { try { opts.onEnd(String(why || '')); } catch {} } };
+      PICK.rec = rec; PICK.end = end;
+      let ok = false;
+      try { ok = a.__hkAreaPick((x, y, w, hh) => { h({ x, y, w, h: hh, ctrl: !!(MODS.dctrl || MODS.ctrl), shift: !!(MODS.dshift || MODS.shift), alt: !!(MODS.dalt || MODS.alt), button: MODS.btn | 0 }); }, style, end) === true; } catch { ok = false; }
+      if (!ok) { PICK.rec = null; PICK.end = null; throw new Error('room.pick: the game is already using its own area tool; close it and try again'); }
+      return () => { pickStop(rec, 'stopped', true); };
+    }
+    const room = Object.freeze(Object.defineProperties(() => ST ? ST.room() : null, {
+      available: { get: () => !renderAvailable() || areaOk(), enumerable: true },
+      reason: { get: () => (areaOk() ? '' : renderAvailable()), enumerable: true },
+      furniAvailable: { get: () => !renderAvailable(), enumerable: true },
+      areaAvailable: { get: () => areaOk(), enumerable: true },
+      multiArea: { get: () => areaOk() && !!areaMulti(), enumerable: true },
+      keys: { value: () => [...new Set([...ctx.hl.keys(), ...ctx.areas.keys()])], enumerable: true },
+      areaReason: { get: () => areaWhy(), enumerable: true },
+      highlight: { value: highlight, enumerable: true },
+      pick: { value: pick, enumerable: true },
+      picking: { get: () => PICK.rec === rec, enumerable: true },
+      pickAvailable: { get: () => { try { const a = globalThis.__hkArea; return areaOk() && !!a && typeof a.__hkAreaPick === 'function'; } catch { return false; } }, enumerable: true },
+      clear: { value: key => { needCtx(); hlClear(rec, key == null ? null : String(key)); }, enumerable: true },
+      count: { value: key => { const ar = k => { const a = ctx.areas.get(k); return a ? a.w * a.h : 0; }; if (key == null) return [...ctx.hl.values()].reduce((a, m) => a + m.size, 0) + [...ctx.areas.keys()].reduce((a, k) => a + ar(k), 0); key = String(key); const m = ctx.hl.get(key); return (m ? m.size : 0) + ar(key); }, enumerable: true },
+      isHighlight: { value: id => FAKE.has(+id), enumerable: true },
+      onTile: { value: fn => api.commands.watchTiles(fn), enumerable: true },
+    }));
+    const W = Object.freeze({ short: v => ({ t: 'u', v }), byte: v => ({ t: 'b', v }), long: v => ({ t: 'l', v }), int: v => ({ t: 'i', v }), string: v => ({ t: 's', v }), bool: v => ({ t: 'B', v: !!v }), bytes: v => ({ t: 'X', v }) });
+    Object.assign(api, {
+      send: (t, ...f) => sendNow(null, t, f),
+      sendRaw: (t, b) => sendRawNow(null, t, b),
+      waitFor: (dir, filter, o) => waitFor(dir, filter, o, null),
+      sleep: ms => sleepFor(ms, null),
+      job, block, types: W,
+      intercept, room,
+      inject: (t, ...f) => pluginInject(t, f, null),
+      injectRaw: (t, b) => pluginInject(t, null, b),
+      notice: t => notice(rec, t),
+      reader, writer,
+      encode: fields => encodeFields(fields).u8,
+      lastPackets: list => ST && ST.snapshot ? ST.snapshot(list).map(e => packetView(e)) : [],
+      headerOf: (dir, name) => dir === 'in' ? inHeader(name) : outHeader(name),
+      sending: Object.freeze({
+        get allowed() { return !!(grants[rec.id] && grants[rec.id].send); },
+        request: () => ensureGrant(rec),
+        get stopped() { return stopped; },
+        get live() { return !!(CAP && CAP.live()); },
+        stopAll: () => abortAll('stopped by ' + rec.meta.name, true),
+        get limits() { return { ...limits }; },
+      }),
+      commands: Object.freeze({
+        get available() { return cmdsAvailable(); },
+        register(spec, fn, opts = {}) {
+          needCtx(); if (typeof fn !== 'function') throw new Error('commands.register: handler must be a function');
+          const CC = globalThis.__hkChatCmd;
+          let test;
+          if (typeof spec === 'function' || spec instanceof RegExp) {
+            test = CC && CC.makeTester ? CC.makeTester(spec) : (t => { const a = typeof spec === 'function' ? spec(t) : (spec.exec(t)); return a == null || a === false ? null : { args: a === true ? '' : String(a && a[1] != null ? a[1] : a) }; });
+          } else {
+            const list = [].concat(spec).map(s => String(s).trim()).filter(s => s[0] === ':');
+            if (!list.length) throw new Error('commands.register: commands start with ":"');
+            if (list.some(s => CORE_CMDS[s.toLowerCase()])) throw new Error('commands.register: ' + list.filter(s => CORE_CMDS[s.toLowerCase()]).join(', ') + ' are reserved');
+            if (CC && CC.HABBO) {
+              const stolen = list.filter(s => CC.HABBO.has(s.toLowerCase()));
+              if (stolen.length) throw new Error('commands.register: ' + stolen.join(', ') + ' are Habbo commands and cannot be vetoed');
+            }
+            test = CC && CC.makeTester ? CC.makeTester(list) : (t => {
+              const raw = String(t || '').trim(), i = raw.search(/\s/), name = (i < 0 ? raw : raw.slice(0, i)).toLowerCase();
+              if (!list.map(s => s.toLowerCase()).includes(name)) return null;
+              return { args: i < 0 ? '' : raw.slice(i + 1).trim() };
+            });
+          }
+          const c = { test, fn: G('command', fn), label: String(Array.isArray(spec) ? spec[0] : spec) };
+          ctx.cmds.add(c); return () => ctx.cmds.delete(c);
+        },
+        nextLine: o => nextLine(o, null),
+        pickTile: o => pickTile(o, null),
+        watchTiles(fn) {
+          needCtx(); if (typeof fn !== 'function') throw new Error('commands.watchTiles: handler must be a function');
+          if (!cmdsAvailable()) throw new Error('tile picking is not available on this client build');
+          const w = G('tile watcher', fn); ctx.tileWatch.add(w); return () => ctx.tileWatch.delete(w);
+        },
+      }),
+    });
+    return Object.freeze(api);
+  }
+
+  // ---------- lifecycle ----------
+  function start(rec) {
+    if (rec.status === 'running') return true;
+    rec.stoppedReason = ''; rec._burst = [];
+    let fn;
+    try { fn = compile(rec); } catch (e) { rec.status = 'error'; fail(rec, 'load', e); rec.status = 'error'; renderSoon(); return false; }
+    const api = makeApi(rec);
+    rec.status = 'running';
+    try { const r = fn(api); if (r && typeof r.then === 'function') r.catch(e => fail(rec, 'start (async)', e)); }
+    catch (e) { fail(rec, 'start', e); stop(rec, 'crashed while starting', 'error'); return false; }
+    renderSoon(); return true;
+  }
+  function stop(rec, reason, status = 'off') {
+    const ctx = rec.ctx; rec.status = status; rec.stoppedReason = reason || '';
+    if (ctx) {
+      for (const f of ctx.unload) { try { f(); } catch (e) { rec.errors.push({ t: Date.now(), where: 'unload', msg: String(e && e.message || e) }); } }
+      for (const w of ctx.windows) { try { w.destroy(); } catch {} }
+      for (const st of ctx.styles) st.remove();
+      for (const id of ctx.timers) clearTimeout(id);
+      for (const j of [...ctx.jobs]) j.abort('plugin ' + (reason || 'stopped'));
+      for (const w of [...ctx.waits]) { try { w.cancel('plugin stopped'); } catch {} }
+      try { hlClear(rec, null, true); } catch {} try { pickStop(rec, "unload", true); } catch {}
+      INTERCEPTS.n -= ctx.intercepts.size; ctx.intercepts.clear();
+      ctx.captures.clear(); ctx.cmds.clear(); ctx.blocks.clear();
+      ctx.subs.clear(); ctx.stateSubs.clear(); ctx.windows.clear(); ctx.unload = []; ctx.open = null;
+    }
+    rec.ctx = null; rec.hasOpen = false;
+    renderSoon();
+  }
+  async function setEnabled(id, on) {
+    const rec = reg.get(id); if (!rec) throw new Error('no plugin ' + id);
+    rec.enabled = !!on;
+    if (rec.builtin) { builtinFlags[id] = !!on; await idb.setFlag('builtin', builtinFlags); }
+    else { await idb.put(storedOf(rec)); }
+    if (on) { rec.errors = []; rec.errorCount = 0; activate(); start(rec); } else stop(rec, 'disabled');
+    renderSoon(); return rec.status;
+  }
+  const storedOf = rec => ({ id: rec.id, meta: rec.meta, source: rec.source, enabled: rec.enabled, installedAt: rec.installedAt, file: rec.file });
+  async function installText(input, filename) {
+    const { source, container } = await toSource(input);
+    const p = parsePlugin(source);
+    if (container && (container.id !== p.meta.id || container.version !== p.meta.version)) throw new Error('.hook header does not match the plugin');
+    const old = reg.get(p.meta.id);
+    if (old && old.builtin) throw new Error(`"${p.meta.id}" is the id of a built-in plugin; give your plugin another @id`);
+    if (old) stop(old, 'replaced');
+    const rec = newRec(p.meta, { source: p.source, body: p.body, installedAt: Date.now(), file: filename || null, enabled: true });
+    reg.set(rec.id, rec);
+    await idb.put(storedOf(rec));
+    activate(); start(rec); renderSoon();
+    return { id: rec.id, status: rec.status, replaced: !!old, error: rec.errors.length ? rec.errors[rec.errors.length - 1].msg : null };
+  }
+  // import with a Habbo confirm (from the button or drag and drop)
+  async function importText(text, filename, { confirm = true } = {}) {
+    const fail = e => { const m = 'Import failed' + (filename ? ' (' + filename + ')' : '') + ': ' + (e && e.message || e); toast(m); setMsg(m, 'bad'); return e; };
+    let p, source; try { ({ source } = await toSource(text)); p = parsePlugin(source); } catch (e) { throw fail(e); }
+    const h = host(), old = reg.get(p.meta.id);
+    if (old && old.builtin) throw fail(new Error(`"${p.meta.id}" is the id of a built-in plugin (${old.meta.name}). Give your plugin another @id.`));
+    if (confirm && h) {
+      const same = old && old.meta.version === p.meta.version;
+      const r = await h.dialog({ title: old ? 'Replace plugin?' : 'Install plugin', text: `${p.meta.name} ${p.meta.version} by ${p.meta.author}\n${p.meta.description || ''}\n\n${old ? `Already installed (version ${old.meta.version}${same ? ', same version' : ''}). This replaces it; its saved data stays. ` : ''}Plugins run inside the game page with the same access as this tool. ${(p.meta.permissions || []).includes('send') ? `It asks to send packets${p.meta.sends.length ? ' (' + p.meta.sends.join(', ') + ')' : ''}; you decide when it first tries. ` : 'It only reads packets. '}Only install plugins from people you trust.`, buttons: [{ id: 'ok', label: old ? 'Replace' : 'Install', kind: 'go' }, { id: 'cancel', label: 'Cancel' }] });
+      if (r !== 'ok') { setMsg(`${p.meta.name}: import cancelled`, ''); return { cancelled: true }; }
+    }
+    let res; try { res = await installText(source, filename); } catch (e) { throw fail(e); }
+    const m = res.error ? `${p.meta.name} installed but failed to start: ${res.error}` : `${p.meta.name} ${p.meta.version} ${res.replaced ? 'updated' : 'installed'}`;
+    toast(m); setMsg(m, res.error ? 'bad' : 'ok');
+    return res;
+  }
+  async function importFile(file, opts) {
+    if (!file) return null;
+    const fail = m => { m = `Import failed (${file.name || 'file'}): ${m}`; toast(m); setMsg(m, 'bad'); return new Error(m); };
+    if (!/\.(js|habplugin|hook)$/i.test(file.name || '')) throw fail('choose a .js, .habplugin or .hook file');
+    if (file.size > MAX_SIZE) throw fail(`file is ${Math.round(file.size / 1024)} kB, the limit is ${MAX_SIZE / 1024} kB`);
+    let text; try { text = await file.text(); } catch (e) { throw fail('could not read the file (' + (e && e.message || e) + ')'); }
+    return importText(text, file.name, opts);
+  }
+  async function remove(id, { confirm = true } = {}) {
+    const rec = reg.get(id); if (!rec) return false;
+    if (rec.builtin) throw new Error('built-in plugins cannot be removed; turn them off instead');
+    const h = host();
+    if (confirm && h) { const r = await h.dialog({ title: 'Remove plugin', text: `Remove ${rec.meta.name} ${rec.meta.version}? Its saved data is deleted too.`, buttons: [{ id: 'ok', label: 'Remove', kind: 'danger' }, { id: 'cancel', label: 'Cancel' }], enter: 'cancel' }); if (r !== 'ok') return false; }
+    stop(rec, 'removed'); reg.delete(id); if (grants[id]) { delete grants[id]; saveGrants(); }
+    await idb.del(id);
+    try { for (const k of await idb.kvKeys(id + '\u0001')) await idb.kvDel(k); } catch {}
+    toast(`${rec.meta.name} removed`); renderSoon(); return true;
+  }
+  function open(id) { const rec = reg.get(id); if (!rec || rec.status !== 'running' || !rec.ctx || !rec.ctx.open) return false; rec.ctx.open(); return true; }
+
+  // ---------- boot ----------
+  const whenReady = (async () => {
+    try { builtinFlags = (await idb.flag('builtin')) || {}; } catch (e) { console.warn('[habbo-hook] plugin store unavailable', e); }
+    try { grants = (await idb.flag('sendGrants')) || {}; } catch {}
+    try { allowAll = !!(await idb.flag('sendAllowAll')); } catch {}
+    for (const text of (globalThis.__habboBuiltinHooks || [])) {
+      try { await registerBuiltinHook(text); }
+      catch (e) { console.warn('[habbo-hook] bad built-in .hook', e); }
+    }
+    for (const def of (globalThis.__habboPluginBuiltins || [])) registerBuiltin(def);
+    let stored = []; try { stored = await idb.all(); } catch {}
+    for (const s of stored) {
+      try { const p = parsePlugin(s.source); if (reg.has(p.meta.id)) continue; reg.set(p.meta.id, newRec(p.meta, { source: s.source, body: p.body, installedAt: s.installedAt, file: s.file, enabled: s.enabled !== false })); }
+      catch (e) { console.warn('[habbo-hook] stored plugin unreadable', s && s.id, e); }
+    }
+    ready.done = true;
+    for (const rec of reg.values()) if (rec.builtin) rec.enabled = builtinFlags[rec.id] !== false;
+    if (activated) startAll();
+  })();
+  let activated = false, started = false;
+  function startAll() {
+    if (started || !ready.done) return; started = true;
+    const go = () => { for (const rec of reg.values()) if (rec.enabled && rec.status !== 'running') start(rec); renderSoon(); };
+    if (document.documentElement) go(); else document.addEventListener('DOMContentLoaded', go, { once: true });
+  }
+  function activate() { if (activated) return; activated = true; startAll(); }
+
+  // ---------- Plugins window ----------
+  let win = null, tab = 'installed', renderT = 0, storeView = null;
+  const toast = t => { const h = host(); if (h) h.toast(t); };
+  function hostNotice(kind, title, text, key) {
+    try { const n = H && H.notify; if (typeof n === 'function' && n(title, text, null, { kind, key, fallback: () => toast(title + ': ' + text) })) return; } catch {}
+    try { toast(title ? title + ': ' + text : text); } catch {}
+  }
+  let lastMsg = null;
+  function setMsg(text, kind) { lastMsg = { text, kind, t: Date.now() }; if (win) renderMsg(); }
+  function renderMsg() { const el = win && win.body.querySelector('#plMsg'); if (!el) return; el.hidden = !lastMsg; if (lastMsg) { el.className = 'plmsg ' + (lastMsg.kind || ''); const fmt = host() ? host().fmtTime(lastMsg.t) : ''; el.textContent = lastMsg.text; el.title = fmt; } }
+  function renderSoon() { if (!win || !win.isOpen) return; cancelAnimationFrame(renderT); renderT = requestAnimationFrame(render); }
+  const CSS = `
+.plw,.plw *{box-sizing:border-box}
+.plw .pltabs{display:flex;align-items:center;gap:4px;padding:6px 8px;border-bottom:1px solid var(--line);background:var(--bg2);flex:none;flex-wrap:wrap;overflow:visible;min-height:0}.plw .pltabs .sp{flex:1;min-width:0}.plw .pltabs button{flex-shrink:0;margin:0}
+.plw .plmsg{padding:3px 8px;font-size:11px;border-bottom:1px solid var(--line2);overflow-wrap:anywhere;flex:none;color:var(--mut)}.plw .plmsg.ok{color:var(--ok)}.plw .plmsg.bad{color:var(--bad)}.plw .plmsg[hidden]{display:none}
+.plw .pltab{padding:3px 10px;border:1px solid var(--line);border-bottom:0;background:var(--bg2);cursor:pointer;margin-bottom:-1px;color:var(--mut);user-select:none}
+.plw .pltab.sel{background:var(--bg);color:var(--ink);font-weight:700}
+.plw .pltab.dis{cursor:not-allowed;opacity:.55}
+.plw .plbar{display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:6px 8px;border-bottom:1px solid var(--line2);flex:none;overflow:visible}
+.plw .plbar .hint{color:var(--mut);font-size:11px;min-width:0;overflow-wrap:anywhere}
+.plw .pllist{flex:1;min-height:0;overflow:auto;padding:4px 8px 8px;position:relative}
+.plw .plrow{border:1px solid var(--line2);padding:4px 8px;margin:4px 0;display:flex;flex-direction:column;gap:3px;min-width:0;background:var(--bg)}
+.plw .plrow.off{opacity:.75}
+.plw .plhead{display:flex;align-items:baseline;gap:6px;flex-wrap:wrap;min-width:0}
+.plw .plname{font-weight:700;overflow-wrap:anywhere}.plw .plver,.plw .plauth{color:var(--mut);font-size:11px}
+.plw .plbdg{font-size:10px;padding:0 4px;border:1px solid var(--line2);color:var(--mut)}
+.plw .plbdg.run{color:var(--ok);border-color:var(--ok)}.plw .plbdg.err{color:var(--bad);border-color:var(--bad)}
+.plw .pldesc{overflow-wrap:anywhere;min-width:0;color:var(--mut);font-size:11px}
+.plw .placts{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:2px}
+.plw .placts .sp{flex:1}
+.plw .plerr{color:var(--bad);font-size:11px;overflow-wrap:anywhere;white-space:pre-wrap}
+.plw details.pllog summary{cursor:pointer;color:var(--mut);font-size:11px}.plw details.pllog div{font:11px/14px "IBM Plex Mono","Ubuntu Mono",ui-monospace,monospace;color:var(--mut);white-space:pre-wrap;overflow-wrap:anywhere;max-height:120px;overflow:auto}
+.plw .plempty{color:var(--mut);padding:12px 4px}
+.plw .pldrop{position:absolute;inset:4px;border:2px dashed var(--acc);background:rgba(255,255,255,.85);display:none;align-items:center;justify-content:center;font-weight:700;color:var(--ink);z-index:2;text-align:center;padding:8px}
+.plw.dragging .pldrop{display:flex}.plw.dragging{outline:2px dashed var(--acc);outline-offset:-3px}
+.plw .plsend{gap:4px 8px;padding:6px 8px;border-bottom:0;border-top:1px solid var(--line2);flex-shrink:0;overflow:visible;align-items:center}.plw .plsend .st{color:var(--mut);font-size:11px}.plw .plsend .sp{flex:1;min-width:0}.plw .plsend details{font-size:11px}.plw .plsend summary{cursor:pointer;color:var(--mut)}
+.plw .plsend details[open]{flex-basis:100%;order:9}.plw .plsend details label{display:inline-flex;gap:4px;align-items:center;margin:2px 8px 0 0}.plw .plsend input[type=number]{width:52px;flex-shrink:0}
+.plw .plupd{margin-left:4px;padding:0 4px;font-size:10px;color:#fff;background:var(--bad);border-radius:6px}
+.plw.store .pldrop{display:none!important}
+`;
+  function ensureWin() {
+    if (win) return win;
+    const h = host(); if (!h) return null;
+    if (!h.root.getElementById('hkPlugCss')) { const st = document.createElement('style'); st.id = 'hkPlugCss'; st.textContent = CSS; h.root.appendChild(st); }
+    win = h.makeWindow({ title: 'Plugins', key: 'plugins', width: 440, height: 420, minWidth: 260, minHeight: 200, cls: 'plw', popOut: false });
+    win.el.id = 'plwin';
+    win.body.innerHTML = `<div class="pltabs"><span class="pltab sel" data-tab="installed">Installed</span><span class="pltab" data-tab="store">Store<b class="plupd" hidden></b></span><span class="sp"></span><button type="button" id="plImport" class="go" title="Choose a .js, .habplugin or .hook file, or drop one on this window">Import plugin</button><input type="file" id="plFile" accept=".js,.habplugin,.hook,text/javascript" hidden></div>
+      <div class="plmsg" id="plMsg" hidden></div>
+      <div class="pllist" id="plList"><div class="pldrop">Drop to install the plugin</div><div id="plRows"></div></div>
+      <div class="plbar plsend" id="plSend"><span class="st"></span><span class="sp"></span><details><summary title="Rate limits for plugin sending">Limits</summary><label>Per plugin/s <input type="number" min="1" max="50" data-l="perPlugin"></label><label>Burst <input type="number" min="1" max="50" data-l="burst"></label><label>All plugins/s <input type="number" min="1" max="50" data-l="global"></label><label>Min gap ms <input type="number" min="0" max="2000" data-l="floorMs"></label></details><button type="button" class="danger" data-a="stop" title="Stop all plugin sending (:hookstop)">Stop all</button><button type="button" data-a="resume" hidden>Resume</button></div>`;
+    renderMsg();
+    const $ = sel => win.body.querySelector(sel);
+    $('#plImport').onclick = () => $('#plFile').click();
+    $('#plSend').addEventListener('click', ev => { const b = ev.target.closest('button[data-a]'); if (!b) return; if (b.dataset.a === 'stop') { abortAll('stopped by you', true); hostNotice('warn', 'Plugins', 'Sending stopped (Resume on the Stop chip)', 'stop:' + Date.now()); } else resume(); render(); });
+    $('#plSend').addEventListener('change', ev => { const i = ev.target.closest('input[data-l]'); if (i) setLimits({ [i.dataset.l]: i.value }); });
+    $('#plFile').onchange = async ev => { const f = ev.target.files[0]; ev.target.value = ''; try { await importFile(f); } catch {} render(); };
+    win.body.querySelector('.pltabs').addEventListener('click', ev => { const t = ev.target.closest('.pltab'); if (!t || t.classList.contains('dis')) return; tab = t.dataset.tab; render(); });
+    // drag and drop anywhere on the window
+    let depth = 0;
+    const hasFiles = ev => ev.dataTransfer && [...(ev.dataTransfer.types || [])].includes('Files');
+    win.el.addEventListener('dragenter', ev => { if (!hasFiles(ev)) return; ev.preventDefault(); depth++; win.el.classList.add('dragging'); });
+    win.el.addEventListener('dragover', ev => { if (!hasFiles(ev)) return; ev.preventDefault(); ev.dataTransfer.dropEffect = 'copy'; });
+    win.el.addEventListener('dragleave', ev => { if (!hasFiles(ev)) return; if (--depth <= 0) { depth = 0; win.el.classList.remove('dragging'); } });
+    win.el.addEventListener('drop', async ev => {
+      if (!hasFiles(ev)) return; ev.preventDefault(); ev.stopPropagation(); depth = 0; win.el.classList.remove('dragging');
+      for (const f of [...ev.dataTransfer.files]) { try { await importFile(f); } catch {} }
+      render();
+    });
+    $('#plRows').addEventListener('click', async ev => {
+      const b = ev.target.closest('[data-act]'); if (!b || b.dataset.act === 'toggle') return;
+      const id = b.closest('[data-id]').dataset.id, act = b.dataset.act;
+      if (act === 'open') { if (!open(id)) toast('This plugin has no window to open'); }
+      else if (act === 'remove') { try { await remove(id); } catch (e) { toast(e.message); } }
+      else if (act === 'retry') { await setEnabled(id, true); }
+      render();
+    });
+    $('#plRows').addEventListener('change', async ev => {
+      const g = ev.target.closest('input[data-act=send]');
+      if (g) { const id = g.closest('[data-id]').dataset.id; if (g.checked) { g.checked = false; const r = reg.get(id); if (r && await ensureGrant(r)) g.checked = true; } else { grants[id] = { ...(grants[id] || {}), send: false }; await saveGrants(); const r = reg.get(id); if (r && r.ctx) for (const j of [...r.ctx.jobs]) j.abort('send permission removed'); } render(); return; }
+      const c = ev.target.closest('input[data-act=toggle]'); if (!c) return;
+      const id = c.closest('[data-id]').dataset.id; await setEnabled(id, c.checked); render();
+    });
+    win.onResize = null;
+    return win;
+  }
+  const wantsSend = r => (r.meta.permissions || []).includes('send') || !!grants[r.id];
+  const sendTitle = r => 'Lets this plugin send packets to the hotel' + (r.meta.sends && r.meta.sends.length ? ': ' + r.meta.sends.join(', ') : ' (any packet)');
+  function render() {
+    if (!win) return;
+    const sb = win.body.querySelector('#plSend');
+    if (sb) { sb.querySelector('[data-a=stop]').hidden = stopped || !jobs.size; sb.querySelector('[data-a=resume]').hidden = !stopped; sb.querySelector('.st').textContent = stopped ? 'Sending stopped' : jobs.size ? jobs.size + ' running' : ''; for (const i of sb.querySelectorAll('input[data-l]')) if (document.activeElement !== i) i.value = limits[i.dataset.l]; }
+    for (const t of win.body.querySelectorAll('.pltab')) t.classList.toggle('sel', t.dataset.tab === tab);
+    const rows = win.body.querySelector('#plRows');
+    win.el.classList.toggle('store', tab === 'store');
+    const upd = win.body.querySelector('.plupd'), n = storeView && storeView.updates ? storeView.updates() : 0;
+    if (upd) { upd.hidden = !n; upd.textContent = n ? String(n) : ''; }
+    if (tab === 'store') { if (storeView) storeView(rows); else rows.innerHTML = '<div class="plempty">Store unavailable.</div>'; return; }
+    const recs = [...reg.values()].sort((a, b) => (b.builtin - a.builtin) || a.meta.name.localeCompare(b.meta.name));
+    if (!recs.length) { rows.innerHTML = '<div class="plempty">No plugins yet.</div>'; return; }
+    const fmt = t => { const h = host(); return h ? h.fmtTime(t) : new Date(t).toLocaleTimeString(); };
+    rows.innerHTML = recs.map(r => {
+      const st = r.status === 'running' ? '<span class="plbdg run">running</span>' : r.status === 'error' ? '<span class="plbdg err">error</span>' : '<span class="plbdg">off</span>';
+      const last = r.errors[r.errors.length - 1];
+      return `<div class="plrow${r.enabled ? '' : ' off'}" data-id="${esc(r.id)}">
+        <div class="plhead"><span class="plname">${esc(r.meta.name)}</span><span class="plver">v${esc(r.meta.version)}</span><span class="plauth">by ${esc(r.meta.author)}</span>${r.builtin ? '<span class="plbdg">built-in</span>' : ''}${st}</div>
+        ${r.meta.description ? `<div class="pldesc">${esc(r.meta.description)}</div>` : ''}
+        ${last ? `<div class="plerr" title="${esc(last.stack || '')}">${r.errorCount} error${r.errorCount === 1 ? '' : 's'} · last at ${esc(fmt(last.t))} in ${esc(last.where)}: ${esc(last.msg)}${r.stoppedReason && r.status === 'error' ? ' (' + esc(r.stoppedReason) + ')' : ''}</div>` : ''}
+        ${r.log.length ? `<details class="pllog"><summary>Log (${r.log.length})</summary><div>${r.log.slice(-20).map(l => esc(fmt(l.t) + '  ' + l.line)).join('\n')}</div></details>` : ''}
+        <div class="placts"><label class="mtd"><input type="checkbox" data-act="toggle"${r.enabled ? ' checked' : ''}>Enabled</label>${wantsSend(r) ? `<label class="mtd" title="${esc(sendTitle(r))}"><input type="checkbox" data-act="send"${grants[r.id] && grants[r.id].send ? ' checked' : ''}>Can send</label>${r.sent ? `<span class="plver" title="Packets sent this session">${r.sent} sent</span>` : ''}` : ''}<span class="sp"></span>
+          ${r.status === 'error' && r.enabled ? '<button type="button" data-act="retry">Retry</button>' : ''}
+          <button type="button" data-act="open"${r.status === 'running' && r.hasOpen ? '' : ' disabled'}>Open</button>
+          ${r.builtin ? '' : '<button type="button" data-act="remove" class="danger">Remove</button>'}</div>
+      </div>`;
+    }).join('');
+  }
+  async function openWindow(which) {
+    const w = ensureWin(); if (!w) return null;
+    if (which === 'store' || which === 'installed') tab = which;
+    activate(); w.show(); await whenReady; render(); return w;
+  }
+
+  const api = {
+    stopAll: () => abortAll('stopped by you', true), resume, get stopped() { return stopped; }, get jobs() { return [...jobs].map(j => ({ plugin: j.rec.id, label: j.label, progress: j.progress })); },
+    limits: () => ({ ...limits }), setLimits,
+    commandsAvailable: cmdsAvailable,
+    openWindow, ready: whenReady, parsePlugin, toSource, importText, importFile, installText, setEnabled, remove, open, registerBuiltin, _def,
+    list: () => [...reg.values()].map(r => ({ id: r.id, name: r.meta.name, version: r.meta.version, author: r.meta.author, description: r.meta.description, builtin: r.builtin, enabled: r.enabled, status: r.status, loadedVia: r.loadedVia, errorCount: r.errorCount, errors: r.errors.map(e => ({ ...e })), log: r.log.map(l => ({ ...l })), hasOpen: r.hasOpen, stoppedReason: r.stoppedReason, permissions: (r.meta.permissions || []).slice(), sends: (r.meta.sends || []).slice(), canSend: !!(grants[r.id] && grants[r.id].send), sent: r.sent || 0 })),
+    get window() { return win; },
+    setStoreView(fn) { storeView = typeof fn === 'function' ? fn : null; renderSoon(); },
+    rerender: () => renderSoon(),
+    get tab() { return tab; },
+    hostNotice,
+    get active() { return activated; },
+    activate,
+    API_VERSION,
+  };
+  Object.defineProperty(api, '_def', { value: _def, enumerable: false });
+  globalThis.__habboPlugins = Object.freeze(api);
+})();

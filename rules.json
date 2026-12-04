@@ -1,0 +1,39 @@
+[
+  {
+    "id": 2,
+    "priority": 2,
+    "action": {
+      "type": "allow"
+    },
+    "condition": {
+      "urlFilter": "HabboAirLauncher.browser.js?habboHook=off",
+      "resourceTypes": [
+        "script"
+      ]
+    }
+  },
+  {
+    "id": 1,
+    "priority": 1,
+    "action": {
+      "type": "block"
+    },
+    "condition": {
+      "urlFilter": "/habbo-clients/classic-js/*/HabboAirLauncher.browser.js",
+      "requestDomains": [
+        "images.habbo.com",
+        "images.habbo.fi",
+        "images.habbo.com.br",
+        "images.habbo.es",
+        "images.habbo.de",
+        "images.habbo.fr",
+        "images.habbo.it",
+        "images.habbo.nl",
+        "images.habbo.com.tr"
+      ],
+      "resourceTypes": [
+        "script"
+      ]
+    }
+  }
+]
