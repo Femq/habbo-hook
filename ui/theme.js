@@ -117,12 +117,12 @@
 
 .panel.habbo .x{width:15px;height:15px;padding:0;font-size:0;background:url(${cl[0].url})}.panel.habbo .x:hover{background:url(${cl[1].url})}.panel.habbo .x:active{background:url(${cl[2].url})}
 .panel.habbo .body{margin:${G.cy - G.ty - G.th}px 0 ${Math.max(0, G.cb - Math.min(G.cb, G.tx))}px 0;background:#fff;border:1px solid #000;border-radius:2px;overflow:clip}
-.panel.habbo,.panel.habbo button,.panel.habbo label,.panel.habbo .tabs,.panel.habbo .hdr,.panel.habbo .ft{font-family:HabboVolter,Ubuntu,Verdana,sans-serif;font-size:9px;-webkit-font-smoothing:none}
+.panel.habbo,.panel.habbo button,.panel.habbo label,.panel.habbo .tabs,.panel.habbo .pltabs,.panel.habbo .hdr,.panel.habbo .ft{font-family:HabboVolter,Ubuntu,Verdana,sans-serif;font-size:9px;-webkit-font-smoothing:none}
 .panel.habbo button{${bimg(bt[0], btS)}background:none;box-shadow:none;padding:0 6px;min-height:${bt[0].h}px;line-height:${bt[0].h - btS.t - btS.b}px;color:#000;font-weight:bold}
 .panel.habbo button:hover{border-image-source:url(${bt[1].url})}.panel.habbo button:active,.panel.habbo button.on{border-image-source:url(${bt[2].url})}.panel.habbo button:disabled{border-image-source:url(${bt[3].url});color:#888}
-.panel.habbo .tabs{background:#fff;border-bottom:1px solid #000}
-.panel.habbo .tab{${bimg(tb[0], tbS)}background:none;border-bottom-width:0;padding:0 8px;height:${tb[0].h - 1}px;line-height:${tb[0].h - tbS.t - 2}px;color:#000;margin-right:1px}
-.panel.habbo .tab:hover{border-image-source:url(${tb[1].url})}.panel.habbo .tab.sel{border-image-source:url(${tb[2].url});font-weight:bold}
+.panel.habbo .tabs,.panel.habbo .pltabs{background:#fff;border-bottom:1px solid #000}
+.panel.habbo .tab,.panel.habbo .pltab{${bimg(tb[0], tbS)}background:none;border-bottom-width:0;padding:0 8px;height:${tb[0].h - 1}px;line-height:${tb[0].h - tbS.t - 2}px;color:#000;margin-right:1px}
+.panel.habbo .tab:hover,.panel.habbo .pltab:hover{border-image-source:url(${tb[1].url})}.panel.habbo .tab.sel,.panel.habbo .pltab.sel{border-image-source:url(${tb[2].url});font-weight:bold;padding-bottom:0}
 .panel.habbo input[type=checkbox]{appearance:none;-webkit-appearance:none;width:${ck[0].w}px;height:${ck[0].h}px;margin:0;background:url(${ck[0].url})}.panel.habbo input[type=checkbox]:checked{background:url(${ck[1].url})}
 .panel.habbo input[type=text],.panel.habbo input[type=search],.panel.habbo input[type=number],.panel.habbo input[type=password],.panel.habbo textarea,.panel.habbo select{background:#fff;border:1px solid #000;border-radius:2px;color:#000;box-sizing:border-box;height:22px;line-height:16px;padding:0 6px}
 .panel.habbo input[type=search]{-webkit-appearance:none;appearance:none}

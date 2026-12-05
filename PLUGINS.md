@@ -1,11 +1,20 @@
-# Plugin reference (plugin API 4)
+# Plugin reference (plugin API 5)
 
 New to plugins? Start with the [plugin-building guide](docs/PLUGIN-GUIDE.md) (a short guide with API snippets). This file is the full reference.
 
 Plugins add features to the packet tool: chat logging, room logging, presets and so on. They are opened from
 **Mod Tools → Plugins**. That window lists every installed plugin with its name, version, author, description, an
-**Enabled** toggle, **Open** (if the plugin has a window) and **Remove** (imported plugins only, with a confirm). The
+**Enabled** toggle, **Open** (starts the plugin / shows its window) and **Remove** (imported plugins only, with a confirm). The
 **Store** tab lists approved plugins to install and update (see [Store](#store)).
+
+### Lifecycle (enable vs open)
+By default a plugin is a **session** plugin:
+- **Enabled** only means it is installed and available. It does **not** register packet handlers, intercepts or jobs.
+- **Open** starts the plugin (runs its script) and should show its window (`api.onOpen(() => win.show())`).
+- **Closing the last open window** stops the plugin: jobs abort, intercepts and handlers are removed. Open again to start fresh.
+- Installing or turning Enabled on alone must not send packets or leave place/intercept hooks armed.
+
+Opt into always-on with `@background true` in the header (Floor Tools only among built-ins). Background plugins start when Enabled and keep running with their window closed. Session is the right default for Chat Log and for anything that places furni, intercepts clicks or auto-acts.
 
 Plugins can read packets, show windows, and **send packets when you allow it**. Sending is off for
 every plugin until you say yes: the first time a plugin tries to send, a Habbo dialog asks **Allow / Not now**, and the
@@ -15,9 +24,9 @@ every plugin until you say yes: the first time a plugin tries to send, a Habbo d
 - **Import plugin** (pick a file), or drag a file onto the Plugins window.
 - Accepted files: `.js` or `.habplugin`, up to 512 kB, with the header below. A Habbo-styled dialog shows the name,
   version, author and description before anything runs. Importing a plugin with the same `@id` updates it.
-- Installed plugins are stored in this browser (IndexedDB `habboHookPlugins`) and start again on the next load.
+- Installed plugins are stored in this browser (IndexedDB `habboHookPlugins`). Background ones start again on the next load when enabled; session ones wait for **Open**.
 - Or install from the **Store** tab: approved plugins from the [habbo-hook-store](https://github.com/Femq/habbo-hook-store) registry (see [Store](#store)).
-- Built-in plugins (Chat Log, Presets, Build Tools, Floor Tools) ship with the extension, are on by default and can be turned off. They cannot be removed.
+- Built-in plugins (Chat Log, Presets, Build Tools, Floor Tools) ship with the extension, are on by default and can be turned off. They cannot be removed. Only Floor Tools is `@background`; Chat Log, Presets and Build Tools are session (Open to use, close to stop).
 
 ## File format
 One plain JavaScript file. A header block, then the plugin's code. The code is the body of a function that receives `api`.
@@ -28,7 +37,8 @@ One plain JavaScript file. A header block, then the plugin's code. The code is t
 // @version     1.0.0                (required)
 // @author      You
 // @description One line about what it does.
-// @api         3                    (plugin API version it needs; default 1)
+// @api         5                    (plugin API version it needs; default 1)
+// @background  true                 (optional: run while Enabled even with the window closed; default = session)
 // @permissions send                 (optional: asks for send permission; without it the plugin only reads)
 // @sends       MoveObject, UseFurniture   (optional: the only packets it may send; empty = any, with a warning)
 // @injects     ObjectAdd, ObjectRemove    (optional, the only packets api.inject may show to your client)
@@ -51,7 +61,7 @@ www.habbo.com/client and www.habbo.fi/client on 3 Dec 2026). So:
    sandboxed iframe was not needed: it would inherit the same CSP, and it could not see packets without a message bridge.
 Built-in plugins are extension files and load like the rest of the extension, so they do not depend on the CSP.
 
-Plugins start in the frame where the client runs (on its first packet, or when you open the Plugins window there).
+Background plugins start in the frame where the client runs (on its first packet, or when you open the Plugins window there). Session plugins start when you press **Open**.
 
 ## Errors never break the client
 Every call into a plugin is guarded: start-up, packet handlers, room/user events, window and menu handlers, timers from
@@ -109,14 +119,14 @@ mistakes from breaking things; it is not a security sandbox. Only install plugin
 - `api.ui.el(tag, props, ...children)` small DOM helper (`class`, `text`, `style` object, `onclick` etc. are guarded)
 - `api.ui.style(css)` → `remove()`; styles go into the tool's shadow DOM. Scope them to a class you add to `window.element`.
 - `api.ui.toast(text)`, `await api.ui.confirm(title, text, okLabel)` (Habbo dialog)
-- `api.onOpen(fn)`: what **Open** in the Plugins window does
+- `api.onOpen(fn)`: what **Open** in the Plugins window does (after the runtime has started a session plugin). Show your window here.
 ### Storage, files, logging, time
 - `api.storage.get(key, default)`, `.set(key, value)`, `.remove(key)`, `.keys()`: async, per plugin, JSON values, IndexedDB.
 - `api.download(filename, text, mime = 'text/plain')`
 - `api.log(...)`: shown under the plugin in the Plugins window (last 50 lines) and in the console.
 - `api.formatTime(ms)` → `11:22pm` (or `23:22` with the 24h setting)
 - `api.setTimeout(fn, ms)` / `api.clearTimeout(id)`: cleared when the plugin stops.
-- `api.onUnload(fn)`: runs when the plugin is turned off, removed or updated. Windows, styles, packet and state
+- `api.onUnload(fn)`: runs when the plugin is turned off, removed, updated, or (session plugins) when its last window closes. Windows, styles, packet and state
   subscriptions and `api.setTimeout` timers are cleaned up automatically.
 ### Sending
 - `await api.send(name | header, ...fields)`: sends one packet to the server. Fields: string → `s`, integer → `i`,
@@ -210,14 +220,15 @@ Building helpers (furni mover, quickdrop, wired duplicator, stack tile tools, po
 **Mod Tools → Plugins → Build Tools → Open**. A plugin with the same `@id` (`buildtools`) is skipped: the built-in wins. Built-in plugins cannot be removed; turn them off instead.
 
 ## Floor Tools (built-in)
+`@background`: starts when Enabled and keeps running with its window closed (the only built-in that does).
 Paint bucket, rectangle drag, fill gaps / square and grow, in a panel docked to the left of the client's Floor Plan Editor (`:floor`; it follows the window, `?` explains each tool). It does not send
 packets and never saves — it edits the editor's height map and redraws; you press the editor's Save. Needs the core
 `floor-editor` hook; without it the panel says "Needs core hook". Setting **Floor Tools panel** turns it off.
 Same `@id` (`floortools`): a store copy with that id is skipped (built-in wins).
 
 ## Chat Log (built-in)
-- **Open** it from Mod Tools → Plugins. It logs incoming Chat, Shout and Whisper (1538, 1504, 1059 on build 128;
-  matched by name on other builds) in the background, also when its window is closed.
+- **Open** it from Mod Tools → Plugins (session: Open starts, closing the window stops). It logs incoming Chat, Shout and Whisper (1538, 1504, 1059 on build 128;
+  matched by name on other builds) while running.
 - Grouped by room visit: a header row with room name, id, owner and time whenever the room changes (the name fills in
   when GetGuestRoomResult arrives). Messages from before the room is known go under "Unknown room".
 - Names come from room state (room index → user). Bots are tagged; your own messages are highlighted. For your own

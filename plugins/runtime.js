@@ -2,7 +2,7 @@
   if (globalThis.__habboPlugins) return;
   const H = globalThis.__habboHook, D = globalThis.__habboDecode, ST = globalThis.__habboState;
   const host = () => (globalThis.__habboHookUI && globalThis.__habboHookUI.host) || null;
-  const API_VERSION = 4, MAX_SIZE = 512 * 1024, MAX_KV = 4 * 1024 * 1024;
+  const API_VERSION = 5, MAX_SIZE = 512 * 1024, MAX_KV = 4 * 1024 * 1024;
   const ID_RE = /^[a-z0-9][a-z0-9._-]{1,62}$/;
   const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
@@ -23,9 +23,12 @@
     if (meta.api && Number(meta.api) > API_VERSION) throw new Error(`this plugin needs plugin API ${meta.api}; this extension has API ${API_VERSION}`);
     const body = text.slice(m.index + m[0].length);
     const list = v => String(v || '').split(/[\s,]+/).map(x => x.trim()).filter(Boolean).slice(0, 200);
+    const truthy = v => /^(1|true|yes|on)$/i.test(String(v || '').trim());
     return { meta: { id: meta.id, name: meta.name.slice(0, 60), version: meta.version.slice(0, 20), author: (meta.author || 'unknown').slice(0, 60), description: (meta.description || '').slice(0, 300), api: Number(meta.api || 1),
-      permissions: list(meta.permissions).map(x => x.toLowerCase()), sends: list(meta.sends), injects: list(meta.injects) }, body, source: text };
+      permissions: list(meta.permissions).map(x => x.toLowerCase()), sends: list(meta.sends), injects: list(meta.injects),
+      background: truthy(meta.background) }, body, source: text };
   }
+  const isBackground = rec => !!(rec && rec.meta && rec.meta.background);
 
   // ---------- .hook container ----------
   // A .hook file is a compressed plugin: "HOOK/1 {json id/version/api}\n<base64 deflate-raw source>".
@@ -91,7 +94,7 @@
       else { p = parsePlugin(def.header + '\n'); main = def.main; }
       if (reg.has(p.meta.id) && reg.get(p.meta.id).builtin) return;
       reg.set(p.meta.id, newRec(p.meta, { builtin: true, main, body, source, enabled: true, fileKey: def.file || p.meta.id }));
-      if (ready.done) { const r = reg.get(p.meta.id); r.enabled = builtinFlags[r.id] !== false; if (r.enabled && started) start(r); renderSoon(); }
+      if (ready.done) { const r = reg.get(p.meta.id); r.enabled = builtinFlags[r.id] !== false; if (r.enabled && started && isBackground(r)) start(r); renderSoon(); }
     } catch (e) { console.warn('[habbo-hook] bad built-in plugin', e); }
   }
   async function registerBuiltinHook(text) {
@@ -722,6 +725,16 @@
         const h = host(); if (!h) throw new Error('UI is not available on this page');
         const w = h.makeWindow({ title, key: 'plugin:' + rec.id + ':' + (opts.id || title), width: opts.width, height: opts.height, minWidth: opts.minWidth, minHeight: opts.minHeight, cls: 'plug-' + rec.id.replace(/[^a-z0-9_-]/g, '_'), parent: opts.parent, onDock: opts.onDock });
         ctx.windows.add(w);
+        // Session plugins (default): closing the last open window stops the plugin so intercepts/jobs cannot keep firing.
+        w.onClose(() => {
+          if (isBackground(rec)) return;
+          setTimeout(() => {
+            if (rec.status !== 'running' || rec.ctx !== ctx) return;
+            let any = false;
+            for (const x of ctx.windows) { try { if (x.isOpen) { any = true; break; } } catch {} }
+            if (!any) stop(rec, 'window closed');
+          }, 0);
+        });
         try { const c = document.createElement('div'); c.className = 'hkneed'; c.hidden = true; w.body.parentNode.insertBefore(c, w.body); ctx.chips.add(c); needStyle(); refreshNeeds(rec); } catch {}
         const handle = Object.freeze({
           body: w.body, element: w.el,
@@ -1087,7 +1100,9 @@
     rec.enabled = !!on;
     if (rec.builtin) { builtinFlags[id] = !!on; await idb.setFlag('builtin', builtinFlags); }
     else { await idb.put(storedOf(rec)); }
-    if (on) { rec.errors = []; rec.errorCount = 0; activate(); start(rec); } else stop(rec, 'disabled');
+    // Enabled = installed/available. Background plugins start now; session plugins wait for Open.
+    if (on) { rec.errors = []; rec.errorCount = 0; activate(); if (isBackground(rec)) start(rec); }
+    else stop(rec, 'disabled');
     renderSoon(); return rec.status;
   }
   const storedOf = rec => ({ id: rec.id, meta: rec.meta, source: rec.source, enabled: rec.enabled, installedAt: rec.installedAt, file: rec.file });
@@ -1101,7 +1116,9 @@
     const rec = newRec(p.meta, { source: p.source, body: p.body, installedAt: Date.now(), file: filename || null, enabled: true });
     reg.set(rec.id, rec);
     await idb.put(storedOf(rec));
-    activate(); start(rec); renderSoon();
+    activate();
+    if (isBackground(rec)) start(rec);
+    renderSoon();
     return { id: rec.id, status: rec.status, replaced: !!old, error: rec.errors.length ? rec.errors[rec.errors.length - 1].msg : null };
   }
   // import with a Habbo confirm (from the button or drag and drop)
@@ -1128,7 +1145,9 @@
     }
     let res; try { res = await installText(source, filename); } catch (e) { throw fail(e); }
     if (doAllow && (p.meta.permissions || []).includes('send')) await grantSend(p.meta.id);
-    const m = res.error ? `${p.meta.name} installed but failed to start: ${res.error}` : `${p.meta.name} ${p.meta.version} ${res.replaced ? 'updated' : 'installed'}${doAllow ? ' (Can send allowed)' : ''}`;
+    const bg = !!(p.meta.background);
+    const m = res.error ? `${p.meta.name} installed but failed to start: ${res.error}`
+      : `${p.meta.name} ${p.meta.version} ${res.replaced ? 'updated' : 'installed'}${doAllow ? ' (Can send allowed)' : ''}${bg ? '' : ' — Open to start'}`;
     toast(m); setMsg(m, res.error ? 'bad' : 'ok');
     return res;
   }
@@ -1150,7 +1169,24 @@
     try { for (const k of await idb.kvKeys(id + '\u0001')) await idb.kvDel(k); } catch {}
     toast(`${rec.meta.name} removed`); renderSoon(); return true;
   }
-  function open(id) { const rec = reg.get(id); if (!rec || rec.status !== 'running' || !rec.ctx || !rec.ctx.open) return false; rec.ctx.open(); return true; }
+  function invokeOpen(rec) {
+    if (rec.ctx && typeof rec.ctx.open === 'function') { rec.ctx.open(); return true; }
+    if (rec.ctx && rec.ctx.windows && rec.ctx.windows.size) {
+      for (const w of rec.ctx.windows) { try { w.show(); } catch {} }
+      return true;
+    }
+    return false;
+  }
+  function open(id) {
+    const rec = reg.get(id); if (!rec || !rec.enabled) return false;
+    activate();
+    if (rec.status !== 'running') { rec.errors = []; rec.errorCount = 0; if (!start(rec)) return false; }
+    if (invokeOpen(rec)) return true;
+    // Plugin may register onOpen after an await in start; retry briefly.
+    setTimeout(() => { if (rec.status === 'running') invokeOpen(rec); }, 0);
+    setTimeout(() => { if (rec.status === 'running') invokeOpen(rec); }, 50);
+    return true;
+  }
 
   // ---------- boot ----------
   const whenReady = (async () => {
@@ -1174,7 +1210,8 @@
   let activated = false, started = false;
   function startAll() {
     if (started || !ready.done) return; started = true;
-    const go = () => { for (const rec of reg.values()) if (rec.enabled && rec.status !== 'running') start(rec); renderSoon(); };
+    // Only background plugins auto-start when enabled. Session plugins start on Open.
+    const go = () => { for (const rec of reg.values()) if (rec.enabled && rec.status !== 'running' && isBackground(rec)) start(rec); renderSoon(); };
     if (document.documentElement) go(); else document.addEventListener('DOMContentLoaded', go, { once: true });
   }
   function activate() { if (activated) return; activated = true; startAll(); }
@@ -1192,10 +1229,10 @@
   function renderSoon() { if (!win || !win.isOpen) return; cancelAnimationFrame(renderT); renderT = requestAnimationFrame(render); }
   const CSS = `
 .plw,.plw *{box-sizing:border-box}
-.plw .pltabs{display:flex;align-items:center;gap:4px;padding:6px 8px;border-bottom:1px solid var(--line);background:var(--bg2);flex:none;flex-wrap:wrap;overflow:visible;min-height:0}.plw .pltabs .sp{flex:1;min-width:0}.plw .pltabs button{flex-shrink:0;margin:0}
+.plw .pltabs{display:flex;align-items:flex-end;gap:2px;padding:4px 8px 0;border-bottom:1px solid var(--line);background:var(--bg2);flex:none;flex-wrap:wrap;overflow:visible;min-height:0}.plw .pltabs .sp{flex:1;min-width:0}.plw .pltabs button{flex-shrink:0;margin:0;align-self:center;margin-bottom:3px}
 .plw .plmsg{padding:3px 8px;font-size:11px;border-bottom:1px solid var(--line2);overflow-wrap:anywhere;flex:none;color:var(--mut)}.plw .plmsg.ok{color:var(--ok)}.plw .plmsg.bad{color:var(--bad)}.plw .plmsg[hidden]{display:none}
 .plw .pltab{padding:3px 10px;border:1px solid var(--line);border-bottom:0;background:var(--bg2);cursor:pointer;margin-bottom:-1px;color:var(--mut);user-select:none}
-.plw .pltab.sel{background:var(--bg);color:var(--ink);font-weight:700}
+.plw .pltab.sel{background:var(--bg);color:var(--ink);font-weight:700;padding-bottom:4px}
 .plw .pltab.dis{cursor:not-allowed;opacity:.55}
 .plw .plbar{display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:6px 8px;border-bottom:1px solid var(--line2);flex:none;overflow:visible}
 .plw .plbar .hint{color:var(--mut);font-size:11px;min-width:0;overflow-wrap:anywhere}
@@ -1252,7 +1289,7 @@
       const id = b.closest('[data-id]').dataset.id, act = b.dataset.act;
       if (act === 'open') { if (!open(id)) toast('This plugin has no window to open'); }
       else if (act === 'remove') { try { await remove(id); } catch (e) { toast(e.message); } }
-      else if (act === 'retry') { await setEnabled(id, true); }
+      else if (act === 'retry') { await setEnabled(id, true); const r = reg.get(id); if (r && !isBackground(r)) open(id); }
       render();
     });
     $('#plRows').addEventListener('change', async ev => {
@@ -1280,16 +1317,17 @@
     if (!recs.length) { rows.innerHTML = '<div class="plempty">No plugins yet.</div>'; return; }
     const fmt = t => { const h = host(); return h ? h.fmtTime(t) : new Date(t).toLocaleTimeString(); };
     rows.innerHTML = recs.map(r => {
-      const st = r.status === 'running' ? '<span class="plbdg run">running</span>' : r.status === 'error' ? '<span class="plbdg err">error</span>' : '<span class="plbdg">off</span>';
+      const st = !r.enabled ? '<span class="plbdg">off</span>' : r.status === 'running' ? '<span class="plbdg run">running</span>' : r.status === 'error' ? '<span class="plbdg err">error</span>' : '<span class="plbdg">ready</span>';
       const last = r.errors[r.errors.length - 1];
+      const openTip = isBackground(r) ? 'Open this plugin\'s window' : 'Open and start this plugin (closes = stops)';
       return `<div class="plrow${r.enabled ? '' : ' off'}" data-id="${esc(r.id)}">
-        <div class="plhead"><span class="plname">${esc(r.meta.name)}</span><span class="plver">v${esc(r.meta.version)}</span><span class="plauth">by ${esc(r.meta.author)}</span>${r.builtin ? '<span class="plbdg">built-in</span>' : ''}${st}</div>
+        <div class="plhead"><span class="plname">${esc(r.meta.name)}</span><span class="plver">v${esc(r.meta.version)}</span><span class="plauth">by ${esc(r.meta.author)}</span>${r.builtin ? '<span class="plbdg">built-in</span>' : ''}${r.meta.background ? '<span class="plbdg" title="Runs while Enabled, even with its window closed">background</span>' : ''}${st}</div>
         ${r.meta.description ? `<div class="pldesc">${esc(r.meta.description)}</div>` : ''}
         ${last ? `<div class="plerr" title="${esc(last.stack || '')}">${r.errorCount} error${r.errorCount === 1 ? '' : 's'} · last at ${esc(fmt(last.t))} in ${esc(last.where)}: ${esc(last.msg)}${r.stoppedReason && r.status === 'error' ? ' (' + esc(r.stoppedReason) + ')' : ''}</div>` : ''}
         ${r.log.length ? `<details class="pllog"><summary>Log (${r.log.length})</summary><div>${r.log.slice(-20).map(l => esc(fmt(l.t) + '  ' + l.line)).join('\n')}</div></details>` : ''}
         <div class="placts"><label class="mtd"><input type="checkbox" data-act="toggle"${r.enabled ? ' checked' : ''}>Enabled</label>${wantsSend(r) ? `<label class="mtd" title="${esc(sendTitle(r))}"><input type="checkbox" data-act="send"${grants[r.id] && grants[r.id].send ? ' checked' : ''}>Can send</label>${r.sent ? `<span class="plver" title="Packets sent this session">${r.sent} sent</span>` : ''}` : ''}<span class="sp"></span>
           ${r.status === 'error' && r.enabled ? '<button type="button" data-act="retry">Retry</button>' : ''}
-          <button type="button" data-act="open"${r.status === 'running' && r.hasOpen ? '' : ' disabled'}>Open</button>
+          <button type="button" data-act="open"${r.enabled ? '' : ' disabled'} title="${esc(openTip)}">Open</button>
           ${r.builtin ? '' : '<button type="button" data-act="remove" class="danger">Remove</button>'}</div>
       </div>`;
     }).join('');
@@ -1305,7 +1343,7 @@
     limits: () => ({ ...limits }), setLimits,
     commandsAvailable: cmdsAvailable,
     openWindow, ready: whenReady, parsePlugin, toSource, importText, importFile, installText, grantSend, setEnabled, remove, open, registerBuiltin, _def,
-    list: () => [...reg.values()].map(r => ({ id: r.id, name: r.meta.name, version: r.meta.version, author: r.meta.author, description: r.meta.description, builtin: r.builtin, enabled: r.enabled, status: r.status, loadedVia: r.loadedVia, errorCount: r.errorCount, errors: r.errors.map(e => ({ ...e })), log: r.log.map(l => ({ ...l })), hasOpen: r.hasOpen, stoppedReason: r.stoppedReason, permissions: (r.meta.permissions || []).slice(), sends: (r.meta.sends || []).slice(), canSend: !!(grants[r.id] && grants[r.id].send), sent: r.sent || 0 })),
+    list: () => [...reg.values()].map(r => ({ id: r.id, name: r.meta.name, version: r.meta.version, author: r.meta.author, description: r.meta.description, builtin: r.builtin, enabled: r.enabled, status: r.status, loadedVia: r.loadedVia, errorCount: r.errorCount, errors: r.errors.map(e => ({ ...e })), log: r.log.map(l => ({ ...l })), hasOpen: r.hasOpen, background: isBackground(r), stoppedReason: r.stoppedReason, permissions: (r.meta.permissions || []).slice(), sends: (r.meta.sends || []).slice(), canSend: !!(grants[r.id] && grants[r.id].send), sent: r.sent || 0 })),
     get window() { return win; },
     setStoreView(fn) { storeView = typeof fn === 'function' ? fn : null; renderSoon(); },
     rerender: () => renderSoon(),

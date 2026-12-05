@@ -56,7 +56,7 @@
 
   const H = globalThis.__habboHook = {
     version: 4,
-    extVersion: '1.0.2',
+    extVersion: '1.0.3',
     hotel: null,                                          // set by loader.js (habbo.com, habbo.fi, ...)
     mode: null,                                           // 'patched' | 'fallback' | 'original' (set by loader.js)
     status: null,                                         // per-feature hook status (loader.js / adapt.js / fallback.js)

@@ -27,11 +27,13 @@ An illustrative header and a one-line handler:
 // @name        My Plugin
 // @version     1.0.0
 // @description What it does.
-// @api         4
+// @api         5
 // ==/HabboPlugin==
 
 api.onPacket('in', 'Chat', p => api.log(p.chat.userName, p.chat.text));
 ```
+
+Session is the default: **Enabled** = available, **Open** starts the plugin, closing its last window stops it. Add `@background true` only if it must keep working with the window closed.
 
 ## The header
 The block between `// ==HabboPlugin==` and `// ==/HabboPlugin==` is read before any code runs, so the user sees it in the install dialog.
@@ -43,12 +45,13 @@ The block between `// ==HabboPlugin==` and `// ==/HabboPlugin==` is read before 
 | `@version` | yes | Semantic version, e.g. `1.2.0`. Bump it for every change; the Store compares versions |
 | `@author` | no | Shown in the install dialog |
 | `@description` | no | One line |
-| `@api` | no | Plugin API version the code needs (current: `4`). Older extensions refuse newer plugins |
+| `@api` | no | Plugin API version the code needs (current: `5`). Older extensions refuse newer plugins |
+| `@background` | no | `true` = run while Enabled even with the window closed. Default = session (Open starts, close stops) |
 | `@permissions` | no | `send` asks for permission to send packets. Without it the plugin can only read |
 | `@sends` | no | Comma-separated packet names the plugin may send. Anything else is refused. Empty means "any", with a warning in the dialog |
 | `@injects` | no | Packet names `api.inject` may show to your own client (see PLUGINS.md) |
 
-The code after the header is the body of a strict-mode function with one parameter, `api`. There are no top-level `await`s; use `async` functions or `.then`. Everything the plugin creates (windows, styles, subscriptions, `api.setTimeout` timers) is cleaned up when it is turned off, removed or updated.
+The code after the header is the body of a strict-mode function with one parameter, `api`. There are no top-level `await`s; use `async` functions or `.then`. Everything the plugin creates (windows, styles, subscriptions, `api.setTimeout` timers) is cleaned up when it is turned off, removed, updated, or (session plugins) when its last window closes.
 
 ## Reading packets
 `api.onPacket(dir, filter, handler)` returns an unsubscribe function.
@@ -121,8 +124,10 @@ const win = api.ui.window('Hello', { id: 'main', width: 240, height: 160 });
 win.element.classList.add('hello');
 api.ui.style('.hello .big { font-size: 20px; text-align: center; padding: 8px }');
 win.body.append(api.ui.el('div', { class: 'big', text: 'Hi there' }, api.ui.el('button', { text: 'Wave', onclick: () => api.ui.toast('👋') })));
-api.onOpen(() => win.show());          // what the Open button in the Plugins window does
+api.onOpen(() => win.show());          // Open starts the plugin (session) and should show the window
 ```
+
+**Lifecycle:** Enabled = available. **Open** runs your script and should show the window. Closing the last window stops a session plugin (handlers and jobs go away). Use `@background true` only if it must keep working with the window closed (e.g. Floor Tools).
 
 Also: `win.setStatus(text, on)` (a chip in the title bar), `win.setTitle`, `win.hide()`, `win.onClose(fn)`, `win.popOut()`, `api.ui.toast(text)`, `await api.ui.confirm(title, text, okLabel)` and `api.ui.contextMenu(event, [{ label, action }, '-', …])`.
 

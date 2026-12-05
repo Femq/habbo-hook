@@ -1217,7 +1217,15 @@ button.prom{font-weight:700;outline:2px solid var(--acc);outline-offset:-2px}but
         if (PM && PM.available()) {
           const r0 = el.getBoundingClientRect(); let ctl = null;
           mirrorBusy = true;
-          PM.open({ el, styleRoot: root, key, title: tEl.textContent, w: r0.width, h: r0.height, status: () => status, onClosed: (from, reason) => { if (mirror !== ctl && ctl !== null) return; if (reason === 'dock') dockMirror(); else dropPopouts(false); } })
+          PM.open({ el, styleRoot: root, key, title: tEl.textContent, w: r0.width, h: r0.height, status: () => status, onClosed: (from, reason) => {
+            if (mirror !== ctl && ctl !== null) return;
+            if (reason === 'dock') dockMirror();
+            else {
+              const was = !!(mirror || popWinRef || el.classList.contains('show'));
+              dropPopouts(false);
+              if (was) for (const f of closeCbs) { try { f(); } catch (e) { console.debug(e); } }
+            }
+          } })
             .then(c => { ctl = mirror = c; h.mirrored = true; mirrorBusy = false; el.classList.add('mir'); if (h.onPop) try { h.onPop(true); } catch {} })
             .catch(() => { mirrorBusy = false; legacyPop(); });
           return true;
