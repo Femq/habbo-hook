@@ -250,6 +250,10 @@ button.prom{font-weight:700;outline:2px solid var(--acc);outline-offset:-2px}but
 .panel.mt{z-index:2;min-width:min(160px,100vw);min-height:0;width:230px;max-width:min(90vw,320px);height:auto;resize:none}
 .mt .body,.panel.habbo.mt .body{padding:6px 8px 8px;gap:4px;min-width:0;overflow:auto}.mtg{display:grid;grid-template-columns:1fr 1fr;gap:4px;margin:2px 0}.mt .note{margin:2px 0}
 .mtg2{display:flex;flex-direction:column;gap:5px;margin:2px 0}.mtg2 button{width:100%;text-align:left;white-space:normal;overflow-wrap:anywhere}
+/* Habbo-style start panel: small reopen dock when Mod Tools is closed (uses .min chrome).
+   Default top sits mid hotel-top strip (~100px; below yellow H/expand, above hotel_top bottom ~138); JS places once then locks. */
+.panel.mtDock{z-index:2;left:8px;top:100px;cursor:pointer}
+.panel.mtDock .hd{cursor:pointer}
 .mtd{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:start;column-gap:6px;cursor:pointer;min-width:0;max-width:100%;white-space:normal;overflow-wrap:anywhere}
 .mtd input{margin:.2em 0 0;flex:none;justify-self:start}
 .dbgbox{position:fixed;display:none;pointer-events:none;outline:2px solid #ff2fbf;background:rgba(255,47,191,.08);z-index:4}
@@ -306,6 +310,11 @@ button.prom{font-weight:700;outline:2px solid var(--acc);outline-offset:-2px}but
 .ce-hl .xt{color:#9a3412}.ce-hl .xa{color:#3f7a14}.ce-hl .xv{color:#1d5fb4}.ce-hl .xc{color:#8a8a7a;font-style:italic}.ce-hl .xp,.ce-hl .xd{color:#8a5a8a}
 .panel.habbo .ce-hl .xt{color:#b03000}.panel.habbo .ce-hl .xa{color:#16801a}.panel.habbo .ce-hl .xv{color:#0a50d0}
 .ce-bad{color:var(--bad);font-weight:700}.ce-good{color:var(--ok)}.ce-find{padding:2px 0}
+.panel.welc{resize:both}.panel.welc .pwbody{overflow:hidden;padding:10px 12px 12px;gap:10px}
+.welc-scroll{flex:1;min-height:0;overflow:auto;line-height:1.45;user-select:text;-webkit-user-select:text}
+.welc-scroll h1{margin:0 0 8px;font-size:14px}.welc-scroll h2{margin:12px 0 4px;font-size:12px}
+.welc-scroll p{margin:0 0 8px}.welc-scroll .bullet{margin:0 0 3px}
+.welc-acts{display:flex;justify-content:flex-end;flex:none;gap:6px;flex-wrap:wrap}
 </style>
 <div class="panel mt" id="mt">
   <div class="hd" id="mthd"><span class="t"><span>Mod Tools</span></span><span class="sp"></span><span class="mn cpb" id="mtcpt" title="Compact: shrink to a short pill (click the pill or this button to restore)"><i class="cpi"></i></span><span class="x" id="mtx" title="Close">x</span></div>
@@ -313,6 +322,9 @@ button.prom{font-weight:700;outline:2px solid var(--acc);outline-offset:-2px}but
     <button id="mtPlug" title="Installed plugins: enable, import, open">Plugins</button>
     <button id="mtSet" title="Launch default, keybinds, colours, tools">Settings</button>
     <label class="mtd" id="mtDbgL" title="Hover the game to see what each window / object is; click to inspect. Esc exits."><input type="checkbox" id="mtDbg">Debug mode</label></div></div>
+</div>
+<div class="panel mtDock min" id="mtDock" title="Open Mod Tools">
+  <div class="hd" id="mtDockHd"><span class="t"><span>Mod Tools</span></span><span class="sp"></span></div>
 </div>
 <div class="panel set" id="setwin">
   <div class="hd" id="sethd"><span class="t"><span>Settings</span></span><span class="sp"></span><span class="mn cpb" id="setcpt" title="Compact: shrink to a short pill (click the pill or this button to restore)"><i class="cpi"></i></span><span class="x" id="setx" title="Close">x</span></div>
@@ -330,7 +342,6 @@ button.prom{font-weight:700;outline:2px solid var(--acc);outline-offset:-2px}but
       <div class="setsec-body">
         <label class="mtd" title="Ask once each time the page loads"><input type="radio" name="setLaunch" value="ask">Ask each time</label>
         <label class="mtd" title="Always start the patched client with tools"><input type="radio" name="setLaunch" value="scripter">Always Scripter</label>
-        <label class="mtd" title="Unpatched client, no tools"><input type="radio" name="setLaunch" value="normal">Always Normal</label>
         <div class="setrow"><button type="button" class="setreset" data-reset="launch" title="Set launch to Ask each time">Reset section</button></div>
       </div>
     </details>
@@ -362,8 +373,9 @@ button.prom{font-weight:700;outline:2px solid var(--acc);outline-offset:-2px}but
         <label class="mtd"><input type="checkbox" id="setToolExp">Show Explorer</label>
         <label class="mtd"><input type="checkbox" id="setToolPlug">Show Plugins</label>
         <label class="mtd"><input type="checkbox" id="setToolDbg">Show Debug mode</label>
+        <label class="mtd" title="When Mod Tools is closed, show a small Habbo-style dock (top-left) to reopen it without the keybind."><input type="checkbox" id="setMtDock">Show reopen dock</label>
         <label class="mtd" title="Show the Floor Tools panel beside the Floor Plan Editor when :floor opens. Off: the editor stays as Habbo shipped it."><input type="checkbox" id="setFloorPanel">Floor Tools panel</label>
-        <div class="setrow"><button type="button" class="setreset" data-reset="tools" title="Show Explorer, Plugins and Debug mode in Mod Tools, and turn Floor editor buttons back on">Reset section</button></div>
+        <div class="setrow"><button type="button" class="setreset" data-reset="tools" title="Show Explorer, Plugins and Debug mode in Mod Tools, turn the reopen dock back on, and turn Floor editor buttons back on">Reset section</button></div>
       </div>
     </details>
     <details class="setsec" data-sec="advanced">
@@ -735,7 +747,12 @@ button.prom{font-weight:700;outline:2px solid var(--acc);outline-offset:-2px}but
   const comboOf = e => { if (['Control', 'Shift', 'Alt', 'Meta'].includes(e.key)) return null; return [e.ctrlKey && 'Ctrl', e.altKey && 'Alt', e.shiftKey && 'Shift', e.metaKey && 'Meta'].filter(Boolean).concat(e.code || e.key).join('+'); };
   const keyLabel = k => k.replace(/Key([A-Z])/, '$1').replace(/Digit(\d)/, '$1');
   let keyRec = null;
-  function showKeys() { $('kMt').textContent = keyLabel(keys.mt); $('kEx').textContent = keyLabel(keys.ex); $('mtExp').title = `Packets, Composer, .hab editor, Inspector (${keyLabel(keys.ex)})`; $('mthd').title = `Mod Tools (${keyLabel(keys.mt)})`; }
+  function showKeys() {
+    $('kMt').textContent = keyLabel(keys.mt); $('kEx').textContent = keyLabel(keys.ex);
+    $('mtExp').title = `Packets, Composer, .hab editor, Inspector (${keyLabel(keys.ex)})`;
+    $('mthd').title = `Mod Tools (${keyLabel(keys.mt)})`;
+    const dock = $('mtDock'); if (dock) dock.title = `Open Mod Tools (${keyLabel(keys.mt)})`;
+  }
   function recordKey(which) { keyRec = which; const b = which === 'mt' ? $('kMt') : $('kEx'); b.textContent = 'press keys…'; b.classList.add('rec'); }
   $('kMt').onclick = () => recordKey('mt'); $('kEx').onclick = () => recordKey('ex');
   addEventListener('keydown', e => {
@@ -791,6 +808,7 @@ button.prom{font-weight:700;outline:2px solid var(--acc);outline-offset:-2px}but
   addEventListener('resize', () => {
     if (S.visible) clampPanel();
     if (mtShown) clampBox($('mt'));
+    // mtDock stays locked after first place — no resize re-place / clamp (avoids jitter)
     const sw = $('setwin'); if (sw && sw.classList.contains('show')) clampBox(sw);
     for (const el of root.querySelectorAll('.panel.pop')) clampBox(el);
   });
@@ -812,9 +830,143 @@ button.prom{font-weight:700;outline:2px solid var(--acc);outline-offset:-2px}but
     el.style.left = Math.round(x) + 'px'; el.style.top = Math.round(y) + 'px'; el.style.bottom = 'auto'; el.style.right = 'auto';
   }
 
-  const mt = $('mt'); let mtShown = !!lsGet('habboHook.mt', {}).visible;
+  const mt = $('mt');
+  const mtDock = $('mtDock');
+  const mtGeom = lsGet('habboHook.mt', {});
+  // First launch: show Mod Tools so new users can find Settings / keybinds
+  let mtShown = mtGeom.visible != null ? !!mtGeom.visible : true;
+  let mtDockArmed = true; // flipped off for Original / pending launch until Scripter starts
+  let mtDockPref = true;  // mirrors SETTINGS.mtDock (default on); updated when settings load/change
+  const MT_DOCK_LEFT = 8;
+  // Negative: nest into background_hotel_top so the dock sits on the mid-strip red-line target (~100px),
+  // still below yellow hotel H / expand (~ends ~55px). Hotel rect ~0,0 123×138 stage px.
+  const MT_DOCK_MARGIN = -38;
+  const MT_DOCK_MIN_TOP = 60;  // never cover yellow hotel-top buttons
+  // Stable CSS fallback when hotel top cannot be measured — never in-room top:8 under chrome.
+  const MT_DOCK_FALLBACK_TOP = 100;
   function placeMt() {
     const r = mt.getBoundingClientRect(); mt.style.left = '8px'; mt.style.top = Math.max(6, innerHeight - r.height - 64) + 'px';
+  }
+  function mtDockStageMap() {
+    const D = DBG || globalThis.__habboDebug;
+    if (D && typeof D.mapping === 'function') {
+      try { const m = D.mapping(); if (m) return m; } catch {}
+    }
+    let best = null, area = 0;
+    for (const c of document.querySelectorAll('canvas')) {
+      const r = c.getBoundingClientRect(), a = r.width * r.height;
+      if (a > area) { area = a; best = c; }
+    }
+    if (!best) return null;
+    const cr = best.getBoundingClientRect();
+    let sw = cr.width, sh = cr.height;
+    try {
+      const wm = globalThis.__habboHook && globalThis.__habboHook.wm;
+      const d = wm && typeof wm.getDesktop === 'function' && wm.getDesktop(0);
+      if (d) {
+        const r = { x: 0, y: 0, width: 0, height: 0 };
+        if (D && typeof D.rectOf === 'function') Object.assign(r, D.rectOf(d));
+        else d.getGlobalRectangle(r);
+        if (r.width > 0 && r.height > 0) { sw = r.width; sh = r.height; }
+      }
+    } catch {}
+    return { left: cr.left, top: cr.top, sx: cr.width / sw, sy: cr.height / sh };
+  }
+  function findHotelTopWin() {
+    const D = DBG || globalThis.__habboDebug;
+    const wm = globalThis.__habboHook && globalThis.__habboHook.wm;
+    let desks = [];
+    try { if (D && typeof D.desktops === 'function') desks = D.desktops(wm) || []; } catch { desks = []; }
+    if (!desks.length && wm && typeof wm.getDesktop === 'function') {
+      for (let i = 0; i < 8; i++) {
+        try { const d = wm.getDesktop(i); if (d && desks.indexOf(d) < 0) desks.push(d); } catch {}
+      }
+    }
+    for (const d of desks) {
+      try {
+        if (typeof d.findChildByName === 'function') {
+          const w = d.findChildByName('background_hotel_top');
+          if (w) return w;
+        }
+      } catch {}
+    }
+    const walk = (node, depth, n) => {
+      if (!node || depth > 40 || n.count > 4000) return null;
+      n.count++;
+      try { if (node.name === 'background_hotel_top') return node; } catch {}
+      let kids = null;
+      try { kids = node.children; } catch {}
+      if (kids && kids.length) {
+        for (let i = 0; i < kids.length; i++) { const f = walk(kids[i], depth + 1, n); if (f) return f; }
+        return null;
+      }
+      let num = 0;
+      try { num = node.numChildren || 0; } catch { return null; }
+      for (let i = 0; i < num; i++) {
+        let c = null;
+        try { c = node.getChildAt(i); } catch { continue; }
+        const f = walk(c, depth + 1, n); if (f) return f;
+      }
+      return null;
+    };
+    const n = { count: 0 };
+    for (const d of desks) { const f = walk(d, 0, n); if (f) return f; }
+    return null;
+  }
+  // Top-left Habbo-style dock: place once below hotel top, then reuse locked left/top (no drag / hide-show drift)
+  let mtDockPlaced = false;
+  let mtDockLockedLeft = null;
+  let mtDockLockedTop = null;
+  function applyMtDockLocked() {
+    if (!mtDock || mtDockLockedTop == null) return false;
+    mtDock.style.left = (mtDockLockedLeft != null ? mtDockLockedLeft : MT_DOCK_LEFT) + 'px';
+    mtDock.style.top = mtDockLockedTop + 'px';
+    mtDockPlaced = true;
+    return true;
+  }
+  function placeMtDock(force) {
+    if (!mtDock) return;
+    // Once locked, always re-apply that CSS — never remeasure into top:8 under hotel chrome
+    if (mtDockLockedTop != null) { applyMtDockLocked(); return; }
+    if (mtDockPlaced && !force) return;
+    let top = MT_DOCK_FALLBACK_TOP;
+    let fromHotel = false;
+    try {
+      const win = findHotelTopWin();
+      if (win) {
+        let vis = true;
+        try { vis = win.visible !== false; } catch {}
+        const D = DBG || globalThis.__habboDebug;
+        let r = null;
+        try {
+          if (D && typeof D.rectOf === 'function') r = D.rectOf(win);
+          else { r = { x: 0, y: 0, width: 0, height: 0 }; win.getGlobalRectangle(r); }
+        } catch { r = null; }
+        if (vis && r && r.height > 0) {
+          const m = mtDockStageMap();
+          if (m) {
+            top = Math.round(m.top + (r.y + r.height) * m.sy + MT_DOCK_MARGIN);
+            fromHotel = true;
+          }
+        }
+      }
+    } catch { top = MT_DOCK_FALLBACK_TOP; fromHotel = false; }
+    // Mid hotel-top strip when measured (~100px); otherwise stable fallback — never in-room top:8
+    top = fromHotel ? Math.max(MT_DOCK_MIN_TOP, top) : MT_DOCK_FALLBACK_TOP;
+    mtDockLockedLeft = MT_DOCK_LEFT;
+    mtDockLockedTop = top;
+    applyMtDockLocked();
+  }
+  function syncMtDock() {
+    if (!mtDock) return;
+    const on = mtDockArmed && !mtShown && mtDockPref;
+    const was = mtDock.classList.contains('show');
+    mtDock.classList.toggle('show', on);
+    if (on) {
+      if (!was) placeMtDock(true);
+      applyTheme();
+    }
+    // Keep locked left/top across hide → show so reopen never snaps under hotel chrome
   }
   function setMt(v) {
     mtShown = v; mt.classList.toggle('show', v); const g = lsGet('habboHook.mt', {});
@@ -823,12 +975,14 @@ button.prom{font-weight:700;outline:2px solid var(--acc);outline-offset:-2px}but
       applyTheme(); clampBox(mt);
     }
     lsSet('habboHook.mt', { visible: v, x: g.x, y: g.y });   // position is only stored once you move the window yourself
+    syncMtDock();
   }
   makeDraggable($('mthd'), mt, () => { clampBox(mt); const r = mt.getBoundingClientRect(); lsSet('habboHook.mt', { visible: mtShown, x: Math.round(r.left), y: Math.round(r.top) }); }, '.x,.mn');
   const setMtCpt = v => { v = !!v; mt.classList.toggle('min', v); $('mtcpt').title = v ? 'Expand' : 'Compact: shrink to a short pill (click the pill or this button to restore)'; CPT.by.modtools = v; cptSave(); };
   wireCompact($('mthd'), () => mt.classList.contains('min'), setMtCpt);
   if (CPT.by.modtools) setMtCpt(true);
   $('mtx').onclick = () => setMt(false);
+  if (mtDock) mtDock.onclick = () => setMt(true);
   $('mtExp').onclick = () => { if (!S.visible) setVisible(true); if (S.min) setMin(false); };
   async function openTool(w) {   // kept for scripts/tests: opens Explorer on a tab
     if (!S.visible) setVisible(true); if (S.min) setMin(false);
@@ -1154,7 +1308,7 @@ button.prom{font-weight:700;outline:2px solid var(--acc);outline-offset:-2px}but
 
   const TH = globalThis.__habboTheme;
   const themeState = { want: true, applied: false, fresh: false, error: null, loading: null };
-  function themedWindows() { return [panel, $('mt'), $('setwin'), ...root.querySelectorAll('.panel.pop, .panel.dlg')].filter(Boolean); }
+  function themedWindows() { return [panel, $('mt'), $('mtDock'), $('setwin'), ...root.querySelectorAll('.panel.pop, .panel.dlg')].filter(Boolean); }
   function setThemed(on) {
     for (const el of themedWindows()) {
       el.classList.toggle('habbo', !!on);
@@ -1205,16 +1359,17 @@ button.prom{font-weight:700;outline:2px solid var(--acc);outline-offset:-2px}but
   }
   function loadSettings() {
     const raw = lsGet('habboHook.settings', {}) || {};
-    const launch = (raw.launch === 'scripter' || raw.launch === 'normal' || raw.launch === 'ask') ? raw.launch : 'ask';
+    const launch = (raw.launch === 'scripter' || raw.launch === 'ask') ? raw.launch : 'ask';
     const tools = { explorer: !(raw.tools && raw.tools.explorer === false), plugins: !(raw.tools && raw.tools.plugins === false), debug: !(raw.tools && raw.tools.debug === false) };
     const hud = Object.assign(defaultHud(), raw.hud || {});
-    return { launch, tools, hud, h24: raw.h24 != null ? !!raw.h24 : h24, syncToolsToTheme: !!raw.syncToolsToTheme, gameTheme: raw.gameTheme || null, floorPanel: raw.floorPanel !== false };
+    return { launch, tools, hud, h24: raw.h24 != null ? !!raw.h24 : h24, syncToolsToTheme: !!raw.syncToolsToTheme, gameTheme: raw.gameTheme || null, floorPanel: raw.floorPanel !== false, mtDock: raw.mtDock !== false };
   }
   let SETTINGS = loadSettings();
+  mtDockPref = SETTINGS.mtDock !== false;
   if (SETTINGS.h24 !== h24) { h24 = SETTINGS.h24; $('h24').checked = h24; }
   function applyFloorPanel() { try { if (H) { H.floorPanelOn = SETTINGS.floorPanel !== false; } } catch {} }
   applyFloorPanel();
-  function saveSettings() { lsSet('habboHook.settings', SETTINGS); applyFloorPanel(); }
+  function saveSettings() { lsSet('habboHook.settings', SETTINGS); applyFloorPanel(); mtDockPref = SETTINGS.mtDock !== false; }
   function tintHex(hex, light) {
     const m = /^#?([0-9a-f]{6})$/i.exec(hex || ''); if (!m) return light ? '#e8e8e8' : '#418db0';
     const n = parseInt(m[1], 16), r = n >> 16, g = (n >> 8) & 255, b = n & 255;
@@ -1259,6 +1414,7 @@ button.prom{font-weight:700;outline:2px solid var(--acc);outline-offset:-2px}but
     $('setToolExp').checked = SETTINGS.tools.explorer;
     $('setToolDbg').checked = SETTINGS.tools.debug;
     $('setToolPlug').checked = SETTINGS.tools.plugins;
+    if ($('setMtDock')) $('setMtDock').checked = SETTINGS.mtDock !== false;
     if ($('setFloorPanel')) $('setFloorPanel').checked = SETTINGS.floorPanel !== false;
     for (const el of root.querySelectorAll('input[name=setTime]')) el.checked = el.value === (h24 ? '24' : '12');
     const hud = SETTINGS.hud || defaultHud();
@@ -1414,10 +1570,14 @@ button.prom{font-weight:700;outline:2px solid var(--acc);outline-offset:-2px}but
   $('mtSet').onclick = () => setSettingsOpen(!$('setwin').classList.contains('show'));
   $('setx').onclick = () => setSettingsOpen(false);
   makeDraggable($('sethd'), $('setwin'), () => clampBox($('setwin')), '.x,.mn');
-  for (const el of root.querySelectorAll('input[name=setLaunch]')) el.onchange = () => { if (el.checked) { SETTINGS.launch = el.value; saveSettings(); if (H.setLaunchPref) H.setLaunchPref(el.value); toast(el.value === 'ask' ? 'Will ask each time the game loads' : (el.value === 'scripter' ? 'Next load: always Scripter' : 'Next load: always Normal (this page stays as it is)')); } };
+  for (const el of root.querySelectorAll('input[name=setLaunch]')) el.onchange = () => { if (el.checked) { SETTINGS.launch = el.value; saveSettings(); if (H.setLaunchPref) H.setLaunchPref(el.value); toast(el.value === 'ask' ? 'Will ask each time the game loads' : 'Next load: always Scripter'); } };
   $('setToolExp').onchange = e => { SETTINGS.tools.explorer = e.target.checked; saveSettings(); applyToolVis(); };
   $('setToolDbg').onchange = e => { SETTINGS.tools.debug = e.target.checked; saveSettings(); applyToolVis(); };
   $('setToolPlug').onchange = e => { SETTINGS.tools.plugins = e.target.checked; saveSettings(); applyToolVis(); };
+  if ($('setMtDock')) $('setMtDock').onchange = e => {
+    SETTINGS.mtDock = e.target.checked; mtDockPref = !!e.target.checked; saveSettings(); syncMtDock();
+    toast(e.target.checked ? 'Reopen dock on' : 'Reopen dock off');
+  };
   if ($('setFloorPanel')) $('setFloorPanel').onchange = e => { SETTINGS.floorPanel = e.target.checked; saveSettings(); toast(e.target.checked ? 'Floor Tools panel on' : 'Floor Tools panel off'); };
   $('mtPlug').onclick = () => { const P = globalThis.__habboPlugins; if (P && P.openWindow) P.openWindow(); else toast('Plugins are not available on this page'); };
   for (const el of root.querySelectorAll('input[name=setTime]')) el.onchange = () => { if (!el.checked) return; h24 = el.value === '24'; SETTINGS.h24 = h24; $('h24').checked = h24; saveSettings(); persist(); renderList(); };
@@ -1431,13 +1591,13 @@ button.prom{font-weight:700;outline:2px solid var(--acc);outline-offset:-2px}but
   function resetLaunch() { SETTINGS.launch = 'ask'; saveSettings(); if (H.setLaunchPref) H.setLaunchPref('ask'); fillSettings(); toast('Launch reset to Ask each time'); }
   function resetKeys() { keys.mt = KEYDEF.mt; keys.ex = KEYDEF.ex; lsSet('habboHook.keys', keys); showKeys(); toast('Keys reset to ' + keyLabel(keys.mt) + ' / ' + keyLabel(keys.ex)); }
   function resetAppearance() { SETTINGS.syncToolsToTheme = false; pickPreset('default'); toast('Appearance reset to default'); }
-  function resetTools() { SETTINGS.tools = { explorer: true, plugins: true, debug: true }; SETTINGS.floorPanel = true; saveSettings(); fillSettings(); applyToolVis(); toast('Mod Tools items reset'); }
+  function resetTools() { SETTINGS.tools = { explorer: true, plugins: true, debug: true }; SETTINGS.floorPanel = true; SETTINGS.mtDock = true; saveSettings(); fillSettings(); applyToolVis(); syncMtDock(); toast('Mod Tools items reset'); }
   function resetAdvanced() { h24 = false; SETTINGS.h24 = false; $('h24').checked = false; saveSettings(); persist(); fillSettings(); renderList(); toast('Time format reset to 12-hour'); }
   function resetAllSettings() {
     resetLaunch(); resetKeys();
-    SETTINGS.syncToolsToTheme = false; SETTINGS.tools = { explorer: true, plugins: true, debug: true }; SETTINGS.floorPanel = true;
+    SETTINGS.syncToolsToTheme = false; SETTINGS.tools = { explorer: true, plugins: true, debug: true }; SETTINGS.floorPanel = true; SETTINGS.mtDock = true;
     h24 = false; SETTINGS.h24 = false; $('h24').checked = false; saveSettings(); persist();
-    pickPreset('default'); applyToolVis(); fillSettings(); renderList();
+    pickPreset('default'); applyToolVis(); syncMtDock(); fillSettings(); renderList();
     toast('All settings reset');
   }
   for (const b of root.querySelectorAll('#setwin [data-reset]')) b.onclick = () => {
@@ -1894,20 +2054,66 @@ button.prom{font-weight:700;outline:2px solid var(--acc);outline-offset:-2px}but
   refreshBuild();
   S.inited = true; if (S.min) { S.full = { w: ui.w || 860, h: ui.h || 640 }; panel.classList.add('min'); $('cptb').title = 'Expand'; }
   if (S.tab && S.tab !== 'log') setTab(S.tab);
+  function welcomeIfFirst() {
+    if (lsGet('habboHook.welcomed', false)) return;
+    lsSet('habboHook.welcomed', true);
+    const mtKey = esc(keyLabel(keys.mt)), exKey = esc(keyLabel(keys.ex));
+    const w = makeWindow({ title: 'Welcome', key: 'welcome', width: 420, height: 400, minWidth: 300, minHeight: 260, popOut: false, cls: 'welc' });
+    w.body.innerHTML =
+      `<div class="welc-scroll">` +
+        `<h1>Welcome to Habbo Hook</h1>` +
+        `<p>Mod tools for the Habbo HTML5 client — packets, composer, plugins, and Habbo-styled editors.</p>` +
+        `<h2>Keybinds</h2>` +
+        `<p class="note">Click the game first so keys reach Hook. Change these anytime in Mod Tools → Settings.</p>` +
+        `<p class="bullet">·&nbsp;<b>${mtKey}</b> — Mod Tools</p>` +
+        `<p class="bullet">·&nbsp;<b>${exKey}</b> — Explorer</p>` +
+        `<h2>Launch</h2>` +
+        `<p>In Settings you can set <b>Always Scripter</b> so you are not asked to choose each time the game loads.</p>` +
+        `<h2>Quick tips</h2>` +
+        `<p class="bullet">·&nbsp;Mod Tools opens by default so you can find Settings. Close it with <b>x</b>; reopen with the keybind or the small dock (top-left).</p>` +
+        `<p class="bullet">·&nbsp;Rather use keybinds only? Turn off <b>Show reopen dock</b> under Settings → Mod Tools.</p>` +
+        `<p class="bullet">·&nbsp;In chat: <b>:hookallow</b> allows plugin sending, <b>:hookstop</b> stops it.</p>` +
+        `<p class="bullet">·&nbsp;Double-click a window title bar to shrink it to a pill; double-click again to restore.</p>` +
+      `</div>` +
+      `<div class="welc-acts"><button type="button" class="go welc-ok">Got it</button></div>`;
+    const ok = w.body.querySelector('.welc-ok');
+    if (ok) ok.onclick = () => w.close();
+    w.onClose(() => { try { w.destroy(); } catch {} });
+    w.show();
+    requestAnimationFrame(() => {
+      const r = w.el.getBoundingClientRect();
+      w.el.style.left = Math.max(8, Math.round((innerWidth - r.width) / 2)) + 'px';
+      w.el.style.top = Math.max(8, Math.round((innerHeight - r.height) / 2) - 24) + 'px';
+      clampBox(w.el);
+    });
+  }
   function startWindows() {
+    mtDockArmed = true;
     if (S.visible) setVisible(true); else flush();
-    if (mtShown) setMt(true);
+    if (mtShown) setMt(true); else { syncMtDock(); }
     showKeys(); applyTheme(); applyHud(); applyToolVis();
     for (const t of POP_TABS) if (popGeom[t] && popGeom[t].on) popOut(t);
+    welcomeIfFirst();
   }
   const launchMode = () => H.launch || 'scripter';
   if (launchMode() === 'normal' || launchMode() === 'skip') {
+    mtDockArmed = false;
     panel.classList.remove('show');
     if (mtShown) { mtShown = false; $('mt').classList.remove('show'); }
+    if (mtDock) mtDock.classList.remove('show');
   } else if (launchMode() === 'pending' && H.whenLaunch) {
+    mtDockArmed = false;
     panel.classList.remove('show');
     if (mtShown) { mtShown = false; $('mt').classList.remove('show'); }
-    H.whenLaunch.then(m => { if (m === 'scripter') { S.visible = !!ui.visible; if (lsGet('habboHook.mt', {}).visible) mtShown = true; startWindows(); } });
+    if (mtDock) mtDock.classList.remove('show');
+    H.whenLaunch.then(m => {
+      if (m === 'scripter') {
+        S.visible = !!ui.visible;
+        const g = lsGet('habboHook.mt', {});
+        mtShown = g.visible != null ? !!g.visible : true;
+        startWindows();
+      }
+    });
   } else {
     startWindows();
   }

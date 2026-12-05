@@ -2,7 +2,7 @@
 
 Mod tools for the Habbo HTML5 (classic-js) client: packet log and composer, plugins (with a community Store), and .hab / theme editors in Habbo’s own window style. Works on every official hotel and adapts to new client builds (header names for 128, 133, and 134 are built in).
 
-Official builds ship on the [Chrome Web Store](https://chromewebstore.google.com/) and [GitHub Releases](https://github.com/Femq/habbo-hook/releases). Plugins and pull requests are welcome.
+Official builds ship on the [Chrome Web Store](https://chromewebstore.google.com/detail/hook-packet-tools/pfgfdpflkgkhipbohchbjblcpkcbjfgo) and [GitHub Releases](https://github.com/Femq/habbo-hook/releases). Plugins and pull requests are welcome.
 
 - [Install](#install)
 - [Features](#features)
