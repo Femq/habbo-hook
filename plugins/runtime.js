@@ -322,16 +322,26 @@
 
   // permission
   const asks = new Map();
+  async function grantSend(id, { packets } = {}) {
+    const rec = reg.get(id);
+    const prev = grants[id] || {};
+    const ok = new Set(prev.ok || []);
+    const list = packets != null ? packets : (rec && rec.meta.sends) || [];
+    for (const n of list) if (n != null && n !== '') ok.add(String(n));
+    grants[id] = { send: true, at: Date.now(), ok: [...ok] };
+    await saveGrants(); renderSoon();
+    return true;
+  }
   async function ensureGrant(rec) {
     if (grants[rec.id] && grants[rec.id].send) return true;
-    if (allowAll) { grants[rec.id] = { send: true, at: Date.now(), ok: (grants[rec.id] && grants[rec.id].ok) || [] }; await saveGrants(); renderSoon(); return true; }
+    if (allowAll) { await grantSend(rec.id); return true; }
     if (asks.has(rec.id)) return asks.get(rec.id);
     const p = (async () => {
       const h = host(); if (!h) return false;
       const list = rec.meta.sends && rec.meta.sends.length ? rec.meta.sends.join(', ') : 'any packet (no list in its header)';
       const r = await h.dialog({ title: 'Allow sending?', text: `${rec.meta.name} wants to send packets to the hotel for you.\n\nPackets: ${list}\n\nYou can turn this off on the Plugins window, and stop all sending with :hookstop.`, buttons: [{ id: 'ok', label: 'Allow', kind: 'go' }, { id: 'cancel', label: 'Not now' }], enter: 'cancel' });
       if (r !== 'ok') return false;
-      grants[rec.id] = { send: true, at: Date.now(), ok: (grants[rec.id] && grants[rec.id].ok) || [] }; await saveGrants(); renderSoon(); return true;
+      await grantSend(rec.id); return true;
     })();
     asks.set(rec.id, p); try { return await p; } finally { asks.delete(rec.id); }
   }
@@ -1095,18 +1105,30 @@
     return { id: rec.id, status: rec.status, replaced: !!old, error: rec.errors.length ? rec.errors[rec.errors.length - 1].msg : null };
   }
   // import with a Habbo confirm (from the button or drag and drop)
-  async function importText(text, filename, { confirm = true } = {}) {
+  async function importText(text, filename, { confirm = true, allowSend } = {}) {
     const fail = e => { const m = 'Import failed' + (filename ? ' (' + filename + ')' : '') + ': ' + (e && e.message || e); toast(m); setMsg(m, 'bad'); return e; };
     let p, source; try { ({ source } = await toSource(text)); p = parsePlugin(source); } catch (e) { throw fail(e); }
     const h = host(), old = reg.get(p.meta.id);
     if (old && old.builtin) throw fail(new Error(`"${p.meta.id}" is the id of a built-in plugin (${old.meta.name}). Give your plugin another @id.`));
+    let doAllow = !!allowSend;
     if (confirm && h) {
       const same = old && old.meta.version === p.meta.version;
-      const r = await h.dialog({ title: old ? 'Replace plugin?' : 'Install plugin', text: `${p.meta.name} ${p.meta.version} by ${p.meta.author}\n${p.meta.description || ''}\n\n${old ? `Already installed (version ${old.meta.version}${same ? ', same version' : ''}). This replaces it; its saved data stays. ` : ''}Plugins run inside the game page with the same access as this tool. ${(p.meta.permissions || []).includes('send') ? `It asks to send packets${p.meta.sends.length ? ' (' + p.meta.sends.join(', ') + ')' : ''}; you decide when it first tries. ` : 'It only reads packets. '}Only install plugins from people you trust.`, buttons: [{ id: 'ok', label: old ? 'Replace' : 'Install', kind: 'go' }, { id: 'cancel', label: 'Cancel' }] });
-      if (r !== 'ok') { setMsg(`${p.meta.name}: import cancelled`, ''); return { cancelled: true }; }
+      const wants = (p.meta.permissions || []).includes('send');
+      const base = `${p.meta.name} ${p.meta.version} by ${p.meta.author}\n${p.meta.description || ''}\n\n${old ? `Already installed (version ${old.meta.version}${same ? ', same version' : ''}). This replaces it; its saved data stays. ` : ''}Plugins run inside the game page with the same access as this tool. `;
+      const sendTxt = wants
+        ? `It asks to send packets${p.meta.sends.length ? ' (' + p.meta.sends.join(', ') + ')' : ''}. Choose Install and allow to grant Can send (and its listed packets) now, or Install to decide later. `
+        : 'It only reads packets. ';
+      const buttons = wants
+        ? [{ id: 'allow', label: old ? 'Replace and allow' : 'Install and allow', kind: 'go' }, { id: 'ok', label: old ? 'Replace' : 'Install' }, { id: 'cancel', label: 'Cancel' }]
+        : [{ id: 'ok', label: old ? 'Replace' : 'Install', kind: 'go' }, { id: 'cancel', label: 'Cancel' }];
+      const r = await h.dialog({ title: old ? 'Replace plugin?' : 'Install plugin', text: base + sendTxt + 'Only install plugins from people you trust.', buttons, enter: 'cancel' });
+      if (r === 'cancel' || r == null) { setMsg(`${p.meta.name}: import cancelled`, ''); return { cancelled: true }; }
+      if (r !== 'ok' && r !== 'allow') { setMsg(`${p.meta.name}: import cancelled`, ''); return { cancelled: true }; }
+      doAllow = r === 'allow';
     }
     let res; try { res = await installText(source, filename); } catch (e) { throw fail(e); }
-    const m = res.error ? `${p.meta.name} installed but failed to start: ${res.error}` : `${p.meta.name} ${p.meta.version} ${res.replaced ? 'updated' : 'installed'}`;
+    if (doAllow && (p.meta.permissions || []).includes('send')) await grantSend(p.meta.id);
+    const m = res.error ? `${p.meta.name} installed but failed to start: ${res.error}` : `${p.meta.name} ${p.meta.version} ${res.replaced ? 'updated' : 'installed'}${doAllow ? ' (Can send allowed)' : ''}`;
     toast(m); setMsg(m, res.error ? 'bad' : 'ok');
     return res;
   }
@@ -1282,7 +1304,7 @@
     stopAll: () => abortAll('stopped by you', true), resume, get stopped() { return stopped; }, get jobs() { return [...jobs].map(j => ({ plugin: j.rec.id, label: j.label, progress: j.progress })); },
     limits: () => ({ ...limits }), setLimits,
     commandsAvailable: cmdsAvailable,
-    openWindow, ready: whenReady, parsePlugin, toSource, importText, importFile, installText, setEnabled, remove, open, registerBuiltin, _def,
+    openWindow, ready: whenReady, parsePlugin, toSource, importText, importFile, installText, grantSend, setEnabled, remove, open, registerBuiltin, _def,
     list: () => [...reg.values()].map(r => ({ id: r.id, name: r.meta.name, version: r.meta.version, author: r.meta.author, description: r.meta.description, builtin: r.builtin, enabled: r.enabled, status: r.status, loadedVia: r.loadedVia, errorCount: r.errorCount, errors: r.errors.map(e => ({ ...e })), log: r.log.map(l => ({ ...l })), hasOpen: r.hasOpen, stoppedReason: r.stoppedReason, permissions: (r.meta.permissions || []).slice(), sends: (r.meta.sends || []).slice(), canSend: !!(grants[r.id] && grants[r.id].send), sent: r.sent || 0 })),
     get window() { return win; },
     setStoreView(fn) { storeView = typeof fn === 'function' ? fn : null; renderSoon(); },

@@ -114,7 +114,7 @@
     const p = e.permissions, out = [];
     if (!p.send) out.push('Reads packets only');
     else {
-      out.push('Sends packets: ' + (p.sends.length ? p.sends.join(', ') : 'any') + ' (asks before the first send)');
+      out.push('Sends packets: ' + (p.sends.length ? p.sends.join(', ') : 'any') + ' (Install and allow, or Can send later)');
       const lim = P.limits ? P.limits() : null;
       out.push('Rate: ' + (p.rate ? `up to ${p.rate}/s, ` : '') + (lim ? `capped at your limit of ${lim.perPlugin}/s` : 'capped by your limits'));
     }
@@ -137,22 +137,30 @@
     if (p.meta.injects.some(x => !perm.injects.includes(x))) throw new Error('file injects packets the listing does not name');
     return source;
   }
-  async function install(e, { confirm = true } = {}) {
+  async function install(e, { confirm = true, allowSend } = {}) {
     if (S.busy.has(e.id)) return false;
     if (tooOld(e)) { toast(`${e.name} needs extension ${e.minExtVersion}`); return false; }
     const st = stateOf(e); if (st.kind === 'builtin') return false;
     const upd = st.kind === 'update' || st.kind === 'installed', h = host();
+    let doAllow = !!allowSend;
     if (confirm && h) {
-      const text = `${e.name} ${e.version} by ${e.author}\n${e.description}\n\n${permLines(e).map(l => '• ' + l).join('\n')}${buildOk(e) ? '' : '\n• Not listed for this client build'}\n\nPlugins run in the game page. Only approved plugins are listed here.`;
-      const r = await h.dialog({ title: upd ? 'Update plugin' : 'Install plugin', text, buttons: [{ id: 'ok', label: upd ? 'Update' : 'Install', kind: 'go' }, { id: 'cancel', label: 'Cancel' }] });
-      if (r !== 'ok') return false;
+      const wants = !!(e.permissions && e.permissions.send);
+      const text = `${e.name} ${e.version} by ${e.author}\n${e.description}\n\n${permLines(e).map(l => '• ' + l).join('\n')}${buildOk(e) ? '' : '\n• Not listed for this client build'}\n\nPlugins run in the game page. Only approved plugins are listed here.${wants ? '\n\nInstall and allow grants Can send (and listed packets) now; Install leaves that for later.' : ''}`;
+      const buttons = wants
+        ? [{ id: 'allow', label: upd ? 'Update and allow' : 'Install and allow', kind: 'go' }, { id: 'ok', label: upd ? 'Update' : 'Install' }, { id: 'cancel', label: 'Cancel' }]
+        : [{ id: 'ok', label: upd ? 'Update' : 'Install', kind: 'go' }, { id: 'cancel', label: 'Cancel' }];
+      const r = await h.dialog({ title: upd ? 'Update plugin' : 'Install plugin', text, buttons, enter: 'cancel' });
+      if (r === 'cancel' || r == null) return false;
+      if (r !== 'ok' && r !== 'allow') return false;
+      doAllow = r === 'allow';
     }
     S.busy.add(e.id); paint();
     try {
       const source = await fetchVerified(e);
       const res = await P.installText(source, e.id + (/\.hook$/i.test(e.url) ? '.hook' : '.js'));
+      if (doAllow && e.permissions && e.permissions.send && P.grantSend) await P.grantSend(e.id, { packets: e.permissions.sends || [] });
       const rec = ls.get(LS_INST, {}); rec[e.id] = { version: e.version, sha256: e.sha256, from: regUrl(), at: Date.now() }; ls.set(LS_INST, rec);
-      toast(res.error ? `${e.name} installed but failed to start: ${res.error}` : `${e.name} ${e.version} ${upd ? 'updated' : 'installed'}`);
+      toast(res.error ? `${e.name} installed but failed to start: ${res.error}` : `${e.name} ${e.version} ${upd ? 'updated' : 'installed'}${doAllow ? ' (Can send allowed)' : ''}`);
       return true;
     } catch (err) { toast(`${e.name}: ${err && err.message || err}`); S.lastError = String(err && err.message || err); return false; }
     finally { S.busy.delete(e.id); paint(); P.rerender(); }
