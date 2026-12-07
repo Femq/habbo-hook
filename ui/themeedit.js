@@ -93,9 +93,12 @@
     return true;
   }
   async function originalText(bundle, name) {
+    const HAB = globalThis.__habboHab;
     const hab = await HE().original(bundle);
     const f = hab.files.get(name);
-    return f && f.bytes ? td.decode(f.bytes) : null;
+    if (!f) return null;
+    const bytes = HAB && HAB.ensure ? await HAB.ensure(f) : f.bytes;
+    return bytes ? td.decode(bytes) : null;
   }
   async function currentText(build, bundle, name) {
     const ed = await HE().getEdits(build, bundle);
@@ -115,9 +118,15 @@
       let hab;
       try { hab = await HE().original(bundle); } catch { continue; }
       const ed = await HE().getEdits(build, bundle);
+      const HAB = globalThis.__habboHab;
       for (const [name, f] of hab.files) {
-        if (!f || !looksText(f.bytes)) continue;
-        const orig = td.decode(f.bytes);
+        if (!f || !HAB.isText(f)) continue;
+        // skip non-layout names before unpacking
+        if (!/layout|_xml$/i.test(name)) continue;
+        let bytes;
+        try { bytes = HAB.ensure ? await HAB.ensure(f) : f.bytes; } catch { continue; }
+        if (!looksText(bytes)) continue;
+        const orig = td.decode(bytes);
         if (!isLayout(orig)) continue;
         const oc = parseFirstFrameColor(orig);
         if (!oc) continue;
@@ -142,7 +151,7 @@
     const feat = FEATURED.find(t => t.files.some(([b, n]) => b === bundle && n === name));
     if (feat) return feat.label;
     const cap = String(caption || '').replace(/^%24%7B/, '').replace(/%7D$/, '');
-    return cap && cap !== name ? (name + ' — ' + cap) : name;
+    return cap && cap !== name ? (name + ' - ' + cap) : name;
   }
   function invalidate(build) { discCache.delete(build); }
 

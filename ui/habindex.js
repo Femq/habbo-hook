@@ -15,8 +15,12 @@
       rec = { v: V, files: [], text: {} };
       for (const n of hab.order) {
         const f = hab.files.get(n), t = HB.isText(f), kind = kindOf(n, f.mimeType, t);
-        rec.files.push({ n, m: f.mimeType || '', len: f.bytes.length, k: kind });
-        if (kind !== 'img' && kind !== 'bin' && f.bytes.length <= MAXTXT) rec.text[n] = td.decode(f.bytes);
+        const len = HB.fileLen ? HB.fileLen(f) : (f.length || 0);
+        rec.files.push({ n, m: f.mimeType || '', len, k: kind });
+        // only unpack text-ish files needed for content search
+        if (kind !== 'img' && kind !== 'bin' && len <= MAXTXT) {
+          try { rec.text[n] = td.decode(await HB.ensure(f)); } catch {}
+        }
       }
       try { await put(k, rec); } catch {}
     }
@@ -27,9 +31,19 @@
   function ensure(build, onProgress) {
     if (loading.has(build)) { const p = loading.get(build); if (onProgress) p.listeners.push(onProgress); return p; }
     const listeners = onProgress ? [onProgress] : [], B = globalThis.__habboHabEdit.BUNDLES; let done = 0; const errors = {};
+    const yieldMain = () => new Promise(r => setTimeout(r, 0));
     const p = (async () => {
-      const q = B.slice(), work = async () => { while (q.length) { const b = q.shift(); try { await bundle(build, b); } catch (e) { errors[b] = e.message; } done++; for (const f of listeners) try { f(done, B.length, b); } catch {} } };
-      await Promise.all([work(), work(), work(), work()]);
+      // Two workers (was four): indexing all UI .habs is optional layout search work; keep the game smoother.
+      const q = B.slice(), work = async () => {
+        while (q.length) {
+          const b = q.shift();
+          try { await bundle(build, b); } catch (e) { errors[b] = e.message; }
+          done++;
+          for (const f of listeners) try { f(done, B.length, b); } catch {}
+          await yieldMain();
+        }
+      };
+      await Promise.all([work(), work()]);
       return { errors };
     })();
     p.listeners = listeners; loading.set(build, p); p.catch(() => loading.delete(build)); return p;

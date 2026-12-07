@@ -52,7 +52,7 @@
   const SNAP = new Set(['OpenConnection', 'RoomReady', 'RoomEntryInfo', 'HeightMap', 'FloorHeightMap', 'HeightMapUpdate', 'Objects', 'ObjectAdd', 'ObjectRemove',
     'ObjectUpdate', 'ObjectDataUpdate', 'ObjectsDataUpdate', 'SlideObjectBundle', 'WiredMovements', 'FurniRecolorUpdate', 'Items', 'ItemAdd',
     'ItemRemove', 'ItemUpdate', 'WiredPermissions', 'YouAreController', 'YouAreNotController', 'YouAreOwner', 'Users', 'UserRemove', 'GetGuestRoomResult']);
-  const INV = new Set(['FurniList', 'FurniListAddOrUpdate', 'FurniListRemove', 'FurniListInvalidate']);
+  const INV = new Set(['FurniList', 'FurniListAddOrUpdate', 'FurniListRemove', 'FurniListRemoveMultiple', 'FurniListInvalidate']);
   const SNAP_CAP = 30000, INV_CAP = 400;
   let snap = [], inv = [];
   function keep(e, n) {
@@ -104,7 +104,7 @@
       const res = SUM.parseUsers(u8), added = [];
       for (const u of res.users) {
         const r = { index: u.index, id: u.id, name: u.name, figure: u.figure, motto: u.motto, type: u.type, kind: u.type === 2 ? 'pet' : (u.type === 3 || u.type === 4) ? 'bot' : 'user',
-          gender: u.gender ? String(u.gender).toUpperCase() : null, x: u.x, y: u.y, z: Number(u.z), dir: u.dir, headDir: u.dir, idle: false };
+          gender: u.gender ? String(u.gender).toUpperCase() : null, petTypeId: u.petTypeId != null ? u.petTypeId : null, x: u.x, y: u.y, z: Number(u.z), dir: u.dir, headDir: u.dir, idle: false };
         room.users.set(u.index, r); added.push(r);
         if (u.type === 1 && self.id != null && u.id === self.id) self.index = u.index;
         if (u.type === 1 && self.id == null && self.name && u.name === self.name) { self.index = u.index; self.id = u.id; }

@@ -13,7 +13,7 @@
   const readPref = () => {
     try {
       const s = JSON.parse(localStorage.getItem('habboHook.settings') || '{}');
-      // "always normal" was removed — migrate so users are not stuck without tools
+      // "always normal" was removed - migrate so users are not stuck without tools
       if (s.launch === 'normal') { writePref('ask'); return 'ask'; }
       if (s.launch === 'scripter' || s.launch === 'ask') return s.launch;
     } catch {}

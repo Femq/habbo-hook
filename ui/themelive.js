@@ -423,8 +423,11 @@
           if (isReloadFile(e.bundle, name)) { out.kept++; continue; }
           const edited = rec.files[name];
           const origF = origHab && origHab.files && origHab.files.get(name);
-          if (!edited || !origF || !looksText(origF.bytes) || !looksText(edited)) { out.kept++; continue; }
-          const origText = td.decode(origF.bytes), editText = td.decode(edited);
+          const HAB = globalThis.__habboHab;
+          let origBytes = null;
+          try { origBytes = origF && HAB && HAB.ensure ? await HAB.ensure(origF) : (origF && origF.bytes); } catch { origBytes = null; }
+          if (!edited || !origBytes || !looksText(origBytes) || !looksText(edited)) { out.kept++; continue; }
+          const origText = td.decode(origBytes), editText = td.decode(edited);
           if (!isLayout(origText) || !isColorOnlyEdit(origText, editText)) { out.kept++; continue; }
           const css = parseFirstFrameColor(editText);
           if (!css) { out.kept++; continue; }

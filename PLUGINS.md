@@ -222,7 +222,7 @@ Building helpers (furni mover, quickdrop, wired duplicator, stack tile tools, po
 ## Floor Tools (built-in)
 `@background`: starts when Enabled and keeps running with its window closed (the only built-in that does).
 Paint bucket, rectangle drag, fill gaps / square and grow, in a panel docked to the left of the client's Floor Plan Editor (`:floor`; it follows the window, `?` explains each tool). It does not send
-packets and never saves — it edits the editor's height map and redraws; you press the editor's Save. Needs the core
+packets and never saves - it edits the editor's height map and redraws; you press the editor's Save. Needs the core
 `floor-editor` hook; without it the panel says "Needs core hook". Setting **Floor Tools panel** turns it off.
 Same `@id` (`floortools`): a store copy with that id is skipped (built-in wins).
 
@@ -331,7 +331,7 @@ Config → **Show in the game room**: **Selection** draws the selected tiles in 
 spot. Client only (see `api.room`); needs the "Inject to client" hook.
 
 ### Floor plan
-Exports store `floorPlan` from `FloorHeightMap` (text + `fixedWallsHeight`), `RoomEntryTile` (door x/y/dir) and `RoomVisualizationSettings` (wall/floor thickness as the packet ints, −2…1). Config → **Fit floor to preset** offers **Expand** (`UpdateFloorProperties` with an expand-only merge at the build root) or **Replace** (the stored plan, with a warning). Saving a floor plan needs Builders Club; if `BuildersClubSubscriptionStatus` has already arrived with `secondsLeft` 0, the UI says "Can't save floor (not BC)". After a successful save, Habbo usually reloads the room — build again then.
+Exports store `floorPlan` from `FloorHeightMap` (text + `fixedWallsHeight`), `RoomEntryTile` (door x/y/dir) and `RoomVisualizationSettings` (wall/floor thickness as the packet ints, −2…1). Config → **Fit floor to preset** offers **Expand** (`UpdateFloorProperties` with an expand-only merge at the build root) or **Replace** (the stored plan, with a warning). Saving a floor plan needs Builders Club; if `BuildersClubSubscriptionStatus` has already arrived with `secondsLeft` 0, the UI says "Can't save floor (not BC)". After a successful save, Habbo usually reloads the room - build again then.
 
 ### Not verified on a live hotel yet
 - **UpdateFloorProperties** (expand or replace the floor plan) and whether a non-BC / non-owner save is refused the way the official editor refuses it.

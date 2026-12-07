@@ -7,26 +7,54 @@
 
   // ---------- room objects (events from the client) ----------
   const room = { over: null, selected: null, events: 0 };
+  let refreshRoomHud = null;
+  const sameRoomObject = (a, id, category) => a && String(a.id) === String(id) &&
+    (category == null || Number(a.category) === Number(category));
   function roomEv(type, id, category, roomId) {
     room.events++;
     const o = { id, category, roomId, t: Date.now() };
     if (type === 'RWROUE_OBJECT_ROLL_OVER') room.over = o;
-    else if (type === 'RWROUE_OBJECT_ROLL_OUT') { if (room.over && room.over.id === id && room.over.category === category) room.over = null; }
+    else if (type === 'RWROUE_OBJECT_ROLL_OUT') { if (sameRoomObject(room.over, id, category)) room.over = null; }
     else if (type === 'RWROUE_OBJECT_SELECTED') room.selected = o;
     else if (type === 'RWROUE_OBJECT_DESELECTED') room.selected = null;
+  }
+  function roomObjectRemoved(id, category) {
+    const wasOver = sameRoomObject(room.over, id, category);
+    if (wasOver) room.over = null;
+    if (sameRoomObject(room.selected, id, category)) room.selected = null;
+    if (wasOver && refreshRoomHud) refreshRoomHud();
   }
   function installRoomHook() { const h = HK(); if (h && h.roomEv !== roomEv) h.roomEv = roomEv; }
   installRoomHook();
   function roomInfo(o) {
     if (!o) return null;
-    const r = { id: o.id, category: o.category, kind: CAT[o.category] != null ? CAT[o.category] : 'category ' + o.category, roomId: o.roomId };
-    if (o.category === 100) {
-      const S = globalThis.__habboSummary, u = S && S.room && S.room.users.get(Number(o.id));
-      if (u) Object.assign(r, { kind: UTYPE[u.type] || 'unit', name: u.name, userId: u.id, x: u.x, y: u.y, z: u.z, dir: u.dir, motto: u.motto });
+    // Client events sometimes pass category as a string; coerce so === checks and CAT lookup stay reliable.
+    const category = Number(o.category);
+    const cat = Number.isFinite(category) ? category : o.category;
+    const r = { id: o.id, category: cat, kind: CAT[cat] != null ? CAT[cat] : 'category ' + cat, roomId: o.roomId };
+    if (cat === 100) {
+      const St = globalThis.__habboState, S = globalThis.__habboSummary;
+      const u = (St && St.user && St.user(o.id)) || (S && S.room && S.room.users.get(Number(o.id)));
+      if (u) Object.assign(r, { kind: UTYPE[u.type] || 'unit', name: u.name, userId: u.id, x: u.x, y: u.y, z: u.z, dir: u.dir, motto: u.motto, figure: u.figure || null, petTypeId: u.petTypeId != null ? u.petTypeId : null, unitType: u.type });
       else r.note = 'unit not in the room list seen by the tool (enter the room with the tool loaded)';
       r.idLabel = 'room index';
-    } else if (o.category === 10 || o.category === 20) r.idLabel = 'furni id';
+    } else if (cat === 10 || cat === 20) {
+      r.idLabel = 'furni id';
+      try {
+        const A = globalThis.__habboHabAssets, f = A && A.roomFurni && A.roomFurni(o.id, cat);
+        if (f) {
+          if (f.typeId != null) r.typeId = f.typeId;
+          if (f.classname) r.classname = f.classname;
+          if (f.x != null) r.x = f.x;
+          if (f.y != null) r.y = f.y;
+          if (f.dir != null) r.dir = f.dir;
+        }
+      } catch {}
+    }
     return r;
+  }
+  function roomTarget() {
+    return roomInfo(room.over);
   }
 
   // ---------- window tree ----------
@@ -81,21 +109,37 @@
   function mount(root, host, { onInspect, onChange, layout } = {}) {
     const box = document.createElement('div'), tip = document.createElement('div'), bar = document.createElement('div'), pin = document.createElement('div');
     box.className = 'dbgbox'; tip.className = 'dbgtip'; bar.className = 'dbgbar'; pin.className = 'dbgbox pin';
-    bar.textContent = 'Debug mode — Esc to exit'; bar.title = 'Hover to see what it is, click to inspect (the game does not get the click). Esc to exit.';
+    bar.textContent = 'Debug mode - Esc to exit'; bar.title = 'Hover to see what it is, click to inspect (the game does not get the click). Esc to exit.';
     root.append(box, pin, tip, bar);
-    let active = false, cur = null, mx = -1, my = -1, raf = 0, pinT = 0;
+    let active = false, cur = null, mx = -1, my = -1, raf = 0, pinT = 0, tipAt = 0;
     const ours = e => safe(() => e.composedPath().includes(host), false);
     const place = (el, r, m) => { el.style.left = m.left + r.x * m.sx + 'px'; el.style.top = m.top + r.y * m.sy + 'px'; el.style.width = Math.max(1, r.width * m.sx) + 'px'; el.style.height = Math.max(1, r.height * m.sy) + 'px'; el.style.display = 'block'; };
-    function pick(clientX, clientY) {
+    function pick(clientX, clientY, opts = {}) {
       const m = mapping(); if (!m) return null;
       const x = (clientX - m.left) / m.sx, y = (clientY - m.top) / m.sy;
-      const h = hit(x, y); const ro = roomInfo(room.over);
+      const h = hit(x, y); const ro = roomTarget();
       const big = h && (h.win === null || (rectOf(h.win).width * rectOf(h.win).height) >= 0.3 * m.stageW * m.stageH);
-      return { m, x, y, h, d: h ? describe(h.win) : null, room: ro && (!h || big) ? ro : null };
+      // Hover tip hides room under small chrome; clicks should still keep the hovered room object.
+      const keepRoom = opts.forceRoom || !h || big;
+      return { m, x, y, h, d: h ? describe(h.win) : null, room: ro && keepRoom ? ro : null };
+    }
+    function inspectPick(clientX, clientY) {
+      // Prefer the last tip target so click matches what the user is looking at.
+      // Fresh pick alone can drop room.over (or hit a different window) on the same click.
+      const fresh = pick(clientX, clientY, { forceRoom: true });
+      const tipFresh = cur && (cur.d || cur.room) && (Date.now() - tipAt) < 800;
+      let c = tipFresh ? { d: cur.d || null, h: cur.h || null, room: cur.room || null, m: (fresh && fresh.m) || cur.m, x: fresh ? fresh.x : cur.x, y: fresh ? fresh.y : cur.y } : fresh;
+      if (!c) c = fresh;
+      const ro = roomTarget();
+      if (ro && (!c || !c.room)) c = Object.assign({}, c || {}, { room: ro });
+      else if (ro && c && c.room && (c.room.id !== ro.id || c.room.category !== ro.category || c.room.typeId == null && ro.typeId != null))
+        c = Object.assign({}, c, { room: ro });
+      return c && (c.d || c.room) ? c : null;
     }
     function render() {
       raf = 0; if (!active) return;
       cur = pick(mx, my);
+      tipAt = Date.now();
       if (!cur || (!cur.d && !cur.room)) { box.style.display = 'none'; tip.style.display = 'none'; return; }
       const { d, m } = cur;
       if (d) place(box, d.rect, m); else box.style.display = 'none';
@@ -115,11 +159,16 @@
       if (tx + tr.width > innerWidth - 4) tx = mx - tr.width - 10; if (ty + tr.height > innerHeight - 4) ty = my - tr.height - 10;
       tip.style.left = Math.max(2, tx) + 'px'; tip.style.top = Math.max(2, ty) + 'px';
     }
+    refreshRoomHud = () => { if (active && !raf) raf = requestAnimationFrame(render); };
     const move = e => { if (!active) return; mx = e.clientX; my = e.clientY; if (ours(e)) { box.style.display = 'none'; tip.style.display = 'none'; return; } if (!raf) raf = requestAnimationFrame(render); };
     const block = e => {
       if (!active || ours(e)) return;
       e.preventDefault(); e.stopImmediatePropagation(); e.stopPropagation();
-      if (e.type === 'pointerdown' && e.button === 0) { mx = e.clientX; my = e.clientY; const c = pick(mx, my); if (c && (c.d || c.room) && onInspect) onInspect(c); }
+      if (e.type === 'pointerdown' && e.button === 0) {
+        mx = e.clientX; my = e.clientY;
+        const c = inspectPick(mx, my);
+        if (c && onInspect) onInspect(c);
+      }
     };
     const key = e => { if (active && e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); set(false); } };
     addEventListener('pointermove', move, { capture: true, passive: true });
@@ -128,6 +177,7 @@
     addEventListener('keydown', key, true);
     function set(v) {
       v = !!v; if (v === active) return; active = v; installRoomHook();
+      if (!v && refreshRoomHud) refreshRoomHud = null;
       bar.style.display = v ? 'block' : 'none'; if (!v) { box.style.display = 'none'; tip.style.display = 'none'; }
       root.host && root.host.classList.toggle('dbg', v);
       if (onChange) onChange(v);
@@ -380,6 +430,6 @@
 
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const status = () => ({ wm: !!HK().wm, types: !!HK().winTypes, roomEvents: room.events, desktops: desktops().length });
-  const api = { mount, hit, deepest, describe, desktops, rectOf, typeName, names, roomEv, roomInfo, room, mapping, status, CAT, UTYPE, resetTypes: () => (typeMap = null), dumpWin, dumpAll, layoutXmlCap, layoutXmlBind, layoutXmlOf, serializeLayoutXml, layoutNameOf };
+  const api = { mount, hit, deepest, describe, desktops, rectOf, typeName, names, roomEv, roomObjectRemoved, roomInfo, roomTarget, room, mapping, status, CAT, UTYPE, resetTypes: () => (typeMap = null), dumpWin, dumpAll, layoutXmlCap, layoutXmlBind, layoutXmlOf, serializeLayoutXml, layoutNameOf };
   if (typeof module !== 'undefined') module.exports = api; else globalThis.__habboDebug = api;
 })();

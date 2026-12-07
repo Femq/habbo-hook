@@ -74,7 +74,7 @@
 .panel{--bg:#ffffff;--bg2:#eeeeee;--bg3:#f7f7f7;--ink:#000;--mut:#555;--line:#000;--line2:#d0d0d0;--hov:#f3f3f3;--sel:#e8e8e8;--in:#2c6e2c;--out:#a03c1c;--acc:#000;--ok:#2c6e2c;--bad:#8a2f1c;--field:#fff}
 .panel.habbo{--bg:#ffffff;--bg2:#eeeeee;--bg3:#ffffff;--ink:#000;--mut:#666;--line:#000;--line2:#d9d9d9;--hov:#eef4f7;--sel:#cfe3ee;--in:#2c6e2c;--out:#a03c1c;--acc:var(--frame,#418db0);--field:#fff}
 .panel,.dbgtip{font-family:Verdana,Ubuntu,Arial,sans-serif;font-variant-ligatures:none}
-.panel{position:fixed;pointer-events:auto;display:none;flex-direction:column;min-width:min(360px,100vw);min-height:min(240px,100vh);width:900px;height:640px;max-width:100vw;max-height:100vh;background:var(--bg);color:var(--ink);border:1px solid #000;box-shadow:3px 3px 0 rgba(0,0,0,.2);font-size:12px;line-height:1.35;resize:both;overflow:hidden;z-index:2}
+.panel{position:fixed;pointer-events:auto;display:none;flex-direction:column;min-width:min(420px,100vw);min-height:min(320px,100vh);width:980px;height:720px;max-width:100vw;max-height:100vh;background:var(--bg);color:var(--ink);border:1px solid #000;box-shadow:3px 3px 0 rgba(0,0,0,.2);font-size:12px;line-height:1.35;resize:both;overflow:hidden;z-index:2}
 .panel.show{display:flex}
 .panel,.panel *{user-select:none;-webkit-user-select:none}
 .panel input,.panel textarea,.panel [contenteditable],.panel [contenteditable] *,
@@ -134,7 +134,7 @@ label.c input{flex:none;margin-top:.2em}
 .testat.reload{background:#edd4d4;color:#611}
 .testat .teopen{display:inline-block;width:6px;height:6px;border-radius:50%;background:#163;margin-left:5px;vertical-align:middle;border:1px solid #000}
 .main{flex:1;display:flex;flex-direction:column;min-height:0}
-.hdr,.row{display:grid;grid-template-columns:54px 28px 42px minmax(0,140px) 44px minmax(0,1fr);gap:6px;padding:0 8px;min-width:0}
+.hdr,.row{display:grid;grid-template-columns:54px 34px 42px minmax(0,140px) 44px minmax(0,1fr);gap:6px;padding:0 8px;min-width:0}
 .hdr{padding-top:2px;padding-bottom:2px;color:var(--mut);background:var(--bg2);border-bottom:1px solid var(--line);flex:none}
 .list{position:relative;overflow:auto;flex:1 1 55%;min-height:90px}
 .spacer{width:1px}.rows{position:absolute;left:0;right:0;top:0}
@@ -142,23 +142,39 @@ label.c input{flex:none;margin-top:.2em}
 .row:nth-child(even){background:rgba(0,0,0,.025)}
 .row:hover{background:var(--hov)}.row.sel{background:var(--sel);outline:1px solid var(--line);outline-offset:-1px}
 .row .nm,.row .sm{overflow:hidden;text-overflow:ellipsis}
-.sm.fb{color:var(--mut)}
+.row .nm{font-weight:700;color:var(--ink)}
+.row .sm{color:#3a4a3a;font-weight:500}
+.sm.fb{color:var(--mut);font-weight:400}
+.dirb{display:inline-block;min-width:30px;text-align:center;font:bold 10px/16px Verdana,sans-serif;padding:0 5px;border:1px solid;border-radius:2px}
+.dirb.in{background:#e6f2e6;border-color:#2c6e2c;color:#1f5a1f}
+.dirb.out{background:#f6ebe6;border-color:#a03c1c;color:#8a3014}
 .by{font-size:10px;padding:0 4px;margin-right:4px;border:1px solid var(--acc);color:var(--acc)}.by.plg{border-color:#8a6a14;color:#8a6a14}
 .nm.user{color:var(--out);font-weight:700}.nm.hint,.nm.class{color:var(--mut);font-style:italic}
 .nm.cf-m::after{content:' ~';color:#b07a14}.nm.cf-l{color:var(--mut);font-style:italic}
 .cfb{font-size:10px;padding:0 5px;margin-left:6px;font-weight:700;border:1px solid}
 .cfb.c{background:#c9d9a8;color:#2f3b18;border-color:#6f8048}.cfb.h{background:#d5e0b8;color:#3f4d22;border-color:#8a9a62}.cfb.m{background:#ead3a0;color:#6b4e14;border-color:#b8954a}.cfb.l{background:#ddd0b8;color:#5c4a36;border-color:#b8a078}.cfb.u{background:#e8cbb8;color:#6e3826;border-color:#b08068}
 table.fl{border-collapse:collapse;margin:2px 0 6px;width:100%}
-table.fl td{padding:1px 6px;border-bottom:1px solid var(--line2);vertical-align:top;white-space:pre-wrap;word-break:break-all}
-table.fl td.k,table.fl td.ty,table.fl td.of{white-space:nowrap;word-break:normal;width:1%}table.fl td.k{color:var(--out)}table.fl td.ty,table.fl td.of{color:var(--mut)}table.fl td.of{text-align:right}
+table.fl thead td{padding:2px 6px;color:var(--mut);font-size:10px;border-bottom:1px solid var(--line);background:var(--bg2);white-space:nowrap}
+table.fl td{padding:2px 6px;border-bottom:1px solid var(--line2);vertical-align:top;white-space:pre-wrap;word-break:break-all}
+table.fl td.k,table.fl td.ty,table.fl td.of{white-space:nowrap;word-break:normal;width:1%}table.fl td.k{color:var(--out);font-weight:700}table.fl td.ty,table.fl td.of{color:var(--mut)}table.fl td.of{text-align:right}
+table.fl td.val{font-family:"IBM Plex Mono","Ubuntu Mono",ui-monospace,Menlo,Consolas,monospace;font-size:11px}
+table.fl td.val pre.pval{margin:2px 0;padding:6px 8px;max-height:220px;overflow:auto;white-space:pre;background:var(--bg2);border:1px solid var(--line2);font:11px/1.4 "IBM Plex Mono","Ubuntu Mono",ui-monospace,Menlo,Consolas,monospace;user-select:text}
 table.fl tr.gs td{color:var(--mut);font-style:italic}
 .st{display:flex;gap:6px;align-items:flex-start;margin:4px 0;flex-wrap:wrap;min-width:0}.st input{width:170px;max-width:100%;min-width:0;flex:1 1 8em}
 .legend{color:var(--mut);font-size:10px}
 .num{text-align:right}.tm{color:var(--mut)}.sz{text-align:right;color:var(--mut);font-size:10px}
 .panel.compact{--row:16px;font-size:11px}.panel.compact .row{font-size:11px}
 .detail{flex:1 1 45%;min-height:110px;overflow:auto;border-top:1px solid var(--line);background:var(--bg3);padding:6px 8px}
+.detail .dtop{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:baseline;margin:0 0 8px;padding:8px 10px;background:var(--bg);border:1px solid var(--line);border-left:4px solid var(--out)}
+.detail .dname{font-size:15px;font-weight:700;line-height:1.25;min-width:0;color:var(--ink)}
+.detail .dmeta{color:var(--mut);font-size:11px;display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center}
+.detail .dsum{margin:0 0 10px;padding:0;background:transparent;border:0;font-size:12px;line-height:1.4}
+.detail .dsum-box{padding:8px 10px;background:#f7faf4;border:1px solid #c5d4b8;border-left:4px solid #4a7a3a;font-size:13px;line-height:1.45}
+.detail .dsum-lab{display:block;font-size:10px;font-weight:700;color:#4a7a3a;text-transform:uppercase;letter-spacing:.04em;margin:0 0 4px}
+.detail .dsum-box b{font-weight:700;color:#1d2a1a}
 .detail h4{margin:0 0 4px;font-size:12px}
 .sec{margin:6px 0 2px;color:var(--mut);font-size:10px;text-transform:uppercase;letter-spacing:.04em}
+.detail .sec-fields{margin-top:10px}
 .rn{display:flex;gap:6px;align-items:center;margin:4px 0;flex-wrap:wrap}.rn input{flex:1;min-width:110px}
 pre{margin:2px 0 6px;padding:5px;background:var(--bg);border:1px solid var(--line);white-space:pre-wrap;word-break:break-all;user-select:text;max-height:200px;overflow:auto}
 .src{font-size:10px;padding:0 5px;margin-left:6px;border:1px solid}
@@ -196,30 +212,66 @@ pre{margin:2px 0 6px;padding:5px;background:var(--bg);border:1px solid var(--lin
 .val{padding:4px 6px;border:1px solid var(--line);background:var(--bg3);min-height:22px}
 .val .e{color:var(--bad)}.val .w{color:#8a6a14}.val .ok{color:var(--ok);font-weight:700}
 .hab{display:flex;flex:1;min-height:0;min-width:0}
-.hab .fl2{flex:1 1 140px;width:42%;min-width:0;max-width:100%;border-right:1px solid var(--line);display:flex;flex-direction:column;min-height:0}
-.hab .files{flex:1;overflow:auto}
-.hab .fi{padding:1px 8px;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hab .fl2{flex:0 1 240px;width:240px;min-width:160px;max-width:42%;border-right:1px solid var(--line);display:flex;flex-direction:column;min-height:0;background:var(--bg3)}
+.hab.searching .fl2{flex:1 1 100%;width:100%;max-width:100%;border-right:0}
+.hab.searching .ed2{display:none}
+.hab .flhd{flex:none;padding:4px 8px;border-bottom:1px solid var(--line2);background:var(--bg2);min-width:0}
+.hab .flhd .pkname{font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hab .flhd .pkmeta{color:var(--mut);font-size:10px;margin-top:1px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hab .files{flex:1;overflow:auto;background:var(--bg)}
+.hab .fi{padding:2px 8px;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .hab .fi:hover{background:var(--hov)}.hab .fi.sel{background:var(--sel)}.hab .fi.ed{color:var(--out);font-weight:700}
-.hab .ed2{flex:1 1 180px;display:flex;flex-direction:column;min-width:0;min-height:0;padding:6px 8px;gap:4px;overflow:auto}
+.hab .fi .pk{display:inline-block;min-width:3.2em;color:var(--mut);font-size:10px;margin-right:6px}
+.hab .pks{display:flex;flex-direction:column;flex:1;min-height:0;background:var(--bg)}
+.hab .pks-bar{flex:none;display:flex;gap:6px;align-items:center;padding:8px;border-bottom:1px solid var(--line2);background:var(--bg2)}
+.hab .pks-bar input[type=search]{flex:1;min-width:0;height:26px}
+.hab .pks-grid{flex:1;overflow:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:8px;padding:8px;align-content:start}
+.hab .pks-card{border:1px solid var(--line2);background:var(--bg3);padding:8px 6px 6px;cursor:pointer;text-align:center;min-width:0;border-radius:2px}
+.hab .pks-card:hover{background:var(--hov);border-color:var(--line)}
+.hab .pks-card:focus{outline:2px solid var(--acc);outline-offset:1px}
+.hab .pks-ico{width:48px;height:48px;object-fit:contain;image-rendering:pixelated;display:block;margin:0 auto 6px;background:repeating-conic-gradient(#ececec 0 25%,#fff 0 50%) 0 0/8px 8px;border:1px solid var(--line2)}
+.hab .pks-ph{width:48px;height:48px;margin:0 auto 6px;display:flex;align-items:center;justify-content:center;font:bold 11px/1 Verdana,sans-serif;color:var(--mut);background:var(--bg2);border:1px solid var(--line2);text-transform:uppercase}
+.hab .pks-nm{font-size:11px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hab .pks-sub{font-size:10px;color:var(--mut);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-top:2px}
+.hab .pks-empty{padding:18px 12px;color:var(--mut);text-align:center}
+.hab .ed2{flex:1 1 220px;display:flex;flex-direction:column;min-width:0;min-height:0;padding:6px 8px;gap:6px;overflow:auto}
+.hab .ed2>#hPrevSlot{flex:none}.hab .ed2>#hCeHost{flex:1;min-height:0}
 .hab .ed2 textarea{flex:1;width:100%;resize:none;font-family:"IBM Plex Mono","Ubuntu Mono",ui-monospace,monospace;font-size:11px;white-space:pre}
 .hab .img{flex:1;overflow:auto;background:repeating-conic-gradient(#ddd 0 25%,#fff 0 50%) 0 0/16px 16px;border:1px solid var(--line)}
 .hab .img img{image-rendering:pixelated;transform-origin:0 0}
-.hab.imgmode .fl2{flex:0 1 170px;width:170px;min-width:0;max-width:100%}
-.hab.imgmode .ed2{padding:4px 6px}
-.ie{display:flex;flex-direction:column;flex:1;min-height:0;outline:none}
-.ie-main{display:flex;flex:1;min-height:0;min-width:0;gap:6px}
-.ie-view{flex:1;min-width:0;overflow:auto;border:1px solid var(--line);background:var(--bg3);min-height:120px}
+.hab .palwrap{display:flex;flex-direction:column;gap:6px;min-width:0;flex:1 1 auto;min-height:0;overflow:auto}
+.hab .palgrid{display:flex;flex-wrap:wrap;gap:6px;align-content:flex-start;max-width:100%;padding:2px 0}
+.hab .palsw{width:36px;height:36px;border:1px solid #000;padding:0;margin:0;cursor:pointer;display:block;box-sizing:border-box;flex:none;border-radius:2px;box-shadow:none;appearance:none;-webkit-appearance:none}
+.hab .palsw.sel{outline:2px solid #000;outline-offset:2px;position:relative;z-index:1}
+.hab .palcell{display:flex;flex-direction:column;align-items:center;gap:2px;width:40px}
+.hab .palcell .palix{font-size:9px;color:var(--mut);line-height:1;font-variant-numeric:tabular-nums}
+.hab .palprev{display:flex;gap:10px;align-items:flex-start;flex-wrap:wrap;min-width:0;flex:none;position:sticky;top:0;z-index:2;background:var(--bg3);padding:4px 0 6px}
+.hab .palprev-view{flex:none;width:120px;height:120px;box-sizing:border-box;display:flex;align-items:center;justify-content:center;overflow:auto;background:repeating-conic-gradient(#ddd 0 25%,#fff 0 50%) 0 0/12px 12px;border:1px solid var(--line);padding:4px}
+.hab .palprev-view canvas{image-rendering:pixelated;image-rendering:crisp-edges;display:block;width:auto;height:auto;max-width:none;max-height:none;flex:none}
+.hab .palprev-side{flex:1;min-width:180px;display:flex;flex-direction:column;gap:6px}
+.hab .palprev-side .cp{order:-1}
+.hab .binhex{margin:0;padding:6px 8px;max-height:min(280px,40vh);overflow:auto;white-space:pre;font:11px/1.35 "IBM Plex Mono","Ubuntu Mono",ui-monospace,Menlo,Consolas,monospace;background:var(--bg2);border:1px solid var(--line2);user-select:text;flex:none}
+.hab.imgmode .fl2{flex:0 1 200px;width:200px;min-width:140px;max-width:100%}
+.hab.imgmode .ed2{padding:4px 6px;overflow:auto;min-width:0;min-height:0}
+#p-hab .hbar1 select#hBundle{flex:1 1 14em;min-width:10em;max-width:28em}
+#p-hab .hbar2{background:var(--bg3)}
+.insp .asset{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;padding:4px 0;border-bottom:1px solid var(--line2);line-height:1.35}
+.insp .asset:last-child{border-bottom:0}
+.insp .asset .legend{margin:0}
+.ie{display:flex;flex-direction:column;flex:1;min-height:0;min-width:0;width:100%;overflow:hidden;outline:none}
+.ie-main{display:flex;flex:1;min-height:0;min-width:0;gap:6px;overflow:hidden}
+.ie-view{flex:1 1 0;min-width:0;overflow:auto;border:1px solid var(--line);background:var(--bg3);min-height:120px}
 .ie-wrap{position:relative;margin:6px;background:repeating-conic-gradient(#c8c8c8 0 25%,#fff 0 50%) 0 0/16px 16px;box-shadow:0 0 0 1px var(--line2)}
 .ie-cv{display:block;image-rendering:pixelated;touch-action:none;cursor:crosshair}
 .ie-gridov{position:absolute;inset:0;pointer-events:none;background-image:linear-gradient(to right,rgba(0,0,0,.28) 1px,transparent 1px),linear-gradient(to bottom,rgba(0,0,0,.28) 1px,transparent 1px)}
 .ie-selov{position:absolute;pointer-events:none;box-sizing:border-box;outline:1px dashed #000;box-shadow:inset 0 0 0 1px #fff;display:none}
-.ie-side{width:172px;flex:0 1 172px;min-width:0;max-width:100%;overflow:auto}
+.ie-side{flex:0 0 168px;width:168px;min-width:168px;max-width:168px;overflow-x:hidden;overflow-y:auto;box-sizing:border-box}
 .ie-sws{display:flex;flex-wrap:wrap;gap:2px}
 .ie-s{width:14px;height:14px;border:1px solid var(--line2);cursor:pointer;display:inline-block;box-sizing:border-box}
 .ie-sw{display:inline-block;width:26px;height:20px;border:1px solid var(--line2);box-sizing:border-box}.ie-swi{display:block;width:100%;height:100%}
-.ie-prevs{display:flex;gap:6px;flex-wrap:wrap}
-.ie-pv{border:1px solid var(--line);background:repeating-conic-gradient(#c8c8c8 0 25%,#fff 0 50%) 0 0/8px 8px;display:inline-block;line-height:0;max-width:100%;overflow:auto}
-.ie-pv canvas{image-rendering:pixelated}
+.ie-prevs{display:flex;gap:6px;flex-wrap:wrap;max-width:100%}
+.ie-pv{border:1px solid var(--line);background:repeating-conic-gradient(#c8c8c8 0 25%,#fff 0 50%) 0 0/8px 8px;display:block;line-height:0;max-width:100%;width:100%;overflow:hidden;box-sizing:border-box}
+.ie-pv canvas{image-rendering:pixelated;display:block;max-width:100%;height:auto}
 .ie-sep{width:8px}.ie button.on{background:var(--sel);font-weight:700;outline:2px solid var(--acc);outline-offset:-2px}
 .ie button:disabled{opacity:.5}
 .ie input[type=color]{width:30px;height:22px;padding:0}
@@ -432,11 +484,36 @@ button.prom{font-weight:700;outline:2px solid var(--acc);outline-offset:-2px}but
     </div>
   </div>
   <div class="pane" id="p-hab">
-    <div class="bar"><select id="hBundle"></select><button id="hLoad">Open</button><input type="text" id="hQ" size="18" placeholder="search files (Down: results)"><label class="c" title="Search every bundle of this build (indexed once, cached)"><input type="checkbox" id="hAll">all bundles</label><label class="c" title="Also search inside XML / text files"><input type="checkbox" id="hCont">in text</label><select id="hKind"><option value="">all</option><option value="layout">window layouts</option><option value="xml">xml</option><option value="img">images</option><option value="text">texts</option></select><span class="sp"></span><button id="hTheme" title="Recolour Habbo window chrome (frames and title bars) via .hab edits">Theme editor</button><button id="hMine" title="Every edit you made, across bundles">My edits <span class="bdg show" id="hMineN">0</span></button><button id="hExp">Export edits</button><button id="hImp">Import edits</button><input type="file" id="hFile" accept="application/json,.json" style="display:none"><button class="go prom" id="hApply" title="Reload the client so it loads your edited bundles">Apply &amp; reload client</button></div>
-    <div class="hab"><div class="fl2"><div class="files" id="hFiles" tabindex="0" title="Up/Down/PageUp/PageDown/Home/End to move and open"><div class="empty">Pick a bundle.</div></div></div>
-      <div class="ed2" id="hEd"><div class="empty">Select a file.</div></div></div>
+    <div class="bar hbar1">
+      <select id="hBundle" title="UI bundle or CDN pack"></select>
+      <button id="hLoad" title="Open the selected pack">Open</button>
+      <button id="hSearchPack" title="Search clothing, pets, furni or UI packs by name">Search packs</button>
+      <button id="hUrl" title="Paste a .hab URL (gordon / hof_furni / generated)">URL…</button>
+      <button id="hRecent" title="Packs you opened in the editor this session">Opened</button>
+      <span class="sp"></span>
+      <button id="hMine" title="Every edit you made, across packs">My edits <span class="bdg show" id="hMineN">0</span></button>
+      <button class="go prom" id="hApply" title="Reload the client so it loads your edited packs">Apply &amp; reload</button>
+    </div>
+    <div class="bar hbar2">
+      <input type="text" id="hQ" size="18" placeholder="Search files (↓ results)" title="Filter files in this pack, or search all UI bundles">
+      <select id="hKind" title="Filter by file kind"><option value="">all kinds</option><option value="layout">layouts</option><option value="xml">xml</option><option value="img">images</option><option value="text">texts</option></select>
+      <label class="c" title="Search every UI bundle of this build (indexed once, cached)"><input type="checkbox" id="hAll">all UI</label>
+      <label class="c" title="Also search inside XML / text files"><input type="checkbox" id="hCont">in text</label>
+      <span class="sp"></span>
+      <button id="hTheme" title="Recolour Habbo window chrome via .hab edits">Theme</button>
+      <button id="hExp" title="Export your .hab edits as JSON">Export</button>
+      <button id="hImp" title="Import a .hab edits JSON">Import</button>
+      <input type="file" id="hFile" accept="application/json,.json" style="display:none">
+    </div>
+    <div class="hab">
+      <div class="fl2">
+        <div class="flhd" id="hPackMeta"><div class="pkname">No pack open</div><div class="pkmeta">Search packs, open a UI bundle, or paste a URL…</div></div>
+        <div class="files" id="hFiles" tabindex="0" title="Up/Down/PageUp/PageDown/Home/End to move and open"><div class="empty">Pick a pack.</div></div>
+      </div>
+      <div class="ed2" id="hEd"><div class="empty">Select a file from the list.</div></div>
+    </div>
   </div>
-  <div class="pane" id="p-insp"><div class="insp" id="insp"><div class="empty" title="Turn on Debug mode in Mod Tools (Ctrl+Shift+M), hover the game, then click a window or room object.">Turn on Debug mode.</div></div></div>
+  <div class="pane" id="p-insp"><div class="insp" id="insp"><div class="empty" title="Turn on Debug mode in Mod Tools, hover the game, then click a window or room object.">Turn on Debug mode, then click a window or room object.</div></div></div>
   <div class="ft"><span id="stat"></span><span class="sp"></span><span class="toast" id="toast"></span></div>
   </div>
 </div>`;
@@ -532,7 +609,7 @@ button.prom{font-weight:700;outline:2px solid var(--acc);outline-offset:-2px}but
     let html = '';
     for (let i = start; i < end; i++) {
       const e = S.filtered[i], l = label(e.dir, e.h);
-      html += `<div class="row${e.seq === S.selected ? ' sel' : ''}" data-i="${i}"><span class="tm" title="${fmtFull(e.t)}">${fmtTime(e.t)}</span><span class="${e.dir}">${e.dir === 'in' ? 'in' : 'out'}</span><span class="num">${e.h}</span><span class="nm ${l.kind}" title="${l.cf ? esc(CFT[l.cf]) : ''}">${esc(l.text)}</span><span class="sz" title="${e.data.length} payload bytes">${fmtSize(e.data.length)}</span><span class="sm${e._sum == null ? ' fb' : ''}">${byHtml(e)}${esc(sumOf(e))}</span></div>`;
+      html += `<div class="row${e.seq === S.selected ? ' sel' : ''}" data-i="${i}"><span class="tm" title="${fmtFull(e.t)}">${fmtTime(e.t)}</span><span class="dirb ${e.dir}">${e.dir === 'in' ? 'IN' : 'OUT'}</span><span class="num">${e.h}</span><span class="nm ${l.kind}" title="${l.cf ? esc(CFT[l.cf]) : ''}">${esc(l.text)}</span><span class="sz" title="${e.data.length} payload bytes">${fmtSize(e.data.length)}</span><span class="sm${e._sum == null ? ' fb' : ''}">${byHtml(e)}${esc(sumOf(e))}</span></div>`;
     }
     rowsEl.innerHTML = html;
     const le = $('lempty');
@@ -622,12 +699,48 @@ button.prom{font-weight:700;outline:2px solid var(--acc);outline-offset:-2px}but
   const CFL = { c: '', k: '', h: 'likely', m: 'unsure', l: 'guess' };
   const WHY = { c: 'Seen in live traffic with the expected shape.', k: 'Named in the complete header list for this build.', h: 'Matched against the game code with strong agreement. Not yet seen in your traffic.', m: 'Matched against the game code, but only partly. Verify before relying on it.', l: 'A weak match, treat it as a guess.' };
   const TYN = { i: 'int', s: 'string', B: 'bool', b: 'byte', u: 'short', l: 'long', d: 'double', f: 'float', X: 'bytes' };
-  const fmtVal = k => k.t === 's' ? '"' + k.v + '"' : k.t === 'X' ? '[' + k.v.length + ' bytes] ' + D.hexLine(k.v) : String(k.v);
+  function prettyXmlLite(xml) {
+    const s = String(xml).replace(/>\s*</g, '>\n<').trim();
+    let ind = 0; const out = [];
+    for (const line of s.split('\n')) {
+      const t = line.trim(); if (!t) continue;
+      if (/^<\//.test(t)) ind = Math.max(0, ind - 1);
+      out.push('  '.repeat(ind) + t);
+      if (/^<[^!?/][^>]*>$/.test(t) && !/\/>$/.test(t) && !/^<.+\/>$/.test(t) && !/^<[^>]+>.*<\/[^>]+>$/.test(t)) ind++;
+    }
+    return out.join('\n');
+  }
+  function tryPretty(s) {
+    if (typeof s !== 'string') return null;
+    const t = s.trim();
+    if (!t || t.length < 2) return null;
+    if ((t[0] === '{' && t.endsWith('}')) || (t[0] === '[' && t.endsWith(']'))) {
+      try {
+        const pretty = JSON.stringify(JSON.parse(t), null, 2);
+        if (pretty.includes('\n') || pretty.length !== t.length) return pretty;
+      } catch {}
+    }
+    if (t[0] === '<' && /<\/?[A-Za-z_][\w:.-]*/.test(t) && t.includes('>')) {
+      try {
+        const pretty = prettyXmlLite(t);
+        if (pretty.includes('\n')) return pretty;
+      } catch {}
+    }
+    return null;
+  }
+  function fmtValHtml(k) {
+    if (k.t === 'X') return esc('[' + k.v.length + ' bytes] ' + D.hexLine(k.v));
+    if (k.t !== 's') return esc(String(k.v));
+    const raw = String(k.v);
+    const pretty = tryPretty(raw);
+    if (pretty) return `<pre class="pval" title="pretty-printed for reading">${esc(pretty)}</pre>`;
+    return esc('"' + raw + '"');
+  }
   function fieldRows(dec) {
     const L = dec.labels || [];
     return dec.tokens.slice(0, 400).map(k => {
       const lb = k.label || (k.k >= 0 && L[k.k] ? L[k.k] : '');
-      return `<tr data-t="${dec.tokens.indexOf(k)}" class="${k.guessed ? 'gs' : ''}"><td class="of">${k.o}</td><td class="k">${esc(lb)}</td><td class="ty">${TYN[k.t] || k.t}</td><td>${esc(fmtVal(k))}</td></tr>`;
+      return `<tr data-t="${dec.tokens.indexOf(k)}" class="${k.guessed ? 'gs' : ''}"><td class="of">${k.o}</td><td class="k">${esc(lb || '-')}</td><td class="ty">${TYN[k.t] || k.t}</td><td class="val">${fmtValHtml(k)}</td></tr>`;
     }).join('') + (dec.tokens.length > 400 ? `<tr><td></td><td colspan="3">… ${dec.tokens.length - 400} more</td></tr>` : '');
   }
   function renderDetail(e) {
@@ -640,20 +753,25 @@ button.prom{font-weight:700;outline:2px solid var(--acc);outline-offset:-2px}but
     const wire = D.packetBytes(e.h, e.data);
     let nameHtml, why = '';
     if (u.n) { nameHtml = `<b>${esc(u.n)}</b><span class="cfm">your name</span>`; why = `You named this header.${t && t.n ? ' Built-in name: ' + esc(t.n) + '.' : ''}`; }
-    else if (t && t.n) { nameHtml = `<b style="${t.cf === 'l' ? 'font-style:italic' : ''}">${esc(t.n)}${t.cf === 'l' ? '?' : ''}</b>${CFL[t.cf] ? `<span class="cfm ${t.cf}" title="${esc(CFT[t.cf])}">${CFL[t.cf]}</span>` : ''}${t.alias ? `<span class="legend"> (also listed as ${esc(t.alias)})</span>` : ''}`; why = (WHY[t.cf] || '') + (t.alias ? ' The complete list also has this as ' + t.alias + '.' : ''); }
+    else if (t && t.n) { nameHtml = `<b style="${t.cf === 'l' ? 'font-style:italic' : ''}">${esc(t.n)}${t.cf === 'l' ? '?' : ''}</b>${CFL[t.cf] ? `<span class="cfm ${t.cf}" title="${esc(CFT[t.cf])}">${CFL[t.cf]}</span>` : ''}${t.alias ? `<span class="legend"> (also ${esc(t.alias)})</span>` : ''}`; why = (WHY[t.cf] || '') + (t.alias ? ' The complete list also has this as ' + t.alias + '.' : ''); }
     else nameHtml = `<span class="legend">${esc(l.text || 'unnamed')}</span>`;
     const whyHtml = why ? `<details class="why"><summary>why?</summary><div>${why}</div></details>` : '';
+    const sumTxt = sumOf(e) || '-';
     detail.innerHTML = `
-      <h4>${byHtml(e)}<span class="${e.dir}">${e.dir === 'in' ? 'in (server → client)' : 'out (client → server)'}</span> · header <b>${e.h}</b> · ${nameHtml}${whyHtml} · ${e.data.length} bytes · <span title="local time">${fmtFull(e.t)}</span></h4>
-      <div class="note">summary: <b>${esc(sumOf(e) || '—')}</b>${e._sum == null ? ' <span class="legend">(first fields only)</span>' : ''}</div>
+      <div class="dtop">
+        ${byHtml(e)}<span class="dirb ${e.dir}">${e.dir === 'in' ? 'IN' : 'OUT'}</span>
+        <span class="dname">${nameHtml}</span>
+        <span class="dmeta"><span>header <b>${e.h}</b></span><span>${e.data.length} bytes</span><span title="local time">${fmtFull(e.t)}</span>${whyHtml}</span>
+      </div>
+      <div class="dsum"><div class="dsum-box"><span class="dsum-lab">Payload</span><b>${esc(sumTxt)}</b>${e._sum == null ? ' <span class="legend">(first fields only)</span>' : ''}</div></div>
       <div class="rn"><span>name</span><input type="text" id="rnName" value="${esc(u.n || '')}" placeholder="your name for ${e.dir} ${e.h}"><span>note</span><input type="text" id="rnNote" value="${esc(u.note || '')}" placeholder="note"><button id="rnSave">Save</button><button id="rnDel">Clear</button></div>
-      <div class="sec" style="text-transform:none">Fields <span class="src ${srcCls}">${srcTxt}</span></div>
-      <table class="fl"><tbody>${fieldRows(dec) || '<tr><td class="legend">no fields</td></tr>'}</tbody></table>
+      <div class="sec sec-fields">Fields <span class="src ${srcCls}">${srcTxt}</span></div>
+      <table class="fl"><thead><tr><td class="of">off</td><td class="k">field</td><td class="ty">type</td><td>value</td></tr></thead><tbody>${fieldRows(dec) || '<tr><td colspan="4" class="legend">no fields</td></tr>'}</tbody></table>
       <div class="st"><span>structure</span><input type="text" id="stIn" value="${esc(custom || dec.structure || '')}" placeholder="e.g. isiB(i)" title="structure letters: i int, s string, B bool, b byte, u short, l long, d double, f float, (..) loop"><button id="stTry">Try</button><button id="stSave">Save for ${esc(k)}</button><button id="stReset">Auto</button><span class="legend">i s B b u l d f (..)</span></div>
-      <div class="sec">expression</div>
+      <div class="sec">Expression</div>
       <pre id="pExpr">${esc(dec.expr)}</pre>
       <div class="cp"><button id="cpExpr">Copy expression</button><button id="cpRaw">Copy packet string</button><button id="cpHex">Copy hex</button><span class="sp"></span>${e.dir === 'out' ? '<button id="reSend" title="Send these exact bytes again (validated like the composer)">Resend</button>' : ''}<button id="toComp" title="Open an editable copy in the Composer">Open in composer</button></div>
-      <div class="sec">hex dump (payload only)</div><pre id="pHex">${esc(hexd)}</pre>`;
+      <div class="sec">Hex dump <span class="legend">(payload)</span></div><pre id="pHex">${esc(hexd)}</pre>`;
     detail.scrollTop = 0;
     const sel = detail.querySelector.bind(detail);
     sel('#cpExpr').onclick = () => copy(dec.expr, 'expression');
@@ -808,7 +926,7 @@ button.prom{font-weight:700;outline:2px solid var(--acc);outline-offset:-2px}but
   addEventListener('resize', () => {
     if (S.visible) clampPanel();
     if (mtShown) clampBox($('mt'));
-    // mtDock stays locked after first place — no resize re-place / clamp (avoids jitter)
+    // mtDock stays locked after first place - no resize re-place / clamp (avoids jitter)
     const sw = $('setwin'); if (sw && sw.classList.contains('show')) clampBox(sw);
     for (const el of root.querySelectorAll('.panel.pop')) clampBox(el);
   });
@@ -842,7 +960,7 @@ button.prom{font-weight:700;outline:2px solid var(--acc);outline-offset:-2px}but
   // still below yellow hotel H / expand (~ends ~55px). Hotel rect ~0,0 123×138 stage px.
   const MT_DOCK_MARGIN = -38;
   const MT_DOCK_MIN_TOP = 60;  // never cover yellow hotel-top buttons
-  // Stable CSS fallback when hotel top cannot be measured — never in-room top:8 under chrome.
+  // Stable CSS fallback when hotel top cannot be measured - never in-room top:8 under chrome.
   const MT_DOCK_FALLBACK_TOP = 100;
   function placeMt() {
     const r = mt.getBoundingClientRect(); mt.style.left = '8px'; mt.style.top = Math.max(6, innerHeight - r.height - 64) + 'px';
@@ -926,7 +1044,7 @@ button.prom{font-weight:700;outline:2px solid var(--acc);outline-offset:-2px}but
   }
   function placeMtDock(force) {
     if (!mtDock) return;
-    // Once locked, always re-apply that CSS — never remeasure into top:8 under hotel chrome
+    // Once locked, always re-apply that CSS - never remeasure into top:8 under hotel chrome
     if (mtDockLockedTop != null) { applyMtDockLocked(); return; }
     if (mtDockPlaced && !force) return;
     let top = MT_DOCK_FALLBACK_TOP;
@@ -951,7 +1069,7 @@ button.prom{font-weight:700;outline:2px solid var(--acc);outline-offset:-2px}but
         }
       }
     } catch { top = MT_DOCK_FALLBACK_TOP; fromHotel = false; }
-    // Mid hotel-top strip when measured (~100px); otherwise stable fallback — never in-room top:8
+    // Mid hotel-top strip when measured (~100px); otherwise stable fallback - never in-room top:8
     top = fromHotel ? Math.max(MT_DOCK_MIN_TOP, top) : MT_DOCK_FALLBACK_TOP;
     mtDockLockedLeft = MT_DOCK_LEFT;
     mtDockLockedTop = top;
@@ -990,8 +1108,8 @@ button.prom{font-weight:700;outline:2px solid var(--acc);outline-offset:-2px}but
     else setTab(w === 'log' ? 'log' : w);
   }
   // initial geometry
-  panel.style.width = (ui.w || 860) + 'px'; panel.style.height = (ui.h || 640) + 'px';
-  panel.style.left = (ui.x != null ? ui.x : Math.max(8, innerWidth - (ui.w || 860) - 16)) + 'px';
+  panel.style.width = (ui.w || 980) + 'px'; panel.style.height = (ui.h || 720) + 'px';
+  panel.style.left = (ui.x != null ? ui.x : Math.max(8, innerWidth - (ui.w || 980) - 16)) + 'px';
   panel.style.top = (ui.y != null ? ui.y : 40) + 'px';
 
   // ---------- build detection / warning ----------
@@ -1051,7 +1169,7 @@ button.prom{font-weight:700;outline:2px solid var(--acc);outline-offset:-2px}but
     }
     popGeom = o; lsSet('habboHook.pop', o);
   }
-  function slotForPanes() { return $('stat').parentElement; }  // .ft — panes (and placeholders) sit just above the footer
+  function slotForPanes() { return $('stat').parentElement; }  // .ft - panes (and placeholders) sit just above the footer
   function placeholder(t) {
     let ph = $('ph-' + t);
     if (!ph) {
@@ -1315,7 +1433,11 @@ button.prom{font-weight:700;outline:2px solid var(--acc);outline-offset:-2px}but
   addEventListener('resize', () => { for (const el of root.querySelectorAll('.panel.pw.show')) clampBox(el); });
 
   const TH = globalThis.__habboTheme;
-  const themeState = { want: true, applied: false, fresh: false, error: null, loading: null };
+  const themeState = { want: true, applied: false, fresh: false, error: null, loading: null, rebuildTimer: 0 };
+  const whenIdle = (fn, timeout = 2500) => {
+    if (typeof requestIdleCallback === 'function') return requestIdleCallback(() => fn(), { timeout });
+    return setTimeout(fn, Math.min(timeout, 800));
+  };
   function themedWindows() { return [panel, $('mt'), $('mtDock'), $('setwin'), ...root.querySelectorAll('.panel.pop, .panel.dlg')].filter(Boolean); }
   function setThemed(on) {
     for (const el of themedWindows()) {
@@ -1332,12 +1454,11 @@ button.prom{font-weight:700;outline:2px solid var(--acc);outline-offset:-2px}but
     if (mtShown && lsGet('habboHook.mt', {}).x == null) requestAnimationFrame(placeMt);
     applyHud();
   }
-  function applyTheme() {
-    panel.classList.toggle('skinwait', !themeState.applied && !themeState.error);
-    if (themeState.applied) setThemed(true);
+  function startThemeRebuild() {
     if ((themeState.applied && themeState.fresh) || themeState.loading || themeState.error) return;
     if (!TH) { themeState.error = 'theme module missing'; setThemed(false); panel.classList.remove('skinwait'); return; }
     if (!TH.habUrl(H)) return;                                   // not known yet; retried by the build timer
+    // Heavy: fetch window-manager .hab, inflate, many canvas/getImageData passes. Keep off the boot path.
     themeState.loading = TH.load(H).then(r => { themeState.fresh = true; setSkin(r); panel.classList.remove('skinwait'); })
       .catch(err => {
         if (themeState.applied) return;                          // keep the cached skin
@@ -1345,7 +1466,21 @@ button.prom{font-weight:700;outline:2px solid var(--acc);outline-offset:-2px}but
       })
       .finally(() => { themeState.loading = null; });
   }
-  if (TH && TH.cached) TH.cached().then(r => { if (r && !themeState.fresh) { setSkin(r); applyTheme(); applyHud(); } }).catch(() => {});
+  function applyTheme() {
+    panel.classList.toggle('skinwait', !themeState.applied && !themeState.error);
+    if (themeState.applied) setThemed(true);
+    if ((themeState.applied && themeState.fresh) || themeState.loading || themeState.error) return;
+    if (!TH) { themeState.error = 'theme module missing'; setThemed(false); panel.classList.remove('skinwait'); return; }
+    if (!TH.habUrl(H)) return;                                   // not known yet; retried by the build timer
+    // Cached CSS is applied immediately elsewhere; defer the rebuild so HabboAir boot stays smooth.
+    if (themeState.rebuildTimer) return;
+    const delay = themeState.applied ? 1500 : 500;
+    themeState.rebuildTimer = whenIdle(() => {
+      themeState.rebuildTimer = 0;
+      setTimeout(startThemeRebuild, delay);
+    }, themeState.applied ? 6000 : 2500);
+  }
+  if (TH && TH.cached) TH.cached().then(r => { if (r && !themeState.fresh) { setSkin(r); applyTheme(); } }).catch(() => {});
 
   // ---------- settings (Mod Tools > Settings; persisted as habboHook.settings) ----------
   const HUD_PRESETS = {
@@ -1727,29 +1862,214 @@ button.prom{font-weight:700;outline:2px solid var(--acc);outline-offset:-2px}but
   }
 
   // ---------- .hab editor ----------
-  const HE = globalThis.__habboHabEdit, HB = globalThis.__habboHab;
-  const habS = { bundle: null, hab: null, edits: { files: {} }, file: null, inited: false, ed: null, items: [], idxMsg: '' };
+  const HE = globalThis.__habboHabEdit, HB = globalThis.__habboHab, HA = globalThis.__habboHabAssets;
+  const habS = { bundle: null, hab: null, edits: { files: {} }, file: null, inited: false, ed: null, items: [], idxMsg: '', mode: 'files' };
+  const packKindLabel = k => k === 'gordon' ? 'figure' : k === 'furni' ? 'furni' : k === 'ui' ? 'UI' : k === 'pet' ? 'pet' : k || 'pack';
+  const packLabel = id => {
+    if (!HE) return id;
+    const k = HE.kindOfId ? HE.kindOfId(id) : 'ui';
+    const n = HE.displayName ? HE.displayName(id) : id;
+    return k === 'ui' ? n : `${packKindLabel(k)} · ${n}`;
+  };
+  function habMeta(title, sub) {
+    const el = $('hPackMeta'); if (!el) return;
+    el.innerHTML = `<div class="pkname">${esc(title || 'No pack open')}</div><div class="pkmeta">${esc(sub || '')}</div>`;
+  }
+  function habFillBundles(sel) {
+    if (!HE) return;
+    const cur = sel || (habS.bundle || 'habbo-window-manager-com');
+    // Only packs the user opened - keep this small (not every CDN fetch)
+    const recent = (HE.listRecent ? HE.listRecent({ limit: 12 }) : []).filter(p => p.kind !== 'ui');
+    let h = `<optgroup label="UI bundles">` + HE.BUNDLES.map(b => `<option value="${esc(b)}"${b === cur ? ' selected' : ''}>${esc(b)}</option>`).join('') + `</optgroup>`;
+    if (recent.length) {
+      h += `<optgroup label="Opened">` + recent.map(p => `<option value="${esc(p.id)}"${p.id === cur ? ' selected' : ''}>${esc((p.kind === 'gordon' ? 'figure' : p.kind) + ' · ' + p.name)}</option>`).join('') + `</optgroup>`;
+    }
+    if (cur && !HE.BUNDLES.includes(cur) && !recent.some(p => p.id === cur)) {
+      h = `<option value="${esc(cur)}" selected>${esc(packLabel(cur))}</option>` + h;
+    }
+    $('hBundle').innerHTML = h;
+    try { $('hBundle').value = cur; } catch {}
+  }
   function habInit() {
-    if (habS.inited || !HE) { if (!HE) $('hFiles').innerHTML = '<div class="empty">hab editor module missing</div>'; return; }
-    habS.inited = true;
-    $('hBundle').innerHTML = HE.BUNDLES.map(b => `<option${b === 'habbo-window-manager-com' ? ' selected' : ''}>${b}</option>`).join('');
-    const hs = lsGet('habboHook.habSearch', {}); $('hAll').checked = hs.all !== false; $('hCont').checked = !!hs.content;
-    if (!habS.hab) habList();
+    if (!HE) { $('hFiles').innerHTML = '<div class="empty">hab editor module missing</div>'; return; }
+    if (!habS.inited) {
+      habS.inited = true;
+      const hs = lsGet('habboHook.habSearch', {}); $('hAll').checked = hs.all !== false; $('hCont').checked = !!hs.content;
+      if (HE.onRecent) HE.onRecent(() => { if (habS.mode === 'recent') habRecentList(); else if (habS.inited) habFillBundles($('hBundle').value); });
+    }
+    habFillBundles($('hBundle').value || habS.bundle || 'habbo-window-manager-com');
+    if (!habS.hab && habS.mode !== 'recent') habList();
   }
   const habPrefs = () => lsSet('habboHook.habSearch', { all: $('hAll').checked, content: $('hCont').checked });
-  const kindOf = f => /^habbo_window_layout|_layout_xml$|_xml$/.test(f.name) && /layout/.test(f.name) ? 'layout' : /png|jpe?g|gif/.test(f.mimeType || '') ? 'img' : /xml/.test(f.mimeType || '') || /_xml$/.test(f.name) ? 'xml' : HB.isText(f) ? 'text' : 'bin';
+  const kindOf = f => {
+    if (/^habbo_window_layout|_layout_xml$|_xml$/.test(f.name) && /layout/.test(f.name)) return 'layout';
+    if (/png|jpe?g|gif/.test(f.mimeType || '')) return 'img';
+    if (/xml/.test(f.mimeType || '') || /_xml$/.test(f.name)) return 'xml';
+    if (HB.isText(f)) return 'text';
+    if (looksLikePalette(f.name, HB.fileLen ? HB.fileLen(f) : f.length)) return 'bin'; // palette - still binary, but viewer knows
+    return 'bin';
+  };
   async function habOpen() {
     if (!await habLeave()) return; habEdClose();
-    const b = $('hBundle').value; $('hFiles').innerHTML = '<div class="empty">Loading ' + esc(b) + '…</div>';
+    const b = $('hBundle').value; habS.mode = 'files'; $('hFiles').innerHTML = '<div class="empty">Loading ' + esc(packLabel(b)) + '…</div>';
     try { await habLoad(b); habList(); }
-    catch (err) { $('hFiles').innerHTML = `<div class="empty">Could not open ${esc(b)}: ${esc(err.message)}</div>`; }
+    catch (err) { $('hFiles').innerHTML = `<div class="empty">Could not open ${esc(packLabel(b))}: ${esc(err.message)}</div>`; }
   }
-  async function habLoad(b) {
-    if (habS.bundle === b && habS.hab) return;
-    habS.hab = await HE.original(b); habS.bundle = b; habS.edits = await HE.getEdits(buildKey(), b); $('hBundle').value = b;
+  async function habLoad(b, urlHint) {
+    if (habS.bundle === b && habS.hab && !urlHint) return;
+    habS.hab = await HE.original(b, urlHint); habS.bundle = b; habS.edits = await HE.getEdits(buildKey(), b); habS.mode = 'files';
+    if (HE.markOpened) HE.markOpened(b);
+    habFillBundles(b);
+    const k = HE.kindOfId ? HE.kindOfId(b) : 'ui';
+    const edited = Object.keys(habS.edits.files || {}).length;
+    habMeta(HE.displayName ? HE.displayName(b) : b, `${packKindLabel(k)} · ${habS.hab.files.size} files${edited ? ` · ${edited} edited` : ''}`);
+  }
+  async function habOpenPack(id, urlHint) {
+    if (!HE) return false;
+    // Normalize furni color-variant ids (f:jukebox*1 → f:jukebox) and refresh URL from assets when needed.
+    let openId = id, openUrl = urlHint;
+    if (typeof openId === 'string' && openId.startsWith('f:')) {
+      const base = openId.slice(2).split('*')[0];
+      openId = 'f:' + base;
+      if (openUrl && /\*/.test(openUrl)) openUrl = openUrl.replace(/\/[^/]*\*.*?\.hab$/i, '/' + base + '.hab');
+      if ((!openUrl || /\*/.test(String(openUrl))) && HA && HA.furniPack) {
+        try {
+          const pack = await HA.furniPack(base);
+          if (pack && pack.url) openUrl = pack.url;
+          if (pack && pack.id) openId = pack.id;
+        } catch {}
+      }
+    }
+    const popped = !!(root.getElementById('pop-hab') && root.getElementById('pop-hab').classList.contains('show'));
+    if (!popped) { if (!S.visible) setVisible(true); if (S.min) setMin(false); setTab('hab'); }
+    else if (popWin.hab) bringFront(popWin.hab);
+    habInit();
+    if (!await habLeave()) return false;
+    habEdClose(); habS.file = null;
+    habBox().classList.remove('searching');
+    habS.mode = 'files';
+    $('hFiles').innerHTML = '<div class="empty">Loading ' + esc(packLabel(openId)) + '…</div>';
+    habMeta(packLabel(openId), 'Reading pack index…');
+    try {
+      await habLoad(openId, openUrl);
+      habList();
+      toast('Opened ' + packLabel(openId));
+      return true;
+    } catch (err) {
+      $('hFiles').innerHTML = `<div class="empty">Could not open ${esc(packLabel(openId))}: ${esc(err.message)}</div>`;
+      toast(err.message);
+      return false;
+    }
+  }
+  async function habOpenUrl(url) {
+    if (!HE) return false;
+    const p = HE.parseHabUrl(url);
+    if (!p) { toast('Not a .hab URL'); return false; }
+    HE.remember(p);
+    return habOpenPack(p.id, p.url);
+  }
+  function habRecentList() {
+    habS.mode = 'recent'; habS.items = [];
+    const q = $('hQ').value.trim().toLowerCase();
+    const list = HE.listRecent({ q, limit: 40 });
+    const box = $('hFiles');
+    habMeta('Opened packs', list.length ? `${list.length} opened this session` : 'None opened yet');
+    if (!list.length) { box.innerHTML = '<div class="empty">Only packs you open appear here. Use Search packs, Inspector, or URL…</div>'; return; }
+    habS.items = list.map(p => ({ b: p.id, n: '', pack: true, url: p.url }));
+    let h = '';
+    for (const p of list) {
+      const kind = packKindLabel(p.kind);
+      const when = p.openedAt || p.t ? fmtTime(p.openedAt || p.t) : '';
+      h += `<div class="fi${habS.bundle === p.id ? ' sel' : ''}" data-pack="${esc(p.id)}" data-url="${esc(p.url || '')}" title="${esc(p.url || p.id)}"><span class="pk">${esc(kind)}</span>${esc(p.name)}${p.revision ? ` <span class="legend">r${esc(p.revision)}</span>` : ''}${when ? ` <span class="legend">${esc(when)}</span>` : ''}</div>`;
+    }
+    box.innerHTML = h;
+  }
+  async function habRecent() {
+    if (!await habLeave()) return; habEdClose(); habS.file = null; habRecentList();
+  }
+  async function habAskUrl() {
+    const url = prompt('Paste a .hab URL (gordon / hof_furni / generated)');
+    if (url == null || !String(url).trim()) return;
+    await habOpenUrl(String(url).trim());
+  }
+  function habSearchShell(q) {
+    habBox().classList.add('searching');
+    habMeta('Search packs', 'Furni, clothing, pets, UI - type to filter');
+    $('hFiles').innerHTML = `<div class="pks"><div class="pks-bar"><input type="search" id="hPackQ" placeholder="e.g. Throne, rare_dragonlamp, hd…" value="${esc(q || '')}" autocomplete="off" spellcheck="false"><button type="button" id="hPackClose" title="Close search">Close</button></div><div class="pks-grid" id="hPackResults"><div class="pks-empty">Type at least 2 characters.</div></div></div>`;
+    const inp = $('hPackQ');
+    if (inp) { inp.focus(); inp.select(); }
+    const close = $('hPackClose');
+    if (close) close.onclick = () => { habBox().classList.remove('searching'); habS.mode = 'files'; habS.items = []; habMeta(habS.bundle ? (HE.displayName ? HE.displayName(habS.bundle) : habS.bundle) : 'No pack open', habS.hab ? 'Select a file' : 'Open a pack or search again'); $('hFiles').innerHTML = habS.hab ? '' : '<div class="empty">Pick a pack.</div>'; if (habS.hab) habList(); };
+  }
+  function habRenderPackResults(list, q) {
+    const grid = $('hPackResults'); if (!grid) return;
+    habS.items = list.map(p => ({ b: p.id, n: '', pack: true, url: p.url }));
+    habMeta('Search packs', list.length ? `${list.length} result${list.length === 1 ? '' : 's'} for “${q}”` : `No matches for “${q}”`);
+    if (!list.length) {
+      grid.innerHTML = `<div class="pks-empty">No packs matched. Try a furni name, classname, or typeId.</div>`;
+      return;
+    }
+    let h = '';
+    for (const p of list) {
+      const kind = packKindLabel(p.kind === 'gordon' && p.race ? 'pet' : p.kind);
+      const title = p.furniName || p.name;
+      const sub = p.kind === 'furni'
+        ? `${p.name}${p.typeId != null ? ' · #' + p.typeId : ''}`
+        : `${kind}${p.revision ? ' · r' + p.revision : ''}`;
+      const ico = p.icon
+        ? `<img class="pks-ico" loading="lazy" decoding="async" alt="" src="${esc(p.icon)}" onerror="this.style.display='none';this.nextElementSibling&&(this.nextElementSibling.style.display='flex')">`
+          + `<div class="pks-ph" style="display:none">${esc((p.name || '?').slice(0, 2))}</div>`
+        : `<div class="pks-ph">${esc((kind || '?').slice(0, 2))}</div>`;
+      h += `<button type="button" class="pks-card" data-pack="${esc(p.id)}" data-url="${esc(p.url || '')}" title="${esc(p.url || p.id)}">${ico}<div class="pks-nm">${esc(title)}</div><div class="pks-sub">${esc(sub)}</div></button>`;
+    }
+    grid.innerHTML = h;
+  }
+  let habPackSearchT = 0, habPackSearchTok = 0;
+  async function habRunPackSearch(q) {
+    q = String(q || '').trim();
+    const grid = $('hPackResults'); if (!grid) return;
+    if (q.length < 2 && !/^\d+$/.test(q)) {
+      habS.items = [];
+      grid.innerHTML = `<div class="pks-empty">Type at least 2 characters.</div>`;
+      habMeta('Search packs', 'Furni, clothing, pets, UI - type to filter');
+      return;
+    }
+    const tok = ++habPackSearchTok;
+    grid.innerHTML = `<div class="pks-empty">Searching…</div>`;
+    try {
+      const list = await HA.searchPacks(q, { limit: 80 });
+      if (tok !== habPackSearchTok) return;
+      habRenderPackResults(list, q);
+    } catch (e) {
+      if (tok !== habPackSearchTok) return;
+      grid.innerHTML = `<div class="pks-empty">${esc(e.message || e)}</div>`;
+      toast(e.message || String(e));
+    }
+  }
+  async function habSearchPacks(seed) {
+    if (!HA || !HA.searchPacks) return toast('Asset search unavailable');
+    if (!await habLeave()) return;
+    habEdClose(); habS.file = null; habS.mode = 'search';
+    const q0 = seed != null ? String(seed) : '';
+    habSearchShell(q0);
+    const inp = $('hPackQ');
+    if (inp) {
+      inp.oninput = () => {
+        clearTimeout(habPackSearchT);
+        const v = inp.value;
+        habPackSearchT = setTimeout(() => habRunPackSearch(v), 180);
+      };
+      inp.onkeydown = e => {
+        if (e.key === 'Escape') { e.preventDefault(); const c = $('hPackClose'); if (c) c.click(); }
+        else if (e.key === 'Enter') { e.preventDefault(); clearTimeout(habPackSearchT); habRunPackSearch(inp.value); }
+      };
+    }
+    if (q0.trim()) await habRunPackSearch(q0);
   }
   let habIdxRun = 0;
   function habList() {
+    if (habS.mode === 'recent') return habRecentList();
+    if (habS.mode === 'search') return; // pack search UI owns the left pane
     const q = $('hQ').value.trim().toLowerCase(), k = $('hKind').value, all = $('hAll').checked, cont = $('hCont').checked, box = $('hFiles');
     const row = (b, f, extra = '') => `<div class="fi${habS.bundle === b && habS.edits.files[f.n] ? ' ed' : ''}${habS.bundle === b && habS.file === f.n ? ' sel' : ''}" data-b="${esc(b)}" data-n="${esc(f.n)}"${f.line ? ` data-l="${f.line}"` : ''} title="${esc(b + ' · ' + (f.m || ''))}">${esc(f.n)}${extra}</div>`;
     if (all && q && HX) {
@@ -1762,19 +2082,28 @@ button.prom{font-weight:700;outline:2px solid var(--acc);outline-offset:-2px}but
         habS.items = []; return;
       }
       const r = HX.search(buildKey(), q, { content: cont, kind: k });
-      habS.items = []; let h = `<div class="legend" style="padding:2px 8px">${r.total}${r.capped ? '+' : ''} match${r.total === 1 ? '' : 'es'} in ${r.groups.length} bundle${r.groups.length === 1 ? '' : 's'}${cont ? ' (names + text)' : ''}</div>`;
+      habS.items = [];
+      habMeta('Search all UI', `${r.total}${r.capped ? '+' : ''} match${r.total === 1 ? '' : 'es'} in ${r.groups.length} bundle${r.groups.length === 1 ? '' : 's'}${cont ? ' · names + text' : ''}`);
+      let h = '';
       for (const g of r.groups) {
         h += `<div class="grp">${esc(g.bundle)} <span class="legend">(${g.hits.length})</span></div>`;
         for (const f of g.hits) { habS.items.push({ b: g.bundle, n: f.n, line: f.line || 0 }); h += row(g.bundle, f, f.snip ? `<span class="snip">l.${f.line}: ${esc(f.snip)}</span>` : ''); }
       }
-      box.innerHTML = r.total ? h : h + '<div class="empty">No matches.</div>';
+      box.innerHTML = r.total ? h : '<div class="empty">No matches.</div>';
       markSel(); return;
     }
-    if (!habS.hab) { habS.items = []; box.innerHTML = `<div class="empty">${all ? 'Type to search, or pick a bundle' : 'Pick a bundle'}.</div>`; return; }
+    if (!habS.hab) {
+      habS.items = [];
+      habMeta('No pack open', all ? 'Type to search UI bundles, or Open a pack' : 'Open a pack above');
+      box.innerHTML = `<div class="empty">${all ? 'Type to search UI bundles.' : 'Open a pack.'}</div>`;
+      return;
+    }
     const items = habS.hab.order.map(n => habS.hab.files.get(n)).filter(f => (!q || f.name.toLowerCase().includes(q)) && (!k || kindOf(f) === k || (k === 'xml' && kindOf(f) === 'layout'))).slice(0, 3000);
     habS.items = items.map(f => ({ b: habS.bundle, n: f.name, line: 0 }));
-    box.innerHTML = `<div class="legend" style="padding:2px 8px">${items.length} of ${habS.hab.files.size} files in ${esc(habS.bundle)} · ${Object.keys(habS.edits.files).length} edited</div>` +
-      items.map(f => row(habS.bundle, { n: f.name, m: f.mimeType })).join('');
+    const edited = Object.keys(habS.edits.files).length;
+    const kind = HE.kindOfId ? HE.kindOfId(habS.bundle) : 'ui';
+    habMeta(HE.displayName ? HE.displayName(habS.bundle) : habS.bundle, `${packKindLabel(kind)} · showing ${items.length}/${habS.hab.files.size}${edited ? ` · ${edited} edited` : ''}${q ? ` · “${q}”` : ''}`);
+    box.innerHTML = items.map(f => row(habS.bundle, { n: f.name, m: f.mimeType })).join('') || '<div class="empty">No files match.</div>';
     markSel();
   }
   function markSel() {
@@ -1788,7 +2117,8 @@ button.prom{font-weight:700;outline:2px solid var(--acc);outline-offset:-2px}but
   async function habGo(i, keepFocus) {
     if (!habS.items.length) return; i = Math.max(0, Math.min(habS.items.length - 1, i));
     const it = habS.items[i], tok = ++habNavTok;
-    await habOpenFile(it.b, it.n, it.line);
+    if (it.pack) await habOpenPack(it.b, it.url);
+    else await habOpenFile(it.b, it.n, it.line);
     if (keepFocus && tok === habNavTok) $('hFiles').focus({ preventScroll: true });
   }
   async function habOpenFile(b, n, line) {
@@ -1805,7 +2135,7 @@ button.prom{font-weight:700;outline:2px solid var(--acc);outline-offset:-2px}but
     e.preventDefault(); habGo(to, true);
   });
   $('hQ').addEventListener('keydown', e => { if ((e.key === 'ArrowDown' || e.key === 'Enter') && habS.items.length) { e.preventDefault(); $('hFiles').focus({ preventScroll: true }); habGo(Math.max(0, curIdx()), true); } });
-  const IE = globalThis.__habboImgEdit, CE = globalThis.__habboCodeEdit;
+  const IE = globalThis.__habboImgEdit, CE = globalThis.__habboCodeEdit, PP = globalThis.__habboPetPreview;
   let habPending = 0;
   async function refreshPending() {
     if (!HE) return;
@@ -1817,13 +2147,115 @@ button.prom{font-weight:700;outline:2px solid var(--acc);outline-offset:-2px}but
   }
   refreshPending();
   const habBox = () => $('hEd').parentElement;
-  const habDirty = () => !!((habS.ed && habS.ed.dirty && habS.ed.dirty()) || (habS.ce && habS.ce.dirty()));
+  const habDirty = () => !!((habS.ed && habS.ed.dirty && habS.ed.dirty()) || (habS.ce && habS.ce.dirty()) || (habS.bin && habS.bin.dirty && habS.bin.dirty()));
   const habLeave = async () => !habDirty() || await askUnsaved('You have unsaved changes in the editor.');
-  function habEdClose() { for (const k of ['ed', 'ce']) if (habS[k]) { try { habS[k].destroy(); } catch {} habS[k] = null; } habBox().classList.remove('imgmode'); $('hEd').classList.remove('mine', 'themeed'); }
+  function habEdClose() { for (const k of ['ed', 'ce', 'bin']) if (habS[k]) { try { habS[k].destroy && habS[k].destroy(); } catch {} habS[k] = null; } habBox().classList.remove('imgmode'); $('hEd').classList.remove('mine', 'themeed'); }
+  function habHexDump(u8) {
+    if (D && D.hexDump) return D.hexDump(u8);
+    const hex2 = b => b.toString(16).padStart(2, '0');
+    const out = [];
+    for (let o = 0; o < u8.length; o += 16) {
+      const row = u8.subarray(o, o + 16);
+      out.push(o.toString(16).padStart(4, '0') + '  ' + Array.from(row, hex2).join(' ').padEnd(47, ' ') + '  ' + Array.from(row, b => (b >= 32 && b < 127 ? String.fromCharCode(b) : '.')).join(''));
+    }
+    return out.join('\n') || '(empty)';
+  }
+  function looksLikePalette(name, bytesOrLen) {
+    const len = typeof bytesOrLen === 'number' ? bytesOrLen : (bytesOrLen && bytesOrLen.length) || 0;
+    if (!len || len % 3) return false;
+    if (len > 3072) return false; // cap ~1024 colours
+    return /pal/i.test(name) || len === 768;
+  }
+  async function habAttachPreview(parent) {
+    if (!PP || !PP.canPreview || !PP.canPreview(habS.hab) || !parent) return null;
+    let info = null;
+    try { info = await PP.packInfo(habS.hab); } catch { return null; }
+    if (!info) return null;
+    // Pets need a palette file for meaningful remap; furni colors live in the JSON.
+    if (info.pet && !info.hasPalette && !info.colors.length) return null;
+    if (!info.pet && !info.colors.length && !info.hasPalette) {
+      // still allow a plain furni pose preview
+    }
+    let colorId = info.colors.length ? info.colors[0].id : null;
+    let tintHex = '#ffffff';
+    const dirs = info.dirs && info.dirs.length ? info.dirs : (info.pet ? [2] : [0]);
+    const postures = info.postures || [];
+    const def = info.defaultPosture || postures.find(p => !p.play) || postures[0] || { id: info.pet ? 'std' : '0', animId: 0, animated: false };
+    let animId = def.animId;
+    const canAnim = !!info.canAnimate;
+    const stateLab = info.stateLabel || (info.pet ? 'pose' : 'state');
+    const defDir = info.defaultDir != null ? info.defaultDir
+      : (info.pet ? (dirs.includes(2) ? 2 : dirs[0]) : (dirs.includes(0) ? 0 : (dirs.includes(2) ? 2 : dirs[0])));
+    const parseAnimId = (raw) => {
+      if (raw == null || raw === '') return 0;
+      if (PP.isPlayAnim && PP.isPlayAnim(raw)) return 'play';
+      if (String(raw) === 'play') return 'play';
+      const n = +raw;
+      return Number.isFinite(n) ? n : 0;
+    };
+    const bar = parent.ownerDocument.createElement('div');
+    bar.className = 'palwrap';
+    bar.innerHTML = `<div class="palprev"><div class="palprev-view"><canvas id="hPackPrev" width="1" height="1"></canvas></div>`
+      + `<div class="palprev-side"><div class="cp"><label>dir <select id="hPackDir">${dirs.map(d => `<option value="${d}"${d === defDir ? ' selected' : ''}>${d}</option>`).join('')}</select></label>`
+      + (postures.length ? `<label>${esc(stateLab)} <select id="hPackPose">${postures.map(p => {
+          const val = (p.play || p.id === 'play') ? 'play' : String(p.animId);
+          const sel = (animId === 'play' ? val === 'play' : String(p.animId) === String(animId) && !p.play);
+          return `<option value="${esc(val)}"${sel ? ' selected' : ''}>${esc(p.label || p.id)}</option>`;
+        }).join('')}</select></label>` : '')
+      + (canAnim ? `<label class="c" title="Loop the selected ${esc(stateLab)}"><input type="checkbox" id="hPackAnim"${def.animated ? ' checked' : ''}>anim</label>` : '')
+      + (info.pet ? `<label>tint <input type="color" id="hPackTint" value="${tintHex}"></label>` : '')
+      + `</div>`
+      + (info.colors.length ? `<div class="palgrid" id="hPackCols">${info.colors.map(c => `<div class="palcell"><span class="palsw${c.id === colorId ? ' sel' : ''}" data-cid="${esc(c.id)}" style="background-color:${c.hex}" title="${esc(c.id)}"></span><span class="palix">${esc(c.id)}</span></div>`).join('')}</div>` : '')
+      + `</div></div>`;
+    parent.insertBefore(bar, parent.firstChild);
+    const canvas = bar.querySelector('#hPackPrev');
+    let ctrl = null;
+    const optsFromUi = () => {
+      const dirRaw = +(bar.querySelector('#hPackDir') && bar.querySelector('#hPackDir').value);
+      const dir = Number.isFinite(dirRaw) ? dirRaw : defDir;
+      const tint = (bar.querySelector('#hPackTint') && bar.querySelector('#hPackTint').value) || tintHex;
+      const poseEl = bar.querySelector('#hPackPose');
+      if (poseEl) animId = parseAnimId(poseEl.value);
+      const animEl = bar.querySelector('#hPackAnim');
+      const playing = animId === 'play' || (PP.isPlayAnim && PP.isPlayAnim(animId));
+      if (playing && animEl) animEl.checked = true;
+      const animate = playing || !!(animEl && animEl.checked);
+      return { tint, dir, colorId, animId: playing ? 'play' : animId, animate, scalePx: 1 };
+    };
+    if (PP.animate && canvas) {
+      ctrl = PP.animate(canvas, habS.hab, optsFromUi());
+    } else {
+      const paint = async () => {
+        try {
+          const r = await PP.render(canvas, habS.hab, optsFromUi());
+          if (!r || !r.ok) canvas.title = (r && r.reason) || 'preview unavailable';
+        } catch (e) { canvas.title = e.message || 'preview failed'; }
+      };
+      ctrl = { stop() {}, setOpts() { paint(); }, refresh: paint };
+      paint();
+    }
+    const bump = () => { if (ctrl) ctrl.setOpts(optsFromUi()); };
+    const dirEl = bar.querySelector('#hPackDir'); if (dirEl) dirEl.onchange = bump;
+    const poseEl = bar.querySelector('#hPackPose'); if (poseEl) poseEl.onchange = bump;
+    const animEl = bar.querySelector('#hPackAnim'); if (animEl) animEl.onchange = bump;
+    const tintEl = bar.querySelector('#hPackTint'); if (tintEl) tintEl.oninput = bump;
+    const cols = bar.querySelector('#hPackCols');
+    if (cols) cols.onclick = ev => {
+      const b = ev.target.closest('.palsw[data-cid]'); if (!b) return;
+      colorId = b.dataset.cid;
+      for (const s of cols.querySelectorAll('.palsw')) s.classList.toggle('sel', s.dataset.cid === colorId);
+      bump();
+    };
+    return { destroy() { try { if (ctrl) ctrl.stop(); } catch {} try { bar.remove(); } catch {} } };
+  }
   async function habShow(name, force) {
     if (!force && !await habLeave()) return false;
     habEdClose(); habS.file = name; markSel();
-    const f = habS.hab.files.get(name), ed = habS.edits.files[name], bytes = ed || f.bytes, kind = kindOf(f);
+    const f = habS.hab.files.get(name), ed = habS.edits.files[name], kind = kindOf(f);
+    $('hEd').innerHTML = `<div class="empty">Unpacking ${esc(name)}…</div>`;
+    let origBytes;
+    try { origBytes = await HB.ensure(f); } catch (err) { $('hEd').innerHTML = `<div class="empty">Could not unpack ${esc(name)}: ${esc(err.message || err)}</div>`; return false; }
+    const bytes = ed || origBytes;
     const head = `<div class="cp"><b>${esc(name)}</b><span class="legend">${esc(f.mimeType || '')} · ${bytes.length} bytes${ed ? ' · <span class="out">edited</span>' : ''}</span><span class="sp"></span>`;
     if (kind === 'img') {
       const png = /png/.test(f.mimeType || '') || (bytes[0] === 0x89 && bytes[1] === 0x50);
@@ -1832,7 +2264,7 @@ button.prom{font-weight:700;outline:2px solid var(--acc);outline-offset:-2px}but
         habBox().classList.add('imgmode');
         try {
           habS.ed = await IE.mount($('hEd'), {
-            name, bytes, original: f.bytes, edited: !!ed, toast, download: (n, b) => download(n, b, 'image/png'),
+            name, bytes, original: origBytes, edited: !!ed, toast, download: (n, b) => download(n, b, 'image/png'),
             onSave: async png2 => { await HE.setFile(buildKey(), habS.bundle, name, png2); habS.edits = await HE.getEdits(buildKey(), habS.bundle); habList(); habS.ed && habS.ed.setEdited(true); refreshPending(); },
             onReplace: async nb => { await HE.setFile(buildKey(), habS.bundle, name, nb); habS.edits = await HE.getEdits(buildKey(), habS.bundle); refreshPending(); await habShow(name, true); toast(`Replaced ${name} (applies on next client load)`); },
             onRevert: async () => {
@@ -1851,21 +2283,251 @@ button.prom{font-weight:700;outline:2px solid var(--acc);outline-offset:-2px}but
         $('hPng').onchange = async ev => { const file = ev.target.files[0]; if (!file) return; const nb = new Uint8Array(await file.arrayBuffer()); if (!(nb[0] === 0x89 && nb[1] === 0x50)) return toast('not a PNG'); await habSave(name, nb); };
       }
     } else if (kind === 'bin') {
-      $('hEd').innerHTML = head + `</div><div class="empty">Binary asset (${esc(f.mimeType || 'unknown')}); not editable here.</div>`;
-    } else if (CE) {
-      const lang = kind === 'xml' || kind === 'layout' ? 'xml' : 'text';
       habBox().classList.add('imgmode');
-      habS.ce = CE.mount($('hEd'), {
-        name, text: new TextDecoder().decode(bytes), lang, edited: !!ed, toast,
-        onSave: async txt => { await HE.setFile(buildKey(), habS.bundle, name, new TextEncoder().encode(txt)); habS.edits = await HE.getEdits(buildKey(), habS.bundle); habList(); refreshPending(); toast(`Saved ${name} (applies on next client load)`); },
+      const work = new Uint8Array(bytes);
+      const isPal = looksLikePalette(name, work);
+      const nCol = isPal ? work.length / 3 : 0;
+      const rgbAt = i => { const o = i * 3; return [work[o], work[o + 1], work[o + 2]]; };
+      const hexOf = (r, g, b) => '#' + [r, g, b].map(x => x.toString(16).padStart(2, '0')).join('');
+      let dirty = false, sel = 0;
+      const markDirty = v => { dirty = !!v; const s = $('hSave'); if (s) s.disabled = !dirty; const m = $('hMsg'); if (m && dirty) m.textContent = 'Unsaved - Save, then Apply & reload.'; };
+      let palHtml = '';
+      const usedIdx = [];
+      const showPreview = isPal && PP && PP.canPreview && PP.canPreview(habS.hab);
+      let tintHex = '#ffffff', colorId = null, packColors = [], packDirs = [2], isPetPrev = true;
+      let prevCtrl = null;
+      if (isPal) {
+        for (let i = 0; i < nCol; i++) { const [r, g, b] = rgbAt(i); if (r | g | b) usedIdx.push(i); }
+        sel = usedIdx.length ? usedIdx[0] : 0;
+        palHtml = `<div class="palwrap">`
+          + (showPreview ? `<div class="palprev"><div class="palprev-view"><canvas id="hPalPrev" width="1" height="1"></canvas></div><div class="palprev-side">`
+            + `<div class="cp" id="hPrevOpts"></div>`
+            + `<div class="cp"><span class="legend" id="hPalSlotLab">slot ${sel}</span>`
+            + `<input type="color" id="hPalCol" value="${hexOf(...rgbAt(sel))}" title="Colour for the selected palette slot">`
+            + `<span class="legend" id="hPalHex">${hexOf(...rgbAt(sel))}</span>`
+            + `<span class="legend" id="hPalPart"></span></div>`
+            + `<div class="palgrid" id="hPal">${usedIdx.map(i => {
+              const [r, g, b] = rgbAt(i);
+              const hx = hexOf(r, g, b);
+              return `<div class="palcell"><span class="palsw${i === sel ? ' sel' : ''}" data-i="${i}" style="background-color:${hx}" title="slot ${i} · ${hx}"></span><span class="palix">${i}</span></div>`;
+            }).join('') || '<div class="legend">Empty palette.</div>'}</div>`
+            + `<div class="legend" id="hPalHint">Click a slot to recolour that index on this part.</div>`
+            + `</div></div>`
+            : `<div class="palgrid" id="hPal">${usedIdx.map(i => {
+              const [r, g, b] = rgbAt(i);
+              const hx = hexOf(r, g, b);
+              return `<div class="palcell"><span class="palsw${i === sel ? ' sel' : ''}" data-i="${i}" style="background-color:${hx}" title="slot ${i} · ${hx}"></span><span class="palix">${i}</span></div>`;
+            }).join('') || '<div class="legend">Empty palette.</div>'}</div>`
+            + `<div class="cp"><span class="legend" id="hPalSlotLab">slot ${sel}</span>`
+            + `<input type="color" id="hPalCol" value="${hexOf(...rgbAt(sel))}" title="Colour for the selected palette slot">`
+            + `<span class="legend" id="hPalHex">${hexOf(...rgbAt(sel))}</span>`
+            + `<span class="legend" id="hPalPart"></span></div>`
+            + `<div class="legend" id="hPalHint">Click a slot to recolour that index on this part.</div>`)
+          + `</div>`;
+      }
+      $('hEd').innerHTML = head
+        + `<button class="go" id="hSave"${isPal ? ' disabled' : ' disabled style="display:none"'}>Save edit</button>`
+        + `<button id="hRep" title="Replace this file with another binary">Replace…</button>`
+        + `<input type="file" id="hBinFile" style="display:none">`
+        + `<button id="hDl" title="Download raw bytes">Download</button>`
+        + `<button id="hRev"${ed ? '' : ' disabled'}>Revert</button></div>`
+        + palHtml
+        + `<div class="sec">Hex</div><pre class="binhex" id="hBinHex">${esc(habHexDump(work))}</pre>`
+        + `<div class="note" id="hMsg"></div>`;
+      const refreshHex = () => { const el = $('hBinHex'); if (el) el.textContent = habHexDump(work); };
+      let paletteSource = name, paletteTag = null, multiPal = false;
+      const parseAnimId = (raw) => {
+        if (raw == null || raw === '') return 0;
+        if (PP && PP.isPlayAnim && PP.isPlayAnim(raw)) return 'play';
+        if (String(raw) === 'play') return 'play';
+        const n = +raw;
+        return Number.isFinite(n) ? n : 0;
+      };
+      const previewOpts = () => {
+        const tint = ($('hPalTint') && $('hPalTint').value) || tintHex;
+        const dir = ($('hPalDir') && +$('hPalDir').value) || packDirs[0] || 2;
+        const cid = ($('hPalColorId') && $('hPalColorId').value) || colorId;
+        const poseEl = $('hPalPose');
+        const animId = poseEl ? parseAnimId(poseEl.value) : 0;
+        const animEl = $('hPalAnim');
+        if (animId === 'play' && animEl) animEl.checked = true;
+        const animate = animId === 'play' || !!(animEl && animEl.checked);
+        return {
+          palette: work, paletteSource, paletteTag,
+          tint, dir, colorId: cid, animId, animate, scalePx: 1,
+        };
+      };
+      const refreshPreview = async () => {
+        if (!showPreview) return;
+        const canvas = $('hPalPrev'); if (!canvas || !PP) return;
+        if (prevCtrl) { prevCtrl.setOpts(previewOpts()); prevCtrl.refresh(); return; }
+        if (!PP.render) return;
+        try {
+          const r = await PP.render(canvas, habS.hab, previewOpts());
+          if (!r || !r.ok) canvas.title = (r && r.reason) || 'preview unavailable';
+        } catch (err) { canvas.title = err.message || 'preview failed'; }
+      };
+      const paintSel = () => {
+        const grid = $('hPal'); if (!grid) return;
+        for (const b of grid.querySelectorAll('.palsw')) b.classList.toggle('sel', +b.dataset.i === sel);
+        const [r, g, b] = rgbAt(sel);
+        const hx = hexOf(r, g, b);
+        const col = $('hPalCol'), lab = $('hPalHex'), slot = $('hPalSlotLab');
+        if (col) col.value = hx;
+        if (lab) lab.textContent = hx;
+        if (slot) slot.textContent = `slot ${sel}`;
+      };
+      const paintSwatch = (i) => {
+        const el = $('hPal') && $('hPal').querySelector(`.palsw[data-i="${i}"]`);
+        if (!el) return;
+        const [r, g, b] = rgbAt(i);
+        const hx = hexOf(r, g, b);
+        el.style.backgroundColor = hx;
+        el.title = `${i} · ${hx}`;
+      };
+      const setColour = (i, hex) => {
+        const m = /^#?([0-9a-f]{6})$/i.exec(String(hex).trim());
+        if (!m) return;
+        const n = parseInt(m[1], 16);
+        const o = i * 3;
+        work[o] = (n >> 16) & 255; work[o + 1] = (n >> 8) & 255; work[o + 2] = n & 255;
+        const grid = $('hPal');
+        if (grid && !grid.querySelector(`.palsw[data-i="${i}"]`) && (work[o] | work[o + 1] | work[o + 2])) {
+          const hx = hexOf(work[o], work[o + 1], work[o + 2]);
+          const cell = grid.ownerDocument.createElement('div');
+          cell.className = 'palcell';
+          cell.innerHTML = `<span class="palsw" data-i="${i}" style="background-color:${hx}" title="${i} · ${hx}"></span><span class="palix">${i}</span>`;
+          grid.appendChild(cell);
+        } else paintSwatch(i);
+        markDirty(true); refreshHex(); paintSel(); refreshPreview();
+      };
+      if (isPal) {
+        $('hPal').onclick = ev => {
+          const b = ev.target.closest('.palsw[data-i]'); if (!b) return;
+          sel = +b.dataset.i; paintSel();
+        };
+        $('hPalCol').oninput = () => setColour(sel, $('hPalCol').value);
+        (async () => {
+          if (!showPreview || !PP.packInfo) { refreshPreview(); return; }
+          try {
+            const info = await PP.packInfo(habS.hab);
+            if (info) {
+              isPetPrev = !!info.pet;
+              multiPal = !!info.multiPalette;
+              packColors = info.colors || [];
+              packDirs = (info.dirs && info.dirs.length) ? info.dirs : (info.pet ? [2] : [0]);
+              if (!isPetPrev && packColors.length) colorId = packColors[0].id;
+              const fileMeta = (info.paletteFiles || []).find(p => p.source === name);
+              if (fileMeta) {
+                paletteSource = fileMeta.source;
+                paletteTag = (fileMeta.tags && fileMeta.tags[0]) || null;
+                const part = $('hPalPart');
+                if (part) part.textContent = paletteTag ? `· ${paletteTag}` : '';
+                const hint = $('hPalHint');
+                if (hint) {
+                  hint.textContent = multiPal
+                    ? `Editing ${paletteTag || 'this'} palette - other parts use their own files.`
+                    : 'Click a slot to recolour that index. Tint multiplies on top for single-palette pets.';
+                }
+              }
+              try {
+                if (isPetPrev && !multiPal && HA && habS.bundle && HA.pets) {
+                  const race = String(habS.bundle).replace(/\.hab$/i, '');
+                  const races = HA.petRaces ? HA.petRaces() : [];
+                  const typeId = races.indexOf(race);
+                  for (const p of HA.pets.values()) {
+                    if (typeId >= 0 && p.typeId === typeId && p.color && /^[0-9a-fA-F]{6}$/.test(String(p.color).replace(/^#/, ''))) {
+                      tintHex = '#' + String(p.color).replace(/^#/, '').toLowerCase();
+                      break;
+                    }
+                  }
+                }
+              } catch {}
+              const postures = info.postures || [];
+              const def = info.defaultPosture || postures.find(p => !p.play) || postures[0] || { animId: 0, animated: false };
+              const stateLab = info.stateLabel || (isPetPrev ? 'pose' : 'state');
+              const defDir = info.defaultDir != null ? info.defaultDir
+                : (isPetPrev ? (packDirs.includes(2) ? 2 : packDirs[0]) : (packDirs.includes(0) ? 0 : (packDirs.includes(2) ? 2 : packDirs[0])));
+              const opts = $('hPrevOpts');
+              if (opts) {
+                let h = `<label>dir <select id="hPalDir">${packDirs.map(d => `<option value="${d}"${d === defDir ? ' selected' : ''}>${d}</option>`).join('')}</select></label>`;
+                if (postures.length) {
+                  h += `<label>${esc(stateLab)} <select id="hPalPose">${postures.map(p => {
+                    const val = (p.play || p.id === 'play') ? 'play' : String(p.animId);
+                    const sel = String(p.animId) === String(def.animId) && !p.play;
+                    return `<option value="${esc(val)}"${sel ? ' selected' : ''}>${esc(p.label || p.id)}</option>`;
+                  }).join('')}</select></label>`;
+                }
+                if (info.canAnimate) h += `<label class="c" title="Loop the selected ${esc(stateLab)}"><input type="checkbox" id="hPalAnim"${def.animated ? ' checked' : ''}>anim</label>`;
+                if (isPetPrev && !multiPal) h += `<label>tint <input type="color" id="hPalTint" value="${tintHex}"></label>`;
+                if (packColors.length) {
+                  h += `<span class="palgrid" id="hFurniCols">${packColors.map(c => `<div class="palcell"><span class="palsw${c.id === colorId ? ' sel' : ''}" data-cid="${esc(c.id)}" style="background-color:${c.hex}" title="colour ${esc(c.id)}"></span><span class="palix">${esc(c.id)}</span></div>`).join('')}</span>`;
+                  h += `<input type="hidden" id="hPalColorId" value="${esc(colorId || '')}">`;
+                }
+                opts.innerHTML = h;
+                if ($('hPalTint')) $('hPalTint').oninput = () => refreshPreview();
+                if ($('hPalDir')) $('hPalDir').onchange = () => refreshPreview();
+                if ($('hPalPose')) $('hPalPose').onchange = () => refreshPreview();
+                if ($('hPalAnim')) $('hPalAnim').onchange = () => refreshPreview();
+                if ($('hFurniCols')) $('hFurniCols').onclick = ev => {
+                  const b = ev.target.closest('.palsw[data-cid]'); if (!b) return;
+                  colorId = b.dataset.cid;
+                  const hid = $('hPalColorId'); if (hid) hid.value = colorId;
+                  for (const s of $('hFurniCols').querySelectorAll('.palsw')) s.classList.toggle('sel', s.dataset.cid === colorId);
+                  refreshPreview();
+                };
+              }
+              const canvas = $('hPalPrev');
+              if (canvas && PP.animate) {
+                try { if (prevCtrl) prevCtrl.stop(); } catch {}
+                prevCtrl = PP.animate(canvas, habS.hab, previewOpts());
+              }
+            }
+          } catch {}
+          refreshPreview();
+        })();
+        $('hSave').onclick = async () => {
+          await HE.setFile(buildKey(), habS.bundle, name, new Uint8Array(work));
+          habS.edits = await HE.getEdits(buildKey(), habS.bundle);
+          markDirty(false); habList(); refreshPending();
+          toast(`Saved ${name}`);
+          $('hRev').disabled = false;
+          $('hMsg').textContent = 'Saved - Apply & reload to use in-game.';
+        };
+      }
+      $('hDl').onclick = () => download(name, work, f.mimeType || 'application/octet-stream');
+      $('hRep').onclick = () => $('hBinFile').click();
+      $('hBinFile').onchange = async ev => {
+        const file = ev.target.files[0]; ev.target.value = ''; if (!file) return;
+        const nb = new Uint8Array(await file.arrayBuffer());
+        if (isPal && (nb.length !== work.length || nb.length % 3)) {
+          if (!await ask('Replace palette', `This file is ${nb.length} bytes; current palette is ${work.length} bytes (${nCol} colours). Replace anyway?`, 'Replace')) return;
+        }
+        await habSave(name, nb);
+      };
+      habS.bin = { dirty: () => dirty, destroy() { try { if (prevCtrl) prevCtrl.stop(); } catch {} prevCtrl = null; habS.bin = null; } };
+    } else if (CE) {
+      const rawTxt = new TextDecoder().decode(bytes);
+      const lang = kind === 'xml' || kind === 'layout' ? 'xml' : /\.json$/i.test(name) || /^\s*[\[{]/.test(rawTxt) ? 'json' : 'text';
+      habBox().classList.add('imgmode');
+      $('hEd').innerHTML = `<div id="hPrevSlot"></div><div id="hCeHost" style="flex:1;min-height:0;display:flex;flex-direction:column"></div>`;
+      const prev = await habAttachPreview($('hPrevSlot'));
+      if (!prev) { const slot = $('hPrevSlot'); if (slot) slot.remove(); }
+      habS.ce = CE.mount($('hCeHost'), {
+        name, text: rawTxt, lang, edited: !!ed, toast,
+        onSave: async txt => { await HE.setFile(buildKey(), habS.bundle, name, new TextEncoder().encode(txt)); habS.edits = await HE.getEdits(buildKey(), habS.bundle); habList(); refreshPending(); toast(`Saved ${name}`); },
         onRevert: async () => {
           if (!habS.edits.files[name] && !habDirty()) return toast('Already the original');
           if (habDirty() && !await ask('Revert', 'Discard unsaved changes and go back to the original?', 'Revert')) return;
           await HE.revert(buildKey(), habS.bundle, name); habS.edits = await HE.getEdits(buildKey(), habS.bundle); refreshPending(); await habShow(name, true); toast('Reverted ' + name);
         },
       });
+      if (prev && habS.ce) {
+        const oldDestroy = habS.ce.destroy;
+        habS.ce.destroy = () => { try { prev.destroy(); } catch {} if (oldDestroy) oldDestroy.call(habS.ce); };
+      }
     } else {
-      $('hEd').innerHTML = head + `<button class="go" id="hSave">Save edit</button><button id="hRev"${ed ? '' : ' disabled'}>Revert</button></div><textarea id="hTxt" spellcheck="false"></textarea><div class="note" id="hMsg">Edits apply when the client next loads (Apply &amp; reload client). Open windows can't be live-reloaded.</div>`;
+      $('hEd').innerHTML = head + `<button class="go" id="hSave">Save edit</button><button id="hRev"${ed ? '' : ' disabled'}>Revert</button></div><textarea id="hTxt" spellcheck="false"></textarea><div class="note" id="hMsg"></div>`;
       $('hTxt').value = new TextDecoder().decode(bytes);
       $('hSave').onclick = async () => {
         const txt = $('hTxt').value;
@@ -1878,9 +2540,22 @@ button.prom{font-weight:700;outline:2px solid var(--acc);outline-offset:-2px}but
   async function habSave(name, bytes) {
     await HE.setFile(buildKey(), habS.bundle, name, bytes); habS.edits = await HE.getEdits(buildKey(), habS.bundle); refreshPending(); habShow(name, true); toast(`Saved edit to ${name} (applies on next client load)`);
   }
-  $('hLoad').onclick = habOpen; $('hQ').oninput = habList; $('hKind').onchange = habList;
+  $('hLoad').onclick = habOpen;
+  $('hSearchPack').onclick = () => habSearchPacks().catch(e => toast(e.message));
+  $('hRecent').onclick = () => habRecent().catch(e => toast(e.message));
+  $('hUrl').onclick = () => habAskUrl().catch(e => toast(e.message));
+  $('hQ').oninput = habList; $('hKind').onchange = habList;
   $('hAll').onchange = () => { habPrefs(); habList(); }; $('hCont').onchange = () => { habPrefs(); habList(); };
-  $('hFiles').addEventListener('click', ev => { const r = ev.target.closest('.fi'); if (r) habOpenFile(r.dataset.b, r.dataset.n, +r.dataset.l || 0); });
+  $('hFiles').addEventListener('click', ev => {
+    const card = ev.target.closest('.pks-card');
+    if (card && card.dataset.pack) {
+      habOpenPack(card.dataset.pack, card.dataset.url || undefined).catch(e => toast(e.message));
+      return;
+    }
+    const r = ev.target.closest('.fi'); if (!r) return;
+    if (r.dataset.pack) { habOpenPack(r.dataset.pack, r.dataset.url || undefined).catch(e => toast(e.message)); return; }
+    habOpenFile(r.dataset.b, r.dataset.n, +r.dataset.l || 0);
+  });
   function themeExport() {
     const out = { hud: Object.assign({}, SETTINGS.hud || defaultHud()), syncToolsToTheme: !!SETTINGS.syncToolsToTheme, gameTheme: SETTINGS.gameTheme || null };
     try { const L = globalThis.__habboThemeLive; if (L && L.exportState) Object.assign(out, L.exportState()); } catch {}
@@ -1978,17 +2653,73 @@ button.prom{font-weight:700;outline:2px solid var(--acc);outline-offset:-2px}but
   if (DBG) {
     dbg = DBG.mount(root, host, {
       onInspect: c => inspect(c),
-      onChange: v => { $('mtDbg').checked = v; if (v) { const st = DBG.status(); if (!st.wm) toast('Debug mode: the window manager was not captured (client not loaded yet, or a launcher anchor missed); room objects only'); if (HX && !HX.ready(buildKey())) HX.ensure(buildKey()).catch(() => {}); } },
+      // Do not eagerly index every UI .hab on debug enable - that hitch lasts for a long time.
+      // Layout matching starts on first inspect (see inspEnsureIndex).
+      onChange: v => { $('mtDbg').checked = v; if (v) { const st = DBG.status(); if (!st.wm) toast('Debug mode: the window manager was not captured (client not loaded yet, or a launcher anchor missed); room objects only'); } },
       layout: d => { const g = layoutGuess(d); if (g == null) return '<i>layout: indexing bundles…</i>'; if (!g.length) return '<i>layout: not found by name</i>'; const b = g[0]; return `layout ≈ ${esc(b.name)} <i>(${esc(b.bundle)}, ${b.matched.length}/${b.of} names)</i>`; },
     });
   }
   $('mtDbg').onchange = () => { if (!dbg) { $('mtDbg').checked = false; return toast('debug module missing'); } dbg.set($('mtDbg').checked); };
+  function inspEnsureIndex() {
+    if (!HX || HX.ready(buildKey())) return;
+    // Idle/chunked so enabling inspect does not freeze the game client.
+    const run = () => { if (!HX.ready(buildKey())) HX.ensure(buildKey()).then(() => { if (inspCur) renderInsp(); }).catch(() => {}); };
+    if (typeof requestIdleCallback === 'function') requestIdleCallback(() => run(), { timeout: 4000 });
+    else setTimeout(run, 600);
+  }
   function inspect(c) {
     inspCur = c;
+    if (inspCur) inspCur.assets = null;
     const popped = !!(root.getElementById('pop-insp') && root.getElementById('pop-insp').classList.contains('show'));
     if (!popped) { if (!S.visible) setVisible(true); if (S.min) setMin(false); setTab('insp'); }
     else if (popWin.insp) bringFront(popWin.insp);
+    if (c && c.d) inspEnsureIndex();
     renderInsp();
+    inspLoadAssets(inspCur);
+  }
+  async function inspLoadAssets(c) {
+    if (!c || !HA) return;
+    const token = c;
+    const cat = c.room ? Number(c.room.category) : NaN;
+    if (c.room && (cat === 100 || c.room.figure || c.room.kind === 'pet' || c.room.kind === 'avatar')) {
+      c.assets = { kind: 'unit', loading: true }; if (inspCur === token) renderInsp();
+      try {
+        const r = await HA.resolveUnitAssets(c.room);
+        c.assets = { kind: r.kind || 'unit', packs: r.packs || [], note: r.note, figure: c.room.figure, petTypeId: c.room.petTypeId };
+      } catch (e) {
+        c.assets = { kind: 'unit', error: e.message || String(e), packs: [] };
+      }
+      if (inspCur === token) renderInsp();
+      return;
+    }
+    if (c.room && (cat === 10 || cat === 20)) {
+      c.assets = { kind: 'furni', loading: true }; if (inspCur === token) renderInsp();
+      try {
+        const r = await HA.resolveRoomAsset(c.room.id, c.room);
+        c.assets = { kind: 'furni', room: r.room, pack: r.pack, source: r.source, note: r.note };
+        if (r.room && r.room.typeId != null && c.room.typeId == null) c.room.typeId = r.room.typeId;
+      } catch (e) {
+        c.assets = { kind: 'furni', error: e.message || String(e) };
+      }
+      if (inspCur === token) renderInsp();
+      return;
+    }
+    // Inventory / catalogue / trading window → .hab via FurniList or name match
+    if (c.d && HA.resolveWindowAsset) {
+      const blob = [c.d.caption, c.d.name, ...(c.d.path || []).map(p => p && p.name)].filter(Boolean).join(' ').toLowerCase();
+      const maybeInv = !!(HA.guessWindowAsset && HA.guessWindowAsset(c.d))
+        || /invent|furni|trading|marketplace|catalog/i.test(blob)
+        || (c.d.name != null && /^\d+$/.test(String(c.d.name)));
+      if (maybeInv) { c.assets = { kind: 'inv', loading: true }; if (inspCur === token) renderInsp(); }
+      try {
+        const r = await HA.resolveWindowAsset(c.d);
+        if (r) c.assets = { kind: 'inv', source: r.source, item: r.item, pack: r.pack, note: r.note };
+        else if (maybeInv) c.assets = null;
+      } catch (e) {
+        c.assets = { kind: 'inv', error: e.message || String(e) };
+      }
+      if (inspCur === token) renderInsp();
+    }
   }
   const tr = (k, v) => v == null || v === '' ? '' : `<tr><td>${esc(k)}</td><td>${v}</td></tr>`;
   function inspFile(prefix, ext, d) {
@@ -2023,9 +2754,42 @@ button.prom{font-weight:700;outline:2px solid var(--acc);outline-offset:-2px}but
     let h = '';
     if (c.room) {
       const r = c.room;
-      h += `<div class="sec">Room object</div><table>${tr('kind', esc(r.kind))}${tr('name', r.name ? esc(r.name) : '')}${tr(r.idLabel || 'id', esc(r.id))}${tr('user id', r.userId != null ? esc(r.userId) : '')}${tr('category', esc(r.category) + ' (client enum)')}${tr('position', r.x != null ? `${r.x}, ${r.y}, ${esc(r.z)} · dir ${r.dir}` : '')}${tr('motto', r.motto ? esc(r.motto) : '')}${tr('room', r.roomId != null ? esc(r.roomId) : '')}${tr('note', r.note ? esc(r.note) : '')}</table>`;
-      h += `<div class="acts"><button data-i="rpk" data-v="${esc(r.userId != null ? r.userId : r.id)}">Related packets (${r.userId != null ? 'user id ' + esc(r.userId) : 'id ' + esc(r.id)})</button>${r.userId != null ? `<button data-i="rpk" data-v="${esc(r.id)}">Packets with room index ${esc(r.id)}</button>` : ''}<button data-i="cp" data-v="${esc(r.id)}">Copy id</button>${r.name ? `<button data-i="cp" data-v="${esc(r.name)}">Copy name</button>` : ''}</div>`;
+      h += `<div class="sec">Room object</div><table>${tr('kind', esc(r.kind))}${tr('name', r.name ? esc(r.name) : '')}${tr(r.idLabel || 'id', esc(r.id))}${tr('user id', r.userId != null ? esc(r.userId) : '')}${tr('typeId', r.typeId != null ? esc(r.typeId) : '')}${tr('category', esc(r.category) + ' (client enum)')}${tr('position', r.x != null ? `${r.x}, ${r.y}${r.z != null ? ', ' + esc(r.z) : ''}${r.dir != null ? ' · dir ' + r.dir : ''}` : '')}${tr('figure', r.figure ? esc(r.figure) : '')}${tr('motto', r.motto ? esc(r.motto) : '')}${tr('room', r.roomId != null ? esc(r.roomId) : '')}${tr('note', r.note ? esc(r.note) : '')}</table>`;
+      h += `<div class="acts"><button data-i="rpk" data-v="${esc(r.userId != null ? r.userId : r.id)}">Related packets (${r.userId != null ? 'user id ' + esc(r.userId) : 'id ' + esc(r.id)})</button>${r.userId != null ? `<button data-i="rpk" data-v="${esc(r.id)}">Packets with room index ${esc(r.id)}</button>` : ''}<button data-i="cp" data-v="${esc(r.id)}">Copy id</button>${r.name ? `<button data-i="cp" data-v="${esc(r.name)}">Copy name</button>` : ''}${r.figure ? `<button data-i="cp" data-v="${esc(r.figure)}">Copy figure</button>` : ''}</div>`;
       h += '<div class="note">Related packets = packets whose payload contains that number as a 32-bit int (search <code>int:N</code>); small numbers also match unrelated packets.</div>';
+      const a = c.assets;
+      h += '<div class="sec">.hab assets</div>';
+      if (!HA) h += '<div class="note">Asset resolver missing.</div>';
+      else if (!a || a.loading) h += '<div class="note">Resolving .hab from CDN…</div>';
+      else if (a.kind === 'figure' || a.kind === 'pet' || a.kind === 'unit') {
+        if (a.error) h += `<div class="note">${esc(a.error)}</div>`;
+        if (a.note) h += `<div class="note">${esc(a.note)}</div>`;
+        if (a.petTypeId != null) h += `<div class="note">pet race id ${esc(a.petTypeId)}</div>`;
+        const packs = a.packs || [];
+        if (!packs.length && !a.error && !a.note) h += '<div class="note">No .hab mapped for this unit.</div>';
+        h += packs.map(p => `<div class="asset"><button data-i="hab" data-p="${esc(p.id)}" data-u="${esc(p.url || '')}">${esc(p.name)}.hab</button>${p.setType ? `<span class="legend">${esc(p.setType)}-${esc(p.setId)}</span>` : ''}${p.race ? `<span class="legend">race ${esc(p.race)}</span>` : ''}</div>`).join('');
+      } else if (a.kind === 'furni') {
+        if (a.pack) {
+          h += `<div class="note">Room furni${a.source ? ' · ' + esc(a.source) : ''} · Open fetches from CDN</div>`;
+          h += `<div class="asset"><button data-i="hab" data-p="${esc(a.pack.id)}" data-u="${esc(a.pack.url || '')}">${esc(a.pack.name)}.hab</button><span class="legend">${esc(a.pack.furniName || a.pack.name)}${a.pack.revision ? ' · r' + esc(a.pack.revision) : ''}${a.pack.typeId != null ? ' · #' + esc(a.pack.typeId) : ''}</span></div>`;
+        }
+        if (a.note && !a.pack) h += `<div class="note">${esc(a.note)}</div>`;
+        if (a.error) h += `<div class="note">${esc(a.error)}</div>`;
+      }
+    }
+    // inventory / window-resolved assets (when no room object, or in addition)
+    if (c.d && c.assets && c.assets.kind === 'inv') {
+      const a = c.assets;
+      if (!c.room) h += '<div class="sec">.hab assets</div>';
+      if (a.loading) h += '<div class="note">Resolving inventory item…</div>';
+      else {
+        if (a.pack) {
+          h += `<div class="note">${a.source === 'inventory' ? 'Inventory' : 'Matched'} item · Open fetches from CDN</div>`;
+          h += `<div class="asset"><button data-i="hab" data-p="${esc(a.pack.id)}" data-u="${esc(a.pack.url || '')}">${esc(a.pack.name)}.hab</button><span class="legend">${esc(a.pack.furniName || a.pack.name)}${a.item && a.item.typeId != null ? ' · #' + esc(a.item.typeId) : ''}</span></div>`;
+        }
+        if (a.note && !a.pack) h += `<div class="note">${esc(a.note)}</div>`;
+        if (a.error) h += `<div class="note">${esc(a.error)}</div>`;
+      }
     }
     if (c.d) {
       const d = c.d, w = d.win, vis = (() => { try { return w.visible; } catch { return null; } })();
@@ -2051,6 +2815,7 @@ button.prom{font-weight:700;outline:2px solid var(--acc);outline-offset:-2px}but
     else if (a === 'hl' && d) dbg && dbg.flash(d.win, 4000);
     else if (a === 'idx') { if (HX) { await HX.ensure(buildKey()).catch(() => {}); renderInsp(); } }
     else if (a === 'lay') { setTab('hab'); habInit(); const ok = await habOpenFile(t.dataset.b, t.dataset.n, +t.dataset.l || 0); if (ok) toast(`Opened ${t.dataset.n} at line ${t.dataset.l}`); }
+    else if (a === 'hab') { await habOpenPack(t.dataset.p, t.dataset.u || undefined); }
     else if (a === 'rpk') { S.q = 'int:' + t.dataset.v; $('q').value = S.q; persist(); refilter(); setTab('log'); }
     else if (a === 'exp' || a === 'expc' || a === 'expxml' || a === 'expall') inspExport(a);
   });
@@ -2070,11 +2835,11 @@ button.prom{font-weight:700;outline:2px solid var(--acc);outline-offset:-2px}but
     w.body.innerHTML =
       `<div class="welc-scroll">` +
         `<h1>Welcome to Habbo Hook</h1>` +
-        `<p>Mod tools for the Habbo HTML5 client — packets, composer, plugins, and Habbo-styled editors.</p>` +
+        `<p>Mod tools for the Habbo HTML5 client - packets, composer, plugins, and Habbo-styled editors.</p>` +
         `<h2>Keybinds</h2>` +
         `<p class="note">Click the game first so keys reach Hook. Change these anytime in Mod Tools → Settings.</p>` +
-        `<p class="bullet">·&nbsp;<b>${mtKey}</b> — Mod Tools</p>` +
-        `<p class="bullet">·&nbsp;<b>${exKey}</b> — Explorer</p>` +
+        `<p class="bullet">·&nbsp;<b>${mtKey}</b> - Mod Tools</p>` +
+        `<p class="bullet">·&nbsp;<b>${exKey}</b> - Explorer</p>` +
         `<h2>Launch</h2>` +
         `<p>In Settings you can set <b>Always Scripter</b> so you are not asked to choose each time the game loads.</p>` +
         `<h2>Quick tips</h2>` +
@@ -2125,5 +2890,5 @@ button.prom{font-weight:700;outline:2px solid var(--acc);outline-offset:-2px}but
   } else {
     startWindows();
   }
-  globalThis.__habboHookUI = { host: Object.freeze({ makeWindow, showMenu, closeMenu, dialog, toast, download, fmtTime: t => fmtTime(t), root, bringFront }), composeDraft: (dir, expr) => { if (!S.visible) setVisible(true); if (S.min) setMin(false); openInComposer(dir, expr); }, debug: () => dbg, inspect, keys, fullReload, habOpenFile, habMine, syncHudFromGame, HABBO_BLUE, pickerHex, get habState() { return habS; }, get imgEditor() { return habS.ed; }, get codeEditor() { return habS.ce; }, dialog, get dialogOpen() { return !!(dlgApi && dlgApi.open); }, popOut, dock, popped: isPopped, popWins: popWin, settings: () => SETTINGS, openSettings: () => { setMt(true); setSettingsOpen(true); }, applyHud, modTools: { show: () => setMt(true), hide: () => setMt(false), get visible() { return mtShown; } }, setMin, minimised: () => S.min, openTool, menuItems, showMenu, show: () => setVisible(true), hide: () => setVisible(false), toggle: () => setVisible(!S.visible), state: S, names: () => names, root, setTab, theme: themeState, applyTheme, habOpen, validateNow };
+  globalThis.__habboHookUI = { host: Object.freeze({ makeWindow, showMenu, closeMenu, dialog, toast, download, fmtTime: t => fmtTime(t), root, bringFront }), composeDraft: (dir, expr) => { if (!S.visible) setVisible(true); if (S.min) setMin(false); openInComposer(dir, expr); }, debug: () => dbg, inspect, keys, fullReload, habOpenFile, habOpenPack, habOpenUrl, habMine, syncHudFromGame, HABBO_BLUE, pickerHex, get habState() { return habS; }, get imgEditor() { return habS.ed; }, get codeEditor() { return habS.ce; }, dialog, get dialogOpen() { return !!(dlgApi && dlgApi.open); }, popOut, dock, popped: isPopped, popWins: popWin, settings: () => SETTINGS, openSettings: () => { setMt(true); setSettingsOpen(true); }, applyHud, modTools: { show: () => setMt(true), hide: () => setMt(false), get visible() { return mtShown; } }, setMin, minimised: () => S.min, openTool, menuItems, showMenu, show: () => setVisible(true), hide: () => setVisible(false), toggle: () => setVisible(!S.visible), state: S, names: () => names, root, setTab, theme: themeState, applyTheme, habOpen, validateNow };
 })();

@@ -209,7 +209,7 @@
       const onKey = e => {
         e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation();
         if (e.key === 'Enter') finish('scripter');
-        // Escape does not pick a side — the client must not start by accident
+        // Escape does not pick a side - the client must not start by accident
       };
       root.querySelector('.btns').addEventListener('click', e => {
         const b = e.target.closest('[data-id]'); if (b) { e.preventDefault(); e.stopPropagation(); finish(b.dataset.id); }

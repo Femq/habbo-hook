@@ -43,7 +43,10 @@
   async function decodeHook(text) {
     const nl = text.indexOf('\n'); if (nl < 0) throw new Error('bad .hook file');
     let meta; try { meta = JSON.parse(text.slice(6, nl).trim()); } catch { throw new Error('bad .hook header'); }
-    const source = new TextDecoder().decode(await inflateRaw(b64ToU8(text.slice(nl + 1))));
+    const decoded = await inflateRaw(b64ToU8(text.slice(nl + 1)));
+    const limit = 512 * 1024;
+    if (decoded.length > limit) throw new Error(`.hook decompressed source is too big (${Math.round(decoded.length / 1024)} kB, limit ${limit / 1024} kB)`);
+    const source = new TextDecoder().decode(decoded);
     return { meta, source };
   }
   // Returns { source, container }. Accepts a string or bytes; a .hook is decoded, plain .js passes through.
@@ -223,7 +226,7 @@
   }
   let grants = {};                // id -> { send: bool, at, ok: [sensitive names allowed] }
   const saveGrants = () => idb.setFlag('sendGrants', grants).catch(() => {});
-  let allowAll = false;            // :hookallow — every plugin may send without asking, until :hookstop
+  let allowAll = false;            // :hookallow - every plugin may send without asking, until :hookstop
   let stopped = false, lastGlobal = 0;
   const gBucket = { tokens: 0, t: 0 };
   class StopError extends Error { constructor(m) { super(m); this.name = 'StopError'; this.stopped = true; } }
@@ -1147,7 +1150,7 @@
     if (doAllow && (p.meta.permissions || []).includes('send')) await grantSend(p.meta.id);
     const bg = !!(p.meta.background);
     const m = res.error ? `${p.meta.name} installed but failed to start: ${res.error}`
-      : `${p.meta.name} ${p.meta.version} ${res.replaced ? 'updated' : 'installed'}${doAllow ? ' (Can send allowed)' : ''}${bg ? '' : ' — Open to start'}`;
+      : `${p.meta.name} ${p.meta.version} ${res.replaced ? 'updated' : 'installed'}${doAllow ? ' (Can send allowed)' : ''}${bg ? '' : ' - Open to start'}`;
     toast(m); setMsg(m, res.error ? 'bad' : 'ok');
     return res;
   }

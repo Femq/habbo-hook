@@ -21,7 +21,7 @@
         for (let j = 0; j < c; j++) { rd('i', '', 2); rd('i', '', 2); rd('i', '', 2); }
         rd('i', 'badgesRank', 1); rd('i', '', 1);
       } else if (u.type === 2) {
-        rd('i', 'subType', 1); rd('i', 'ownerId', 1); rd('s', 'ownerName', 1); rd('i', 'rarityLevel', 1);
+        u.petTypeId = rd('i', 'subType / pet race id', 1); rd('i', 'ownerId', 1); rd('s', 'ownerName', 1); rd('i', 'rarityLevel', 1);
         for (const l of ['hasSaddle', 'isRiding', 'canBreed', 'canHarvest', 'canRevive', 'hasBreedingPermission']) rd('B', l, 1);
         rd('i', 'petLevel', 1); rd('s', 'petPosture', 1);
       } else if (u.type === 4) {
@@ -66,7 +66,7 @@
   register('in:Whisper', chatIn(' (whisper)'));
   register('in:Users', c => {
     const res = parseUsers(c.e.data);
-    for (const u of res.users) room.users.set(u.index, { name: u.name, id: u.id, type: u.type, x: u.x, y: u.y, z: u.z, dir: u.dir, figure: u.figure, motto: u.motto });
+    for (const u of res.users) room.users.set(u.index, { name: u.name, id: u.id, type: u.type, x: u.x, y: u.y, z: u.z, dir: u.dir, figure: u.figure, motto: u.motto, petTypeId: u.petTypeId });
     const names = res.users.map(u => u.name + (u.type === 2 ? ' (pet)' : u.type === 3 || u.type === 4 ? ' (bot)' : ''));
     return names.length ? `${names.length} in room: ${q(names.join(', '), 100)}` : 'room empty';
   });

@@ -17,7 +17,7 @@ Your settings, saved presets, wardrobe, installed plugins and optional chat log 
 
 ## Network activity
 The extension adds no servers of its own. The only network requests it makes are:
-1. **The game itself.** The Habbo client's own launcher script and game data, loaded from the hotel's servers exactly as the normal client does. Packet traffic stays on Habbo's connection; the extension reads and (when you allow it) writes on that same game link — it does not open a second channel to ship your data elsewhere.
+1. **The game itself.** The Habbo client's own launcher script and game data, loaded from the hotel's servers exactly as the normal client does. Packet traffic stays on Habbo's connection; the extension reads and (when you allow it) writes on that same game link - it does not open a second channel to ship your data elsewhere.
 2. **Plugin Store (only when you use it).** Opening the Store tab, or Install / Update, downloads the plugin list, images and files from `raw.githubusercontent.com/Femq/habbo-hook-store/` only. That host is allowlisted in the extension; arbitrary URLs are not fetched. GitHub can see your IP address, as with any download from its servers. Each downloaded plugin is checked against a SHA-256 hash before it is installed.
 
 ## Plugins

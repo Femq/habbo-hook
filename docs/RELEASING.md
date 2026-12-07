@@ -1,6 +1,6 @@
 # Releasing
 
-Open-source builds ship as a zip on [GitHub Releases](https://github.com/Femq/habbo-hook/releases) (unpacks to `habbo-hook-extension/` for Load unpacked). The Chrome Web Store listing uses the **same** packaged zip (`dist/habbo-hook-<version>.zip` from `node scripts/build.js`), uploaded privately in the CWS dashboard — not a `.crx`.
+Open-source builds ship as a zip on [GitHub Releases](https://github.com/Femq/habbo-hook/releases) (unpacks to `habbo-hook-extension/` for Load unpacked). The Chrome Web Store listing uses the **same** packaged zip (`dist/habbo-hook-<version>.zip` from `node scripts/build.js`), uploaded privately in the CWS dashboard - not a `.crx`.
 
 ## By hand
 1. Bump `version` in `manifest.json` and `extVersion` in `core/hook.js`, and commit.
@@ -49,6 +49,6 @@ jobs:
 
 ## Self-hosting / CRX (optional)
 
-Keep shipping the zip. A `.crx` is only useful for enterprise policy installs or a custom update server—not for GitHub Releases or the Chrome Web Store upload. Modern Chrome largely blocks sideloading arbitrary CRX outside the Web Store.
+Keep shipping the zip. A `.crx` is only useful for enterprise policy installs or a custom update server-not for GitHub Releases or the Chrome Web Store upload. Modern Chrome largely blocks sideloading arbitrary CRX outside the Web Store.
 
 If you still need one: pack the built `habbo-hook-extension/` folder with a persistent `.pem` so the extension ID stays stable (`chrome.exe --pack-extension=... --pack-extension-key=...`, or the `crx` npm package). Never commit the `.pem`. Self-signed CRX IDs differ from the Chrome Web Store ID.

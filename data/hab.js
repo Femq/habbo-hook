@@ -4,6 +4,65 @@
   const deflate = u8 => pipe(u8, new CompressionStream('deflate'));
   const te = new TextEncoder(), td = new TextDecoder();
 
+  function makeLazy(e, stored) {
+    const file = {
+      name: e.name,
+      mimeType: e.mimeType,
+      params: e.params,
+      length: e.originalLength,
+      _stored: stored,
+      _compression: e.compression || 'none',
+      _bytes: null,
+      _loading: null,
+      get ready() { return !!this._bytes; },
+      get bytes() {
+        if (this._bytes) return this._bytes;
+        throw new Error('file not unpacked yet: ' + this.name + ' - await HAB.ensure(file) first');
+      },
+    };
+    return file;
+  }
+  function fromBytes(meta, bytes) {
+    const b = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
+    return {
+      name: meta.name,
+      mimeType: meta.mimeType,
+      params: meta.params,
+      length: b.length,
+      _bytes: b,
+      _stored: null,
+      _compression: null,
+      _loading: null,
+      get ready() { return true; },
+      get bytes() { return this._bytes; },
+    };
+  }
+  async function ensure(file) {
+    if (!file) return null;
+    if (file._bytes) return file._bytes;
+    if (file._loading) return file._loading;
+    if (!file._stored) throw new Error('cannot unpack ' + (file.name || '?'));
+    file._loading = (async () => {
+      let b = file._stored;
+      if (file._compression === 'deflate') b = await inflate(b);
+      else b = b.slice();
+      if (file.length != null && b.length !== file.length) throw new Error('entry length mismatch: ' + file.name);
+      file._bytes = b;
+      file._stored = null;
+      file._loading = null;
+      return b;
+    })();
+    try { return await file._loading; }
+    catch (e) { file._loading = null; throw e; }
+  }
+  function fileLen(f) {
+    if (!f) return 0;
+    if (f.length != null) return f.length;
+    if (f._bytes) return f._bytes.length;
+    if (f.bytes && f.bytes.length != null && f.ready !== false) try { return f.bytes.length; } catch { return 0; }
+    return 0;
+  }
+
   async function read(buf) {
     const u8 = buf instanceof Uint8Array ? buf : new Uint8Array(buf);
     if (u8.length < 20 || u8[0] !== 72 || u8[1] !== 65 || u8[2] !== 66 || u8[3] !== 0) throw new Error('not a .hab file');
@@ -15,20 +74,19 @@
     const index = JSON.parse(td.decode(ij));
     const pay = u8.subarray(20 + ci);
     const files = new Map();
+    // Index only - inflate each file when opened (ensure)
     for (const e of index.entries) {
-      let b = pay.subarray(e.offset, e.offset + e.storedLength);
-      if (e.compression === 'deflate') b = await inflate(b); else b = b.slice();
-      if (b.length !== e.originalLength) throw new Error('entry length mismatch: ' + e.name);
-      files.set(e.name, { name: e.name, mimeType: e.mimeType, params: e.params, bytes: b });
+      const stored = pay.subarray(e.offset, e.offset + e.storedLength);
+      files.set(e.name, makeLazy(e, stored));
     }
     const meta = {}; for (const k in index) if (k !== 'entries') meta[k] = index[k];
-    return { version, flags, meta, files, order: index.entries.map(e => e.name) };
+    return { version, flags, meta, files, order: index.entries.map(e => e.name), _buf: u8 };
   }
 
   async function write(hab) {
     const entries = [], chunks = []; let off = 0;
     for (const name of hab.order) {
-      const f = hab.files.get(name), raw = f.bytes;
+      const f = hab.files.get(name), raw = await ensure(f);
       const c = await deflate(raw), use = c.length < raw.length, s = use ? c : raw;
       const e = { name, mimeType: f.mimeType, offset: off, storedLength: s.length, originalLength: raw.length, compression: use ? 'deflate' : 'none' };
       if (f.params !== undefined) e.params = f.params;
@@ -42,6 +100,6 @@
     return out;
   }
   const isText = f => /xml|json|text|css|javascript/.test(f.mimeType || '') || /_(xml|txt|css|json)$/.test(f.name);
-  const api = { read, write, inflate, deflate, isText };
+  const api = { read, write, inflate, deflate, isText, ensure, fromBytes, fileLen };
   if (typeof module !== 'undefined') module.exports = api; else globalThis.__habboHab = api;
 })();

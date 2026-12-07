@@ -63,32 +63,37 @@
   }
   const bimg = (d, s) => `border-style:solid;border-width:${s.t}px ${s.r}px ${s.b}px ${s.l}px;border-image:url(${d.url}) ${s.t} ${s.r} ${s.b} ${s.l} fill stretch;`;
 
+  const yieldMain = () => new Promise(r => setTimeout(r, 0));
   async function load(H, fetchImpl = fetch) {
     const url = habUrl(H); if (!url) throw new Error('client asset URL unknown (launcher not seen yet)');
     const res = await fetchImpl(url, { cache: 'force-cache', credentials: 'omit' });
     if (!res.ok) throw new Error(`asset bundle HTTP ${res.status}`);
     const hab = await HAB.read(new Uint8Array(await res.arrayBuffer()));
-    const f = n => { const x = hab.files.get(n); if (!x) throw new Error('missing asset ' + n); return x.bytes; };
-    const elem = xml(f('habbo_element_description_xml'));
+    await yieldMain();
+    const f = async n => { const x = hab.files.get(n); if (!x) throw new Error('missing asset ' + n); return HAB.ensure(x); };
+    const elem = xml(await f('habbo_element_description_xml'));
     const colorOf = (type, style) => { const w = elem.querySelector(`window[type="${type}"][style="${style}"]`); const c = w && w.getAttribute('color'); return c ? parseInt(c, 16) & 0xffffff : null; };
     const ORIG_FRAME = 0x418db0;
     const frameColor = ORIG_FRAME, headerColor = ORIG_FRAME;
-    const titleStyle = /frame_title\s*\{([^}]*)\}/.exec(td.decode(f('text_styles_css')));
+    const titleStyle = /frame_title\s*\{([^}]*)\}/.exec(td.decode(await f('text_styles_css')));
     const titleColor = titleStyle && (/color:\s*(#[0-9a-f]{6})/i.exec(titleStyle[1]) || [])[1] || '#ffffff';
-    const sheet = await createImageBitmap(new Blob([f('habbo_blue_skin_png')], { type: 'image/png' }));
-    const frame = skin(xml(f('habbo_skin_frame_xml'))), header = skin(xml(f('habbo_skin_header_xml'))), close = skin(xml(f('habbo_skin_button_close_xml')));
-    const button = skin(xml(f('habbo_skin_button_default_xml'))), scroll = skin(xml(f('habbo_skin_scrollbar_xml'))), tab = skin(xml(f('habbo_skin_button_tab_xml'))), check = skin(xml(f('habbo_skin_button_checkbox_xml')));
+    const sheet = await createImageBitmap(new Blob([await f('habbo_blue_skin_png')], { type: 'image/png' }));
+    await yieldMain();
+    const frame = skin(xml(await f('habbo_skin_frame_xml'))), header = skin(xml(await f('habbo_skin_header_xml'))), close = skin(xml(await f('habbo_skin_button_close_xml')));
+    const button = skin(xml(await f('habbo_skin_button_default_xml'))), scroll = skin(xml(await f('habbo_skin_scrollbar_xml'))), tab = skin(xml(await f('habbo_skin_button_tab_xml'))), check = skin(xml(await f('habbo_skin_button_checkbox_xml')));
     const firstLayout = s => Object.keys(s.layouts).find(k => k !== 'null');
     // window geometry from the frame's window layout (title bar and content area rectangles)
-    const wl = xml(f('habbo_window_layout_frame_xml')), wroot = wl.querySelector('layout');
+    const wl = xml(await f('habbo_window_layout_frame_xml')), wroot = wl.querySelector('layout');
     const at = (el, k) => Number(el.getAttribute(k));
     const tbar = wl.querySelector('header[name="titlebar"]'), carea = wl.querySelector('container[name="content_area"]');
     const G = { W: at(wroot, 'width'), H: at(wroot, 'height'), tx: at(tbar, 'x'), ty: at(tbar, 'y'), th: at(tbar, 'height'), cx: at(carea, 'x'), cy: at(carea, 'y'), cw: at(carea, 'width'), ch: at(carea, 'height') };
     G.cr = G.W - G.cx - G.cw; G.cb = G.H - G.cy - G.ch;   // content insets right/bottom
     const fr = draw(sheet, frame, 'frame', 'default_frame', 0, 0, frameColor), frS = slices(fr.ents, fr.B);
+    await yieldMain();
     const hd = draw(sheet, header, 'header', 'default_header_mode', 48, 15, headerColor);
     const cl = ['default_button_mode', 'hovering_button_mode', 'pressed_button_mode'].map(t => draw(sheet, close, firstLayout(close), t));
     const bl = firstLayout(button), bt = ['default_button', 'hovering_button', 'pressed_button', 'disabled_button'].map(t => draw(sheet, button, bl, t)), btS = slices(bt[0].ents, bt[0].B);
+    await yieldMain();
     const tl = firstLayout(tab), tb = ['default_button', 'hovering_button', 'selected_button'].map(t => draw(sheet, tab, tl, t)), tbS = slices(tb[0].ents, tb[0].B);
     const ck = ['default_btn_mode', 'pressed_btn_mode'].map(t => draw(sheet, check, firstLayout(check), t));
     const SB = {};
@@ -96,6 +101,7 @@
       SB['vtop' + st] = piece(sheet, scroll, `lift_vertical_${tpl}`, 'top'); SB['vmid' + st] = piece(sheet, scroll, `lift_vertical_${tpl}`, 'mid'); SB['vbtm' + st] = piece(sheet, scroll, `lift_vertical_${tpl}`, 'btm'); SB['vgrd' + st] = piece(sheet, scroll, `lift_vertical_${tpl}`, 'grd');
       SB['hlft' + st] = piece(sheet, scroll, `lift_horizontal_${tpl}`, 'lft'); SB['hcnt' + st] = piece(sheet, scroll, `lift_horizontal_${tpl}`, 'cnt'); SB['hrgt' + st] = piece(sheet, scroll, `lift_horizontal_${tpl}`, 'rgt'); SB['hgrd' + st] = piece(sheet, scroll, `lift_horizontal_${tpl}`, 'grd');
       for (const d of ['up', 'down', 'left', 'right']) SB['b' + d + st] = piece(sheet, scroll, `button_${d}_${st === 'n' ? 'default' : 'pressed'}`, 'button');
+      await yieldMain();
     }
     SB.tv = piece(sheet, scroll, 'track_ver_default', 'track'); SB.th = piece(sheet, scroll, 'track_hor_default', 'track');
     const SBW = SB.tv.w, u = x => x.url;
@@ -103,6 +109,7 @@
     for (const [fam, name, weight] of [['HabboVolter', 'volter', 'normal'], ['HabboVolter', 'volterb', 'bold']]) {
       try { const b = f(name); const ff = new FontFace(fam, b, { weight }); await ff.load(); document.fonts.add(ff); fonts.push(name); fontBytes[name] = b; } catch (e) { /* optional */ }
     }
+    await yieldMain();
     const hex = c => '#' + ((c >>> 0) & 0xffffff).toString(16).padStart(6, '0');
     const css = `
 .panel.habbo{border-style:solid;border-width:${G.ty}px ${G.cr}px ${Math.min(G.cb, G.tx)}px ${G.tx}px;border-image:url(${fr.url}) ${frS.t} ${frS.r} ${frS.b} ${frS.l} fill / ${frS.t}px ${frS.r}px ${frS.b}px ${frS.l}px stretch;background:none;box-shadow:4px 4px 6px rgba(0,0,0,.35);padding:0;border-radius:0}
