@@ -183,8 +183,7 @@ these ids (click, move, pick up) are dropped before they reach the hotel.
 - `api.room.clear(key?)`, `api.room.count(key?)`, `api.room.isHighlight(id)`, `api.room.onTile(fn)` (= `commands.watchTiles`).
 - a tile may also have `stuff` (`{ type: 1, map: { r, g, b } }` for recolorable furni, `{ type: 0, state }` for a legacy string, `{ type: 5, ints }` for an int list) and `extra`. That is written into the injected ObjectAdd so colours and other states render. Without `stuff`, a legacy string `state` is used as before.
 - a wall item is `{ wall: ':w=x,y l=ox,oy l|r', typeId, state }` and is injected as `ItemAdd` (removed with `ItemRemove`). Floor height `z` is kept to three decimals.
-- They are removed when you change room, turn the plugin off, or call clear. Not verified on a live hotel yet: a
-  highlight furni may take the click on its tile (pick another class in that case).
+- They are removed when you change room, turn the plugin off, or call clear.
 
 ### Safety rules for sending
 - Off until you allow it, per plugin (**Can send** on its row). Removing a plugin removes its permission. A plugin cannot
@@ -332,14 +331,3 @@ spot. Client only (see `api.room`); needs the "Inject to client" hook.
 
 ### Floor plan
 Exports store `floorPlan` from `FloorHeightMap` (text + `fixedWallsHeight`), `RoomEntryTile` (door x/y/dir) and `RoomVisualizationSettings` (wall/floor thickness as the packet ints, −2…1). Config → **Fit floor to preset** offers **Expand** (`UpdateFloorProperties` with an expand-only merge at the build root) or **Replace** (the stored plan, with a warning). Saving a floor plan needs Builders Club; if `BuildersClubSubscriptionStatus` has already arrived with `secondsLeft` 0, the UI says "Can't save floor (not BC)". After a successful save, Habbo usually reloads the room - build again then.
-
-### Not verified on a live hotel yet
-- **UpdateFloorProperties** (expand or replace the floor plan) and whether a non-BC / non-owner save is refused the way the official editor refuses it.
-- **WiredSetObjectVariableValue** (state via `@state`): the client sends 5 fields (target, furni id, variable id,
-  value, mode). We send 5 with mode 0 and the `@state` id `-110`. Off by default.
-- **PlaceObject from inventory with a negative id** (`-<id> x y rot`): the client itself only negates
-  ids for pets. Default is negative; Settings → Inventory place id → Positive is the other choice.
-- **WiredFurniMove** is not in the build 128 or 133 name tables (not a real packet); wired movements come from `WiredMovements`, which is parsed
-  instead.
-- Builders Club placement, furnidata at `/gamedata/furnidata_json/1` on the hotel's own site, and the variable list
-  layout follow the client's parsers, but have only been tested against the simulated room.

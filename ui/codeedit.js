@@ -126,6 +126,38 @@
     q('.ce-name').textContent = o.name; q('.ce-ed').textContent = o.edited ? 'edited' : '';
     const raw = o.text || '';
     ta.value = raw; let saved = raw, err = null, vt = 0, lastLines = 0, paintT = 0, fmtTok = 0, destroyed = false;
+    const xmlStructure = text => {
+      const doc = new DOMParser().parseFromString(text, 'text/xml');
+      if (doc.querySelector('parsererror')) throw new Error('XML is not well-formed');
+      const visit = node => {
+        const children = Array.from(node.childNodes || []);
+        const hasElement = children.some(child => child.nodeType === 1);
+        const hasText = children.some(child => (child.nodeType === 3 && child.nodeValue.trim()) || child.nodeType === 4);
+        const content = children
+          .filter(child => !(hasElement && !hasText && child.nodeType === 3 && !String(child.nodeValue || '').trim()))
+          .map(visit);
+        if (node.nodeType === 9) return [9, content];
+        if (node.nodeType === 1) {
+          const attrs = Array.from(node.attributes, attr => [attr.namespaceURI || '', attr.name, attr.value])
+            .sort((a, b) => a[0].localeCompare(b[0]) || a[1].localeCompare(b[1]));
+          return [1, node.namespaceURI || '', node.nodeName, attrs, content];
+        }
+        if (node.nodeType === 3 || node.nodeType === 4 || node.nodeType === 8) return [node.nodeType, node.nodeValue || ''];
+        if (node.nodeType === 7) return [7, node.target, node.data];
+        if (node.nodeType === 10) return [10, node.name, node.publicId, node.systemId];
+        return [node.nodeType, node.nodeName || '', node.nodeValue || ''];
+      };
+      return JSON.stringify(visit(doc));
+    };
+    const sameContent = (a, b) => {
+      if (a === b) return true;
+      if (xml) {
+        try { return xmlStructure(a) === xmlStructure(b); } catch { return false; }
+      }
+      if (!wantJson) return false;
+      try { return JSON.stringify(JSON.parse(a)) === JSON.stringify(JSON.parse(b)); } catch { return false; }
+    };
+    const isDirty = () => !sameContent(ta.value, saved);
     for (const ev of ['keydown', 'keyup', 'keypress']) root.addEventListener(ev, e => e.stopPropagation());
 
     function lines() { return ta.value.split('\n').length; }
@@ -158,7 +190,7 @@
     }
     ta.addEventListener('input', () => { paintSoon(); clearTimeout(vt); vt = setTimeout(validate, 250); countMatches(); updDirty(); });
     ta.addEventListener('scroll', sync);
-    const updDirty = () => { q('[data-a=save]').classList.toggle('on', ta.value !== saved); };
+    const updDirty = (semantic = false) => { q('[data-a=save]').classList.toggle('on', semantic ? isDirty() : ta.value !== saved); };
     function setText(t) {
       ta.focus(); ta.select(); if (!doc.execCommand('insertText', false, t)) { ta.value = t; ta.dispatchEvent(new Event('input')); }
     }
@@ -195,7 +227,7 @@
     async function format() {
       const tok = ++fmtTok;
       const btn = q('[data-a=format]');
-      const wasDirty = ta.value !== saved; // keep real edits dirty; pure format is view-only
+      const source = ta.value, wasDirty = isDirty();
       try {
         if (btn) btn.disabled = true;
         let t;
@@ -203,9 +235,9 @@
           msg.textContent = 'Formatting XML…';
           await yieldMain();
           if (tok !== fmtTok || destroyed) return;
-          t = formatXml(ta.value);
-        } else if (wantJson || looksLikeJson(ta.value)) {
-          const src = ta.value;
+          t = formatXml(source);
+        } else if (wantJson || looksLikeJson(source)) {
+          const src = source;
           if (src.length < PRETTY_SYNC) {
             msg.textContent = 'Formatting…';
             await yieldMain();
@@ -216,14 +248,17 @@
           }
         } else throw new Error('not JSON or XML');
         if (tok !== fmtTok || destroyed) return;
-        if (t !== ta.value) {
-          // assign directly for large payloads (execCommand can choke)
-          if (t.length > PRETTY_SYNC) { ta.value = t; paint(); }
+        if (ta.value !== source) {
+          msg.textContent = 'Text changed while formatting; format again.';
+          return;
+        }
+        if (t !== source) {
+          if (!wasDirty || t.length > PRETTY_SYNC) { ta.value = t; paint(); countMatches(); }
           else setText(t);
         }
         // Formatting alone is not an edit - only prompt discard after real changes
         if (!wasDirty) saved = ta.value;
-        updDirty();
+        updDirty(true);
         validate();
         msg.textContent = 'Formatted.';
         toast('Formatted');
@@ -268,7 +303,7 @@
     q('.ce-find').addEventListener('keydown', e => { if (e.key === 'Escape') { e.stopPropagation(); showFind(false); } });
     paint(); validate(); updDirty();
     return {
-      dirty: () => ta.value !== saved, get value() { return ta.value; }, setValue: t => { setText(t); }, save, format, validate: () => validate(),
+      dirty: isDirty, get value() { return ta.value; }, setValue: t => { setText(t); }, save, format, validate: () => validate(),
       find: showFind, goto: (line) => { const ls = ta.value.split('\n'); let p = 0; for (let i = 0; i < Math.min(line - 1, ls.length); i++) p += ls[i].length + 1; ta.setSelectionRange(p, p); reveal(p); },
       setEdited: v => { q('.ce-ed').textContent = v ? 'edited' : ''; },
       destroy() { destroyed = true; fmtTok++; clearTimeout(vt); clearTimeout(paintT); host.innerHTML = ''; }, root,

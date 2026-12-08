@@ -1,0 +1,8 @@
+{
+  "1.0.5": [
+    "Added This Patch Notes page to the extension, allowing users to view the latest changes and updates directly within the extension.",
+    "Formatting XML or JSON alone no longer triggers the unsaved-changes prompt.",
+    "Furniture previews now render additive artwork correctly and preserve native image size and stable positioning across states.",
+    "Item and pet previews now have separate state handling while sharing the renderer."
+  ]
+}

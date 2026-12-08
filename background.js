@@ -2,25 +2,32 @@ const pops = new Map();   // id -> { tabId, frameId, winId, port }
 const toTab = (rec, op, id, m) => { try { chrome.tabs.sendMessage(rec.tabId, { hk: 'pop-to-page', op, id, m }, { frameId: rec.frameId }, () => void chrome.runtime.lastError); } catch {} };
 function drop(id, tellTab) { const rec = pops.get(id); if (!rec) return; pops.delete(id); if (tellTab) toTab(rec, 'closed', id); if (rec.winId != null) { try { chrome.windows.remove(rec.winId, () => void chrome.runtime.lastError); } catch {} } }
 
-// Plugin Store downloads: bundled store/* or the fixed GitHub raw registry host only (no arbitrary URL proxy)
+// Plugin Store and patch-note downloads use fixed GitHub raw paths only (no arbitrary URL proxy).
 const STORE_MAX = 2 * 1024 * 1024;
+const PATCH_NOTES_MAX = 64 * 1024;
 const STORE_HOST = 'raw.githubusercontent.com';
 const STORE_PREFIX = '/Femq/habbo-hook-store/';
+const PATCH_NOTES_URL = 'https://raw.githubusercontent.com/Femq/habbo-hook/main/patch_notes.json';
+const PATCH_NOTES_PATH = '/Femq/habbo-hook/main/patch_notes.json';
 function storeUrl(u) {
   if (u.startsWith('ext:///')) {
     const path = u.slice(7).split(/[?#]/)[0];
+    if (path === 'patch_notes.json') return chrome.runtime.getURL(path);
     if (!/^store\/[\w./-]+$/.test(path) || path.includes('..')) throw new Error('bad path');
     return chrome.runtime.getURL(path);
   }
   const x = new URL(u);
-  if (x.protocol !== 'https:' || x.username || x.password) throw new Error('bad url');
-  if (x.hostname !== STORE_HOST || !x.pathname.startsWith(STORE_PREFIX)) throw new Error('host not allowed');
-  return x.href;
+  if (x.protocol !== 'https:' || x.username || x.password || x.origin !== 'https://' + STORE_HOST) throw new Error('bad url');
+  if (x.pathname.startsWith(STORE_PREFIX)) return x.href;
+  if (x.pathname === PATCH_NOTES_PATH && !x.search && !x.hash) return x.href;
+  throw new Error('host not allowed');
 }
 async function storeFetch(msg) {
-  const r = await fetch(storeUrl(msg.url), { cache: 'no-store', credentials: 'omit' });
+  const url = storeUrl(msg.url);
+  const r = await fetch(url, { cache: 'no-store', credentials: 'omit' });
   if (!r.ok) return { ok: false, status: r.status, error: 'HTTP ' + r.status };
-  const buf = new Uint8Array(await r.arrayBuffer()); if (buf.length > STORE_MAX) return { ok: false, status: r.status, error: 'too big' };
+  const buf = new Uint8Array(await r.arrayBuffer());
+  if (buf.length > (url === PATCH_NOTES_URL ? PATCH_NOTES_MAX : STORE_MAX)) return { ok: false, status: r.status, error: 'too big' };
   let bin = ''; for (let i = 0; i < buf.length; i += 0x8000) bin += String.fromCharCode.apply(null, buf.subarray(i, i + 0x8000));
   const type = r.headers.get('content-type') || '';
   const b64 = btoa(bin);

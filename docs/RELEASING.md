@@ -1,13 +1,13 @@
 # Releasing
 
-Open-source builds ship as a zip on [GitHub Releases](https://github.com/Femq/habbo-hook/releases) (unpacks to `habbo-hook-extension/` for Load unpacked). The Chrome Web Store listing uses the **same** packaged zip (`dist/habbo-hook-<version>.zip` from `node scripts/build.js`), uploaded privately in the CWS dashboard - not a `.crx`.
+Open-source builds ship as a zip on [GitHub Releases](https://github.com/Femq/habbo-hook/releases) (unpacks to `habbo-hook-extension/` for Load unpacked). The Chrome Web Store listing uses the **same** packaged zip (`dist/builds/habbo-hook-<version>.zip` from `node scripts/build.js`), uploaded privately in the CWS dashboard - not a `.crx`.
 
 ## By hand
-1. Bump `version` in `manifest.json` and `extVersion` in `core/hook.js`, and commit.
-2. Build: `node scripts/build.js` → `dist/habbo-hook-<version>.zip`.
+1. Bump `version` in `manifest.json` and `extVersion` in `core/hook.js`. Add the matching version key and notes array to `patch_notes.json`, then commit and push the file so the extension can fetch current notes from `main`. The release ZIP also bundles this JSON as a local/offline fallback.
+2. Build: `node scripts/build.js` → `dist/builds/habbo-hook-<version>.zip`. This is a local candidate; test it before uploading, including that the matching patch notes appear in Scripter.
 3. Publish the zip on GitHub Releases, and (when shipping to CWS) upload that same zip in the Web Store dashboard:
    ```
-   gh release create v<version> dist/habbo-hook-<version>.zip --title "Habbo Hook <version>" --notes "What changed"
+   gh release create v<version> dist/builds/habbo-hook-<version>.zip --title "Habbo Hook <version>" --notes "What changed"
    ```
 
 ## Automatically on every tag
@@ -44,7 +44,7 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           v=${GITHUB_REF_NAME#v}
-          gh release create "${GITHUB_REF_NAME}" "dist/habbo-hook-${v}.zip" --title "Habbo Hook ${v}" --generate-notes
+          gh release create "${GITHUB_REF_NAME}" "dist/builds/habbo-hook-${v}.zip" --title "Habbo Hook ${v}" --generate-notes
 ```
 
 ## Self-hosting / CRX (optional)

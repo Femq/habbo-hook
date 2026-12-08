@@ -1,11 +1,11 @@
 #!/usr/bin/env node
 // node scripts/build.js [outDir]
-// Packs the extension into dist/habbo-hook-<version>.zip (version from manifest.json).
+// Packs the extension into dist/builds/habbo-hook-<version>.zip (version from manifest.json).
 // Zip unpacks to habbo-hook-extension/ for Load unpacked. Node 14+, no dependencies.
 const fs = require('fs'), path = require('path'), zlib = require('zlib'), { spawnSync } = require('child_process');
 
 const root = path.join(__dirname, '..');
-const outDir = path.resolve(process.argv[2] || path.join(root, 'dist'));
+const outDir = path.resolve(process.argv[2] || path.join(root, 'dist', 'builds'));
 const version = JSON.parse(fs.readFileSync(path.join(root, 'manifest.json'), 'utf8')).version;
 const out = path.join(outDir, `habbo-hook-${version}.zip`);
 
@@ -23,7 +23,7 @@ if (hasSources) {
 }
 
 // what ships: the extension itself plus its two docs
-const INCLUDE = ['manifest.json', 'rules.json', 'background.js', 'core', 'data', 'ui', 'plugins', 'store', 'icons', 'README.md', 'PLUGINS.md'];
+const INCLUDE = ['manifest.json', 'rules.json', 'background.js', 'patch_notes.json', 'core', 'data', 'ui', 'plugins', 'store', 'icons', 'README.md', 'PLUGINS.md'];
 const PREFIX = 'habbo-hook-extension/';
 // Private builtin sources may exist locally; zip always ships .hook (+ generated load.js) only.
 const SKIP = /^(plugins\/builtin\/(?!load\.js$)[^/]+\.js)$/;

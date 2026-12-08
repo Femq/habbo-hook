@@ -1,6 +1,6 @@
 # Privacy Policy: Hook Packet Tools
 
-_Last updated: 4 December 2026_
+_Last updated: 7 December 2026_
 
 Hook Packet Tools (the "extension", also known as Habbo Hook) is an unofficial browser extension for the Habbo HTML5 web client. It is not made by or connected to the game's publisher.
 
@@ -19,6 +19,7 @@ Your settings, saved presets, wardrobe, installed plugins and optional chat log 
 The extension adds no servers of its own. The only network requests it makes are:
 1. **The game itself.** The Habbo client's own launcher script and game data, loaded from the hotel's servers exactly as the normal client does. Packet traffic stays on Habbo's connection; the extension reads and (when you allow it) writes on that same game link - it does not open a second channel to ship your data elsewhere.
 2. **Plugin Store (only when you use it).** Opening the Store tab, or Install / Update, downloads the plugin list, images and files from `raw.githubusercontent.com/Femq/habbo-hook-store/` only. That host is allowlisted in the extension; arbitrary URLs are not fetched. GitHub can see your IP address, as with any download from its servers. Each downloaded plugin is checked against a SHA-256 hash before it is installed.
+3. **Update notes.** When you launch Scripter on a version whose notes have not yet been shown, the extension tries `patch_notes.json` from `raw.githubusercontent.com/Femq/habbo-hook/`. If that is unavailable, it reads the copy packaged with the extension. The GitHub request contains no personal data; GitHub can see your IP address.
 
 ## Plugins
 Plugins are small programs you choose to install or import. Each one lists what it may do before you install it, and a plugin can only send game messages after you allow it. A plugin from a third party is governed by that plugin's own source and behaviour; every Store plugin links to its public source code.

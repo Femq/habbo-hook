@@ -6,6 +6,7 @@ Official builds ship on the [Chrome Web Store](https://chromewebstore.google.com
 
 - [Install](#install)
 - [Features](#features)
+- [Screenshots](#screenshots)
 - [Plugins](#plugins)
 - [Contributing](#contributing)
 - [Privacy](#privacy)
@@ -38,6 +39,28 @@ Keys (click the game first): **Ctrl+Shift+M** Mod Tools, **Ctrl+Shift+H** Explor
 - **Debug**: window and component inspector.
 - **Pop-out windows**: double-click a tab in Explorer to pop it out. Press **v** or drop it on Explorer’s title bar to dock it back. Double-click a window’s title bar to shrink it to a pill, or to restore it.
 
+## Screenshots
+
+### Packet Logger and Composer
+Follow incoming and outgoing traffic, search the log, inspect decoded packet details, and compose packets from the same workspace.
+
+![Packet Logger alongside the Composer](docs/images/packet-logger-composer.png)
+
+### Furniture previews and asset editing
+Open a furniture `.hab` bundle to inspect its sprite assets and edit pixel art while keeping the furniture states and colors in view.
+
+![Furniture bundle and sprite editor](docs/images/furniture-assets-editor.png)
+
+### Pet previews and palette editing
+Preview a pet's posture while testing palette colors and tint.
+
+![Pet preview with palette and tint controls](docs/images/pet-preview-palette-editor.png)
+
+### Plugins and Store
+Browse community plugins, review their summaries, and install or update them in-game.
+
+![In-client plugin Store](docs/images/plugin-store.png)
+
 ## Plugins
 Write your own, or install approved ones from the Store.
 
@@ -59,13 +82,13 @@ Mod Tools → Plugins → **Store** lists plugins from [habbo-hook-store](https:
 The extension collects **no personal data**, has no analytics or tracking, and runs in your browser. Full policy: [docs/PRIVACY-POLICY.md](docs/PRIVACY-POLICY.md).
 
 ## Build and releases
-`node scripts/build.js` packs `dist/habbo-hook-<version>.zip` (version from `manifest.json`; Node 14+, no dependencies). Same input → same zip. Unpacks to `habbo-hook-extension/`.
+`node scripts/build.js` packs a local candidate to `dist/builds/habbo-hook-<version>.zip` (version from `manifest.json`; Node 14+, no dependencies). Same input → same zip. Unpacks to `habbo-hook-extension/`. Published ZIPs are archived separately under `dist/published/`; don't upload a candidate until it has been tested and its version confirmed.
 
 Bump `version` in `manifest.json` and `extVersion` in `core/hook.js`, commit, then:
 
 ```
 node scripts/build.js
-gh release create v<version> dist/habbo-hook-<version>.zip --title "Habbo Hook <version>" --notes "What changed"
+gh release create v<version> dist/builds/habbo-hook-<version>.zip --title "Habbo Hook <version>" --notes "What changed"
 ```
 
 Tag-based automation: [docs/RELEASING.md](docs/RELEASING.md). Chrome Web Store updates are published separately.
@@ -73,18 +96,20 @@ Tag-based automation: [docs/RELEASING.md](docs/RELEASING.md). Chrome Web Store u
 ## Project layout
 ```
 manifest.json, rules.json   manifest; rule that blocks the original launcher
-background.js               popout windows, Store downloads
+patch_notes.json            version-keyed release notes loaded by the Scripter UI and included in builds
+background.js               popout windows, Store and patch-note downloads
 core/       hook, patcher, adapt, loader, launch, fallback, state, notify, bridge, chat commands
 data/       header names, decoding, summaries, composer signatures, .hab reader
 ui/         windows, dialogs, theme, editors, debug, popout
 plugins/    runtime.js (loader, API, Plugins window), store.js (Store), builtin/ (*.hook + load.js; sources not published)
 store/      bundled registry (empty list)
-docs/       plugin-building guide, privacy, releasing
+docs/       guides, privacy/release docs, README screenshots
 scripts/    build.js (release zip), pack.js (plugin .hook packing; --builtins regenerates hooks + load.js)
+dist/       published/ (published ZIP archive), builds/ (local candidates), testing/ (local unpacked tests and baselines)
 ```
 
 ## Safety
 - Nothing is sent or changed unless you send it, or allow a plugin to (per plugin, listed packets only, rate limited, Stop all).
 - Plugins run in the game page, so only install ones you trust.
 - No Habbo assets are included; the look is read from your own client at runtime.
-- Extension-originated network is limited to Habbo’s own game URLs and (when you use the Store) `raw.githubusercontent.com/Femq/habbo-hook-store/`. No analytics or telemetry.
+- Extension-originated network is limited to Habbo’s own game URLs and the Store files at `raw.githubusercontent.com/Femq/habbo-hook-store/` (when you use the Store). Patch notes are fetched from `raw.githubusercontent.com/Femq/habbo-hook/main/patch_notes.json`, with the packaged `patch_notes.json` used as a local/offline fallback. No personal data, analytics or telemetry is sent.

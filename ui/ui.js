@@ -246,8 +246,8 @@ pre{margin:2px 0 6px;padding:5px;background:var(--bg);border:1px solid var(--lin
 .hab .palcell{display:flex;flex-direction:column;align-items:center;gap:2px;width:40px}
 .hab .palcell .palix{font-size:9px;color:var(--mut);line-height:1;font-variant-numeric:tabular-nums}
 .hab .palprev{display:flex;gap:10px;align-items:flex-start;flex-wrap:wrap;min-width:0;flex:none;position:sticky;top:0;z-index:2;background:var(--bg3);padding:4px 0 6px}
-.hab .palprev-view{flex:none;width:120px;height:120px;box-sizing:border-box;display:flex;align-items:center;justify-content:center;overflow:auto;background:repeating-conic-gradient(#ddd 0 25%,#fff 0 50%) 0 0/12px 12px;border:1px solid var(--line);padding:4px}
-.hab .palprev-view canvas{image-rendering:pixelated;image-rendering:crisp-edges;display:block;width:auto;height:auto;max-width:none;max-height:none;flex:none}
+.hab .palprev-view{flex:none;width:160px;height:160px;box-sizing:border-box;display:flex;align-items:center;justify-content:center;overflow:hidden;background:repeating-conic-gradient(#ddd 0 25%,#fff 0 50%) 0 0/12px 12px;border:1px solid var(--line);padding:4px}
+.hab .palprev-view canvas{image-rendering:pixelated;image-rendering:crisp-edges;display:block;width:150px;height:150px;max-width:100%;max-height:100%;flex:none}
 .hab .palprev-side{flex:1;min-width:180px;display:flex;flex-direction:column;gap:6px}
 .hab .palprev-side .cp{order:-1}
 .hab .binhex{margin:0;padding:6px 8px;max-height:min(280px,40vh);overflow:auto;white-space:pre;font:11px/1.35 "IBM Plex Mono","Ubuntu Mono",ui-monospace,Menlo,Consolas,monospace;background:var(--bg2);border:1px solid var(--line2);user-select:text;flex:none}
@@ -2135,7 +2135,17 @@ button.prom{font-weight:700;outline:2px solid var(--acc);outline-offset:-2px}but
     e.preventDefault(); habGo(to, true);
   });
   $('hQ').addEventListener('keydown', e => { if ((e.key === 'ArrowDown' || e.key === 'Enter') && habS.items.length) { e.preventDefault(); $('hFiles').focus({ preventScroll: true }); habGo(Math.max(0, curIdx()), true); } });
-  const IE = globalThis.__habboImgEdit, CE = globalThis.__habboCodeEdit, PP = globalThis.__habboPetPreview;
+  const IE = globalThis.__habboImgEdit, CE = globalThis.__habboCodeEdit;
+  const SP = globalThis.__habboSpritePreview, PP = globalThis.__habboPetPreview, IP = globalThis.__habboItemPreview;
+  async function getPackPreview(hab) {
+    if (!SP || !SP.canPreview || !SP.canPreview(hab)) return null;
+    for (const api of [PP, IP]) {
+      if (!api || !api.packInfo) continue;
+      const info = await api.packInfo(hab);
+      if (info) return { api, info };
+    }
+    return null;
+  }
   let habPending = 0;
   async function refreshPending() {
     if (!HE) return;
@@ -2167,10 +2177,11 @@ button.prom{font-weight:700;outline:2px solid var(--acc);outline-offset:-2px}but
     return /pal/i.test(name) || len === 768;
   }
   async function habAttachPreview(parent) {
-    if (!PP || !PP.canPreview || !PP.canPreview(habS.hab) || !parent) return null;
-    let info = null;
-    try { info = await PP.packInfo(habS.hab); } catch { return null; }
-    if (!info) return null;
+    if (!parent) return null;
+    let preview;
+    try { preview = await getPackPreview(habS.hab); } catch { return null; }
+    if (!preview) return null;
+    const { api: previewApi, info } = preview;
     // Pets need a palette file for meaningful remap; furni colors live in the JSON.
     if (info.pet && !info.hasPalette && !info.colors.length) return null;
     if (!info.pet && !info.colors.length && !info.hasPalette) {
@@ -2188,14 +2199,14 @@ button.prom{font-weight:700;outline:2px solid var(--acc);outline-offset:-2px}but
       : (info.pet ? (dirs.includes(2) ? 2 : dirs[0]) : (dirs.includes(0) ? 0 : (dirs.includes(2) ? 2 : dirs[0])));
     const parseAnimId = (raw) => {
       if (raw == null || raw === '') return 0;
-      if (PP.isPlayAnim && PP.isPlayAnim(raw)) return 'play';
+      if (SP.isPlayAnim && SP.isPlayAnim(raw)) return 'play';
       if (String(raw) === 'play') return 'play';
       const n = +raw;
       return Number.isFinite(n) ? n : 0;
     };
     const bar = parent.ownerDocument.createElement('div');
     bar.className = 'palwrap';
-    bar.innerHTML = `<div class="palprev"><div class="palprev-view"><canvas id="hPackPrev" width="1" height="1"></canvas></div>`
+    bar.innerHTML = `<div class="palprev"><div class="palprev-view"><canvas id="hPackPrev" width="150" height="150"></canvas></div>`
       + `<div class="palprev-side"><div class="cp"><label>dir <select id="hPackDir">${dirs.map(d => `<option value="${d}"${d === defDir ? ' selected' : ''}>${d}</option>`).join('')}</select></label>`
       + (postures.length ? `<label>${esc(stateLab)} <select id="hPackPose">${postures.map(p => {
           const val = (p.play || p.id === 'play') ? 'play' : String(p.animId);
@@ -2217,17 +2228,17 @@ button.prom{font-weight:700;outline:2px solid var(--acc);outline-offset:-2px}but
       const poseEl = bar.querySelector('#hPackPose');
       if (poseEl) animId = parseAnimId(poseEl.value);
       const animEl = bar.querySelector('#hPackAnim');
-      const playing = animId === 'play' || (PP.isPlayAnim && PP.isPlayAnim(animId));
+      const playing = animId === 'play' || (SP.isPlayAnim && SP.isPlayAnim(animId));
       if (playing && animEl) animEl.checked = true;
       const animate = playing || !!(animEl && animEl.checked);
       return { tint, dir, colorId, animId: playing ? 'play' : animId, animate, scalePx: 1 };
     };
-    if (PP.animate && canvas) {
-      ctrl = PP.animate(canvas, habS.hab, optsFromUi());
+    if (previewApi.animate && canvas) {
+      ctrl = previewApi.animate(canvas, habS.hab, optsFromUi());
     } else {
       const paint = async () => {
         try {
-          const r = await PP.render(canvas, habS.hab, optsFromUi());
+          const r = await previewApi.render(canvas, habS.hab, optsFromUi());
           if (!r || !r.ok) canvas.title = (r && r.reason) || 'preview unavailable';
         } catch (e) { canvas.title = e.message || 'preview failed'; }
       };
@@ -2293,14 +2304,14 @@ button.prom{font-weight:700;outline:2px solid var(--acc);outline-offset:-2px}but
       const markDirty = v => { dirty = !!v; const s = $('hSave'); if (s) s.disabled = !dirty; const m = $('hMsg'); if (m && dirty) m.textContent = 'Unsaved - Save, then Apply & reload.'; };
       let palHtml = '';
       const usedIdx = [];
-      const showPreview = isPal && PP && PP.canPreview && PP.canPreview(habS.hab);
+      const showPreview = isPal && SP && SP.canPreview && SP.canPreview(habS.hab);
       let tintHex = '#ffffff', colorId = null, packColors = [], packDirs = [2], isPetPrev = true;
-      let prevCtrl = null;
+      let prevCtrl = null, previewApi = null;
       if (isPal) {
         for (let i = 0; i < nCol; i++) { const [r, g, b] = rgbAt(i); if (r | g | b) usedIdx.push(i); }
         sel = usedIdx.length ? usedIdx[0] : 0;
         palHtml = `<div class="palwrap">`
-          + (showPreview ? `<div class="palprev"><div class="palprev-view"><canvas id="hPalPrev" width="1" height="1"></canvas></div><div class="palprev-side">`
+          + (showPreview ? `<div class="palprev"><div class="palprev-view"><canvas id="hPalPrev" width="150" height="150"></canvas></div><div class="palprev-side">`
             + `<div class="cp" id="hPrevOpts"></div>`
             + `<div class="cp"><span class="legend" id="hPalSlotLab">slot ${sel}</span>`
             + `<input type="color" id="hPalCol" value="${hexOf(...rgbAt(sel))}" title="Colour for the selected palette slot">`
@@ -2338,7 +2349,7 @@ button.prom{font-weight:700;outline:2px solid var(--acc);outline-offset:-2px}but
       let paletteSource = name, paletteTag = null, multiPal = false;
       const parseAnimId = (raw) => {
         if (raw == null || raw === '') return 0;
-        if (PP && PP.isPlayAnim && PP.isPlayAnim(raw)) return 'play';
+        if (SP && SP.isPlayAnim && SP.isPlayAnim(raw)) return 'play';
         if (String(raw) === 'play') return 'play';
         const n = +raw;
         return Number.isFinite(n) ? n : 0;
@@ -2359,11 +2370,11 @@ button.prom{font-weight:700;outline:2px solid var(--acc);outline-offset:-2px}but
       };
       const refreshPreview = async () => {
         if (!showPreview) return;
-        const canvas = $('hPalPrev'); if (!canvas || !PP) return;
+        const canvas = $('hPalPrev'); if (!canvas || !previewApi) return;
         if (prevCtrl) { prevCtrl.setOpts(previewOpts()); prevCtrl.refresh(); return; }
-        if (!PP.render) return;
+        if (!previewApi.render) return;
         try {
-          const r = await PP.render(canvas, habS.hab, previewOpts());
+          const r = await previewApi.render(canvas, habS.hab, previewOpts());
           if (!r || !r.ok) canvas.title = (r && r.reason) || 'preview unavailable';
         } catch (err) { canvas.title = err.message || 'preview failed'; }
       };
@@ -2408,10 +2419,12 @@ button.prom{font-weight:700;outline:2px solid var(--acc);outline-offset:-2px}but
         };
         $('hPalCol').oninput = () => setColour(sel, $('hPalCol').value);
         (async () => {
-          if (!showPreview || !PP.packInfo) { refreshPreview(); return; }
+          if (!showPreview) { refreshPreview(); return; }
           try {
-            const info = await PP.packInfo(habS.hab);
-            if (info) {
+            const preview = await getPackPreview(habS.hab);
+            if (preview) {
+              const { api, info } = preview;
+              previewApi = api;
               isPetPrev = !!info.pet;
               multiPal = !!info.multiPalette;
               packColors = info.colors || [];
@@ -2478,9 +2491,9 @@ button.prom{font-weight:700;outline:2px solid var(--acc);outline-offset:-2px}but
                 };
               }
               const canvas = $('hPalPrev');
-              if (canvas && PP.animate) {
+              if (canvas && previewApi.animate) {
                 try { if (prevCtrl) prevCtrl.stop(); } catch {}
-                prevCtrl = PP.animate(canvas, habS.hab, previewOpts());
+                prevCtrl = previewApi.animate(canvas, habS.hab, previewOpts());
               }
             }
           } catch {}
@@ -2860,13 +2873,106 @@ button.prom{font-weight:700;outline:2px solid var(--acc);outline-offset:-2px}but
       clampBox(w.el);
     });
   }
+  const PATCH_NOTES_URL = 'https://raw.githubusercontent.com/Femq/habbo-hook/main/patch_notes.json';
+  let patchNotesRequestId = 0;
+  function fetchPatchNotesFrom(url) {
+    const rid = 'pn' + (++patchNotesRequestId);
+    return new Promise((resolve, reject) => {
+      let sent = false;
+      const finish = () => { clearTimeout(timer); removeEventListener('message', onMessage); };
+      const timer = setTimeout(() => { finish(); reject(new Error('request timed out')); }, 10000);
+      const onMessage = ev => {
+        const m = ev.data;
+        if (ev.source !== window || !m || m.__hkpop !== 1 || m.to !== 'page') return;
+        if (m.op === 'bridge' && !sent) {
+          sent = true;
+          window.postMessage({ __hkpop: 1, to: 'bridge', op: 'fetch', rid, url, as: 'bytes' }, location.origin);
+          return;
+        }
+        if (m.op !== 'fetched' || m.rid !== rid) return;
+        finish();
+        if (!m.ok) { reject(new Error(m.error || 'HTTP ' + (m.status || 0))); return; }
+        if (typeof m.data !== 'string') { reject(new Error('invalid response')); return; }
+        try {
+          const binary = atob(m.data);
+          const bytes = Uint8Array.from(binary, c => c.charCodeAt(0));
+          resolve(new TextDecoder().decode(bytes));
+        } catch (e) { reject(new Error('invalid response encoding: ' + String(e && e.message || e))); }
+      };
+      addEventListener('message', onMessage);
+      window.postMessage({ __hkpop: 1, to: 'bridge', op: 'ping' }, location.origin);
+    });
+  }
+  async function fetchPatchNotes(version) {
+    let remoteError = null;
+    try {
+      const text = await fetchPatchNotesFrom(PATCH_NOTES_URL);
+      const catalog = JSON.parse(text);
+      if (!catalog || typeof catalog !== 'object' || Array.isArray(catalog)) throw new Error('invalid patch notes catalog');
+      if (Object.prototype.hasOwnProperty.call(catalog, version)) return catalog[version];
+    } catch (e) { remoteError = e; }
+    try {
+      const text = await fetchPatchNotesFrom('ext:///patch_notes.json');
+      const catalog = JSON.parse(text);
+      if (!catalog || typeof catalog !== 'object' || Array.isArray(catalog)) throw new Error('invalid bundled patch notes catalog');
+      return Object.prototype.hasOwnProperty.call(catalog, version) ? catalog[version] : null;
+    } catch (e) {
+      if (remoteError) throw new Error(`remote: ${remoteError.message}; bundled: ${e.message}`);
+      throw e;
+    }
+  }
+  async function patchNotesIfNew(onClose) {
+    const version = String(H.extVersion || '');
+    if (!version || lsGet('habboHook.patchNotesSeen', '') === version) return false;
+    let notes;
+    try {
+      notes = await fetchPatchNotes(version);
+      if (notes == null) return false;
+      if (!Array.isArray(notes) || notes.length > 20 || notes.some(note => typeof note !== 'string' || !note.trim() || note.length > 500)) {
+        throw new Error('invalid notes for version ' + version);
+      }
+      notes = notes.map(note => note.trim());
+    } catch (e) {
+      console.warn('[habbo-hook] unable to load patch notes:', String(e && e.message || e));
+      return false;
+    }
+    if (!notes.length) return false;
+    const w = makeWindow({ title: `What's new in Hook Packet Tools ${version}`, key: 'patch-notes-' + version, width: 440, height: 360, minWidth: 300, minHeight: 240, popOut: false, cls: 'welc' });
+    w.body.innerHTML =
+      `<div class="welc-scroll">` +
+        `<h1>What's new in Hook Packet Tools ${esc(version)}</h1>` +
+        `<p>Here are the changes in this update:</p>` +
+        notes.map(note => `<p class="bullet">·&nbsp;${esc(note)}</p>`).join('') +
+      `</div>` +
+      `<div class="welc-acts"><button type="button" class="go welc-ok">Got it</button></div>`;
+    const ok = w.body.querySelector('.welc-ok');
+    if (ok) ok.onclick = () => w.close();
+    lsSet('habboHook.patchNotesSeen', version);
+    w.onClose(() => {
+      try { w.destroy(); } catch {}
+      if (onClose) onClose();
+    });
+    w.show();
+    requestAnimationFrame(() => {
+      const r = w.el.getBoundingClientRect();
+      w.el.style.left = Math.max(8, Math.round((innerWidth - r.width) / 2)) + 'px';
+      w.el.style.top = Math.max(8, Math.round((innerHeight - r.height) / 2) - 24) + 'px';
+      clampBox(w.el);
+    });
+    return true;
+  }
   function startWindows() {
     mtDockArmed = true;
     if (S.visible) setVisible(true); else flush();
     if (mtShown) setMt(true); else { syncMtDock(); }
     showKeys(); applyTheme(); applyHud(); applyToolVis();
     for (const t of POP_TABS) if (popGeom[t] && popGeom[t].on) popOut(t);
-    welcomeIfFirst();
+    patchNotesIfNew(welcomeIfFirst).then(shown => {
+      if (!shown) welcomeIfFirst();
+    }).catch(e => {
+      console.warn('[habbo-hook] unable to display patch notes:', String(e && e.message || e));
+      welcomeIfFirst();
+    });
   }
   const launchMode = () => H.launch || 'scripter';
   if (launchMode() === 'normal' || launchMode() === 'skip') {
