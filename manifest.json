@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Hook Packet Tools",
-  "version": "1.0.5",
+  "version": "1.5.0",
   "description": "Packet log, composer, plugins and tools for the Habbo HTML5 client. Runs locally and collects no data.",
   "minimum_chrome_version": "111",
   "icons": {
