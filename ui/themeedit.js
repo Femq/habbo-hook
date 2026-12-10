@@ -30,7 +30,7 @@
 
   function toHab(css) {
     const h = String(css || '').replace(/^#/, '').toLowerCase();
-    if (!/^[0-9a-f]{6}$/.test(h)) throw new Error('colour must be #rrggbb');
+    if (!/^[0-9a-f]{6}$/.test(h)) throw new Error('Enter a 6-digit color code, for example #418db0.');
     return '0xff' + h;
   }
   function toCss(hab) {
@@ -67,8 +67,8 @@
   function setFirstFrameColor(xml, css) {
     const hab = toHab(css);
     const tag = firstFrameTag(xml);
-    if (!tag) throw new Error('no <frame> in layout');
-    if (!/\scolor="/i.test(tag)) throw new Error('frame has no color attribute');
+    if (!tag) throw new Error('This window has no frame to recolor.');
+    if (!/\scolor="/i.test(tag)) throw new Error('This frame has no color setting.');
     const next = tag.replace(/\scolor="0x[0-9a-fA-F]+"/i, ' color="' + hab + '"');
     return xml.replace(tag, next);
   }
@@ -199,7 +199,7 @@
   }
   async function applyFeatured(build, id, css) {
     const t = FEATURED.find(x => x.id === id);
-    if (!t) throw new Error('unknown window ' + id);
+    if (!t) throw new Error('This window could not be found.');
     await applyFiles(build, t.files, css, { id: t.id });
   }
   async function resetAll(build) {
@@ -475,7 +475,7 @@
   function findOpen(targets) { const L = TL(); if (L && L.findOpen) return L.findOpen(targets); return retint(targets, null, { dry: true }); }
   function previewStatus(targets, hab, opts) {
     const o = opts || {};
-    const note = o.note || (o.stylesReload ? 'Style defaults need reload' : '');
+    const note = o.note || (o.stylesReload ? 'Default colors need Apply & reload' : '');
     if (!hookReady() && !o.assumeHook) return { id: 'reload', label: 'Reload needed', tinted: 0, seen: 0, note };
     const t = o.dry || hab == null ? findOpen(targets) : retint(targets, hab);
     if (t.seen > 0 && (o.dry || hab == null || t.tinted > 0)) return { id: 'live', label: 'Live', tinted: t.tinted, seen: t.seen, note };
@@ -550,8 +550,8 @@
     const other = st.others.map(r => `<div class="terow" data-okey="${esc(keyOf(r.bundle, r.name))}"><label title="${esc(r.bundle + '/' + r.name)}">${esc(r.label)} <span class="legend">${esc(r.bundle)}</span><input type="color" data-b="${esc(r.bundle)}" data-n="${esc(r.name)}" value="${esc(pickerValue(r.cur))}"></label>${badge(lastStatus.get(keyOf(r.bundle, r.name)))}</div>`).join('');
     const allSt = lastStatus.get('all');
     return `<div class="thed">
-      <div class="cp"><b>Theme editor</b><span class="legend">Recolours Habbo window chrome (frames and title bars). Live windows are stored in this extension and applied on the next open (and to already-open windows) with no reload and no client .hab edit. Style defaults still need Apply &amp; reload.</span></div>
-      <div class="note">Classic windows each have their own layout <code>color</code>, so the friends list can be one colour and the navigator another. “All classic windows” also updates the shared style 0 / 3 defaults (those style defaults need a reload). The toolbar, friend bar and Illumina (light/purple) windows use other skins and are not changed here. This editor only edits XML colours (not skin PNGs), so colours stay pixel-exact and are not double-tinted. Status: <b>Live</b> = colour is applied as the window is built or shown (no reload, and no client .hab edit). <b>Reload</b> = needs Apply &amp; reload (style defaults parsed once at start). A green dot means that window is currently open.</div>
+      <div class="cp"><b>Theme editor</b><span class="legend">Change the colors of Habbo windows. Most updates apply immediately; some require Apply &amp; reload.</span></div>
+      <div class="note">Changes marked “Live” apply immediately. Changes marked “Reload” take effect after Apply &amp; reload. Set colors per window or apply them to all classic windows. Images and other skins are unchanged. A green dot marks an open window.</div>
       <div class="sec">Presets</div>
       <div class="setrow wrap tepresets">${presets}</div>
       <div class="setrow"><button type="button" id="teReset">Reset window colours to original</button></div>
@@ -703,7 +703,7 @@
     const seedStatuses = now => {
       for (const t of now.featured || []) lastStatus.set(t.id, capStatus(t.files || []));
       for (const r of now.others || []) lastStatus.set(keyOf(r.bundle, r.name), capStatus([r]));
-      lastStatus.set('all', capStatus(now.allBlue || [], { kind: 'reload', stylesReload: true, note: 'Style defaults need Apply & reload. Live windows already update without a reload.' }));
+      lastStatus.set('all', capStatus(now.allBlue || [], { kind: 'reload', stylesReload: true, note: 'Default colors need Apply & reload. Open windows update immediately.' }));
     };
     seedStatuses(st);
     host.innerHTML = render(st);

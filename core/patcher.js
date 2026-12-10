@@ -1,6 +1,6 @@
 // Build-agnostic patcher for the classic-js HabboAirLauncher.browser.js.
 (() => {
-  const PATCH_VERSION = 13;
+  const PATCH_VERSION = 15;
 
   const HOTELS = ['habbo.com', 'habbo.fi', 'habbo.com.br', 'habbo.es', 'habbo.de', 'habbo.fr', 'habbo.it', 'habbo.nl', 'habbo.com.tr'];
   const LAUNCHER_RE = /^https:\/\/images\.habbo\.(?:com|fi|com\.br|es|de|fr|it|nl|com\.tr)\/habbo-clients\/classic-js\/[\w.-]+\/((\d+)_classic-js-([0-9a-f]+))\/habbo-air\/HabboAirLauncher\.browser\.js(?:[?#].*)?$/;
@@ -345,6 +345,30 @@
         return { names: { NOTIFY_ADD: add[1] }, edits: [
           { pos: m.index, del: 0, ins: `try{globalThis.__hkNotifier=this}catch(__e){}` },
           { pos: src.length, del: 0, ins: `\n;try{globalThis.__hkNotifyAnchor=${JSON.stringify(add[1])}}catch(__e){}\n` },
+        ] };
+      }],
+    ]);
+
+    A('room-render', false, 'Room screenshot', [
+      ['room-engine-render', () => {
+        const m = firstMatch(src, new RegExp(String.raw`(?<=[;}])(${ID})\((${ID}),(${ID}),(${ID})\)\{\4=\4\.replace\(/.{1,40}?/g,""\);let (${ID})=this\.getRoomCanvas\(\2,\3\);if\(\5==null\)return;let (${ID})=\5\.(${ID})\(\),(${ID});try\{\8=(${ID})\.encode\(\6\)\}finally\{\6\.dispose\(\)\}`));
+        if (!m) return null;
+        const R = m[7], ENC = m[9];
+        const cs = src.lastIndexOf('=class', m.index);
+        if (cs < 0) return null;
+        const body = src.slice(cs, m.index);
+        if (!/get activeRoomId\(\)\{/.test(body) || !body.includes('_activeRoomActiveCanvas')) return null;
+        const ctor = firstMatch(src, new RegExp(String.raw`constructor\((${ID}),(${ID})=0\)\{super\(\1,\2\)\}`), cs, m.index);
+        if (!ctor) return null;
+        const rm = firstMatch(src, new RegExp(String.raw`(?<=[;}])${ESC(R)}\(\)\{this\.`));
+        if (!rm) return null;
+        const dr = firstMatch(src, new RegExp(String.raw`(${ID})\.draw\(this\.display,new ${ID}\(1,0,0,1,-(${ID})\.x,-\2\.y\)\)(?=,\1\}finally\{)`), rm.index, rm.index + 4000);
+        if (!dr) return null;
+        const method = `__hkRoomShot(){try{let __e=this.activeRoomId,__t=this._activeRoomActiveCanvas,__a=__t>=0?this.getRoomCanvas(__e,__t):null;for(let __i=0;__a==null&&__i<4;__i++)__a=this.getRoomCanvas(__e,__i);if(__a==null)return null;let __sc=__a.scale,__ox=__a.screenOffsetX,__oy=__a.screenOffsetY,__bw=__a.width/__sc,__bh=__a.height/__sc,__s=__a.${R}(),__b=__s.__hkB||null,__o;try{__o=${ENC}.encode(__s)}finally{__s.dispose()}let __u=typeof __o.toUint8Array=="function"?__o.toUint8Array():__o;return{png:Uint8Array.from(__u),scale:__sc,offsetX:__ox,offsetY:__oy,baseWidth:__bw,baseHeight:__bh,originX:__b?__b.x:null,originY:__b?__b.y:null}}catch(__x){return null}}`;
+        return { names: { ROOM_RENDER: R }, edits: [
+          { pos: ctor.index + ctor[0].length - 1, del: 0, ins: ';try{globalThis.__hkRoomEngine=this}catch(__e){}' },
+          { pos: m.index, del: 0, ins: method },
+          { pos: dr.index + dr[0].length, del: 0, ins: `,${dr[1]}.__hkB={x:${dr[2]}.x,y:${dr[2]}.y}` },
         ] };
       }],
     ]);

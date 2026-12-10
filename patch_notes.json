@@ -1,14 +1,29 @@
 {
-  "1.0.5": [
-    "Added This Patch Notes page to the extension, allowing users to view the latest changes and updates directly within the extension.",
-    "Formatting XML or JSON alone no longer triggers the unsaved-changes prompt.",
-    "Furniture previews now render additive artwork correctly and preserve native image size and stable positioning across states.",
-    "Item and pet previews now have separate state handling while sharing the renderer."
-  ],
   "1.5.0": [
-    "Added This Patch Notes page to the extension, allowing users to view the latest changes and updates directly within the extension.",
-    "Formatting XML or JSON alone no longer triggers the unsaved-changes prompt.",
-    "Furniture previews now render additive artwork correctly and preserve native image size and stable positioning across states.",
-    "Item and pet previews now have separate state handling while sharing the renderer."
+    "Added a Patch Notes window showing the changes for the current version.",
+    "Formatting XML or JSON no longer triggers an unsaved-changes prompt by itself.",
+    "Fixed additive furniture rendering and kept image size and position consistent across states.",
+    "Separated item and pet preview logic while sharing the renderer."
+  ],
+  "1.5.1": [
+    "Explorer: packet list and details now shown side by side.",
+    "Explorer: added a Display options menu.",
+    "Composer: redesigned layout with field validation.",
+    "Composer: added Recent sends (last 50 packets).",
+    "Composer: added Batch send with delay, repeat count and stop.",
+    "Composer: added Traffic rules to block packets or replace incoming packets. Rules are disabled on reload.",
+    "Repeat filter labels show the limit per packet ID. Status bar shows the hidden count.",
+    "Export log: choose between shown packets and all captured packets.",
+    "Furni and pet previews: added zoom (buttons and scroll wheel).",
+    "Pet previews: added palette hex values, tint and pet info in the Inspector.",
+    "Packs with a palette open it automatically. Other packs no longer auto-open a file.",
+    "Added a Sprite editor that splits pet and furni sheets into layer, direction and pose groups.",
+    "Sprite editor: pixel editing, palette-aware colours and group recolour.",
+    "Sprite editor: strip import and export, with raw or as-shown export.",
+    "Patch notes can be reopened from Settings > Details.",
+    "Settings > Details simplified to version, client build, hotel and status. Warnings only show when a feature is unavailable.",
+    "Removed the duplicate Reset section button from Appearance.",
+    "Plugin API 6: overlays, keyboard shortcuts, room screenshots (captureRoom) and file downloads.",
+    "Removed the downloads and site access permissions."
   ]
 }

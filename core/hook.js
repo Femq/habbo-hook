@@ -30,33 +30,33 @@
   // ---- private: connections and the manual send/inject capability ----
   const conns = [];
   let claimed = false, last = 0;
-  const NO_SEND = 'not available here: use Explorer > Composer, or a plugin with send permission';
+  const NO_SEND = 'Packet sending is unavailable here. Use Explorer > Composer.';
   function liveConn() { for (let i = conns.length - 1; i >= 0; i--) { const c = conns[i]; try { if (c && !c.disposed && typeof c.__hkSendRaw === 'function' && c.connected) return c; } catch {} } return null; }
-  function guard() { const now = Date.now(); if (now - last < 250) throw new Error('too fast: one manual send per click'); last = now; }
+  function guard() { const now = Date.now(); if (now - last < 250) throw new Error('Please wait before sending another packet.'); last = now; }
   function rawSend(h, u8, sig, by) {
-    const c = liveConn(); if (!c) throw new Error('no live connection (not connected yet, or handshake not finished)');
-    if (!(Number.isInteger(h) && h >= 0 && h <= 32767)) throw new Error('header must be 0..32767');
+    const c = liveConn(); if (!c) throw new Error('Not connected to the game. Reconnect and try again.');
+    if (!(Number.isInteger(h) && h >= 0 && h <= 32767)) throw new Error('Packet header must be a number from 0 to 32767.');
     let ok; H._quiet = true; try { ok = c.__hkSendRaw(h, u8); } finally { H._quiet = false; }
-    if (!ok) throw new Error('client refused to send (socket closed or cipher not ready)');
+    if (!ok) throw new Error('The game connection could not send this packet. Check your connection and try again.');
     H._rec('out', h, u8.slice(), sig == null ? null : sig, by);
     return true;
   }
   function rawInject(h, u8, by) {
     const c = conns.slice().reverse().find(x => x && typeof x.__hkInjectIn === 'function');
-    if (!c) throw new Error(H.mode === 'fallback' ? 'inject to client is not available in fallback mode (this build could not be patched)' : 'no connection to inject into');
+    if (!c) throw new Error('Sending to the client is unavailable for this version.');
     const r = c.__hkInjectIn(h, u8);
-    if (r === 0) throw new Error('client has no handler for incoming header ' + h);
-    if (!r) throw new Error('connection disposed');
+    if (r === 0) throw new Error('The client does not recognize this incoming packet.');
+    if (!r) throw new Error('The client connection has closed.');
     H._rec('in', h, u8.slice(), null, by);
     return true;
   }
-  function send(h, u8, sig) { if (!liveConn()) throw new Error('no live connection (not connected yet, or handshake not finished)'); guard(); return rawSend(h, u8, sig, 'you'); }
+  function send(h, u8, sig) { if (!liveConn()) throw new Error('Not connected to the game. Reconnect and try again.'); guard(); return rawSend(h, u8, sig, 'you'); }
   function inject(h, u8) { guard(); return rawInject(h, u8, 'you (injected)'); }
   let pluginsClaimed = false, vetoFn = null, inVetoFn = null;
 
   const H = globalThis.__habboHook = {
     version: 4,
-    extVersion: '1.5.0',
+    extVersion: '1.5.1',
     hotel: null,                                          // set by loader.js (habbo.com, habbo.fi, ...)
     mode: null,                                           // 'patched' | 'fallback' | 'original' (set by loader.js)
     status: null,                                         // per-feature hook status (loader.js / adapt.js / fallback.js)

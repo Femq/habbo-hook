@@ -463,7 +463,7 @@
     return (baseLayer && baseLayer.ink) || null;
   }
 
-  function composite(parts, canvas, scalePx) {
+  function composite(parts, canvas, scalePx, previewZoom, centerPet) {
     // Pack z first; stable by layerId so equal-z layers keep visualization order.
     parts.sort((a, b) => (a.z - b.z) || ((a.layerId || 0) - (b.layerId || 0)));
     let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
@@ -474,6 +474,7 @@
     const w = Math.max(1, Math.ceil(maxX - minX));
     const h = Math.max(1, Math.ceil(maxY - minY));
     const scale = Math.max(1, Math.round(scalePx != null ? scalePx : 1));
+    const zoom = Math.max(1, Math.min(6, Number(previewZoom) || 1));
     const previewW = Math.max(1, canvas.clientWidth || canvas.width || 150);
     const previewH = Math.max(1, canvas.clientHeight || canvas.height || previewW);
     const tileSize = 12 * scale;
@@ -490,8 +491,11 @@
     }
 
     // Composite over a real backdrop so additive ink cannot expose its black atlas pixels.
-    // Keep the bottom edge fixed so taller animation frames extend upward.
-    const anchorX = previewW / 2, anchorY = previewH - 8 - maxY;
+    // Keep furniture bottom-anchored and center pets in the preview.
+    const anchorX = centerPet ? previewW / 2 - ((minX + maxX) / 2) * zoom : previewW / 2;
+    const anchorY = centerPet
+      ? previewH * 0.44 - ((minY + maxY) / 2) * zoom
+      : zoom > 1 ? previewH / 2 - ((minY + maxY) / 2) * zoom : previewH - 8 - maxY * zoom;
     const tmp = document.createElement('canvas');
     const tmpCtx = tmp.getContext('2d');
     for (const p of parts) {
@@ -499,11 +503,11 @@
       tmpCtx.putImageData(new ImageData(p.bm.data, p.bm.w, p.bm.h), 0, 0);
       ctx.globalCompositeOperation = p.ink === 'ADD' ? 'lighter' : 'source-over';
       ctx.drawImage(tmp, 0, 0, p.bm.w, p.bm.h,
-        (anchorX + p.x) * scale, (anchorY + p.y) * scale,
-        p.bm.w * scale, p.bm.h * scale);
+        (anchorX + p.x * zoom) * scale, (anchorY + p.y * zoom) * scale,
+        p.bm.w * zoom * scale, p.bm.h * zoom * scale);
     }
     ctx.globalCompositeOperation = 'source-over';
-    return { ok: true, w: canvas.width, h: canvas.height, nativeW: w, nativeH: h, scale };
+    return { ok: true, w: canvas.width, h: canvas.height, nativeW: w, nativeH: h, scale, zoom };
   }
 
   /**
@@ -535,6 +539,7 @@
 
   function renderFromAssets(canvas, json, atlas, palettes, opts, useTint) {
     const lib = json.name || 'asset';
+    const pet = isPetPack(json);
     const index = inferAssetIndex(json);
     const { size: inferredSize, dirs } = assetDirs(index, opts.size || 64);
     const size = inferredSize;
@@ -570,7 +575,7 @@
       pushPart(parts, atlas, frames, lib, assets, ak, i, palettes, null, opts, useTint, null);
     }
     if (!parts.length) return { ok: false, reason: 'no layers' };
-    const r = composite(parts, canvas, opts.scalePx != null ? opts.scalePx : 1);
+    const r = composite(parts, canvas, opts.scalePx != null ? opts.scalePx : 1, opts.previewZoom, pet);
     r.animId = animId;
     r.tick = tick;
     r.fallback = true;
@@ -656,7 +661,7 @@
       // Visualization present but layers/dirs failed to resolve → raw assets.
       return renderFromAssets(canvas, json, atlas, palettes, Object.assign({}, opts, { dir, size }), useTint);
     }
-    const r = composite(parts, canvas, opts.scalePx != null ? opts.scalePx : 1);
+    const r = composite(parts, canvas, opts.scalePx != null ? opts.scalePx : 1, opts.previewZoom, pet);
     r.animId = animId;
     r.tick = tick;
     return r;
@@ -694,13 +699,18 @@
       hasPalette: [...hab.files.keys()].some(n => /pal/i.test(n)),
       multiPalette: tags.length > 1,
       paletteTags: tags.filter(t => t !== '*'),
-      paletteFiles: pals ? pals.list.map(p => ({ source: p.source, tags: p.tags, master: p.master, color1: p.color1 })) : [],
+      paletteFiles: pals ? pals.list.map(p => ({ id: p.id, source: p.source, tags: p.tags, master: p.master, breed: p.breed, color1: p.color1, color2: p.color2 })) : [],
       postures,
       states,
       defaultPosture: def,
       stateLabel: pet ? 'pose' : 'state',
       canAnimate: !!(def && def.animated) || states.some(p => p.animated) || postures.some(p => p.play),
     };
+  }
+
+  /** Use an already-decoded sheet for this pack (sprite editor edits it in place). */
+  function primePackMeta(hab, json, atlas, atlasName) {
+    if (hab && json && atlas) cache.set(hab, { json, atlas, atlasName: atlasName || '' });
   }
 
   function paletteMetaFor(habOrMeta, fileName) {
@@ -861,7 +871,7 @@
   const api = {
     canPreview, loadPackMeta, parseTint, listColors, isPetPack, createAdapter,
     getAnim, animTickCount, inferAssetIndex, assetDirs, defaultDir, sortDrawLetters, pickVis,
-    isPlayAnim, paletteMetaFor, metaForPaletteFile, TICK_MS,
+    isPlayAnim, paletteMetaFor, metaForPaletteFile, primePackMeta, TICK_MS,
   };
   if (typeof module !== 'undefined') module.exports = api;
   else globalThis.__habboSpritePreview = api;

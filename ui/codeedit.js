@@ -116,7 +116,7 @@
     host.innerHTML = `
 <div class="ce">
   <div class="cp"><b class="ce-name"></b><span class="out ce-ed"></span><span class="legend ce-info"></span><span class="sp"></span>
-    <button class="go" data-a="save" title="Save edit (Ctrl+S)">Save edit</button>${canFormat ? '<button data-a="format" title="Pretty-print / re-indent">Format</button>' : ''}<button data-a="find" title="Find / replace (Ctrl+F)">Find…</button><button data-a="revert" title="Drop the saved edit and go back to the original">Revert to original</button></div>
+    <button class="go" data-a="save" title="Save edit (Ctrl+S)">Save edit</button>${canFormat ? '<button data-a="format" title="Pretty-print / re-indent">Format</button>' : ''}<button data-a="find" title="Find / replace (Ctrl+F)">Find…</button><button data-a="revert" title="Discard this edit and restore the original file">Revert to original</button></div>
   <div class="cp ce-find" style="display:none"><input type="text" class="ce-q" size="18" placeholder="find"><input type="text" class="ce-r" size="18" placeholder="replace with">
     <button data-a="prev" title="Previous (Shift+Enter)">&lt;</button><button data-a="next" title="Next (Enter)">&gt;</button><button data-a="rep">Replace</button><button data-a="repall">Replace all</button><label class="c"><input type="checkbox" class="ce-case">Aa</label><span class="legend ce-cnt"></span></div>
   <div class="ce-wrap"><pre class="ce-gut"></pre><div class="ce-box"><div class="ce-layer"><div class="ce-errbar"></div><pre class="ce-hl"></pre></div><textarea class="ce-ta" spellcheck="false" wrap="off" autocapitalize="off" autocomplete="off"></textarea></div></div>

@@ -1,8 +1,17 @@
 (() => {
   if (globalThis.__habboPlugins) return;
   const H = globalThis.__habboHook, D = globalThis.__habboDecode, ST = globalThis.__habboState;
-  const host = () => (globalThis.__habboHookUI && globalThis.__habboHookUI.host) || null;
-  const API_VERSION = 5, MAX_SIZE = 512 * 1024, MAX_KV = 4 * 1024 * 1024;
+  const host = () => {
+    const ui = globalThis.__habboHookUI;
+    if (!ui || !ui.host) return null;
+    if (!ui.__pluginHost) {
+      const h = Object.create(ui.host);
+      h.makeOverlay = ui.createPluginOverlay;
+      Object.defineProperty(ui, '__pluginHost', { value: Object.freeze(h) });
+    }
+    return ui.__pluginHost;
+  };
+  const API_VERSION = 6, MAX_SIZE = 512 * 1024, MAX_KV = 4 * 1024 * 1024;
   const ID_RE = /^[a-z0-9][a-z0-9._-]{1,62}$/;
   const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
@@ -210,7 +219,7 @@
     }
   });
 
-  // ---------- sending (v1.6.0) ----------
+  // ---------- sending ----------
   // Plugins may send packets when the user allows it per plugin ("Can send" on the Plugins row; asked on first use).
   // Safety: header @sends allow-list, extra confirm for sensitive packets, per-plugin + global rate limits,
   // global Stop (chip, :hookstop, :stop) and automatic abort of running jobs on room change / disconnect.
@@ -232,6 +241,11 @@
   class StopError extends Error { constructor(m) { super(m); this.name = 'StopError'; this.stopped = true; } }
   const outHeader = n => { const t = names().out || {}; const want = String(n).toLowerCase(); for (const h in t) if (t[h] && t[h].n && t[h].n.toLowerCase() === want) return +h; return null; };
   const inHeader = n => { const t = names().in || {}; const want = String(n).toLowerCase(); for (const h in t) if (t[h] && t[h].n && t[h].n.toLowerCase() === want) return +h; return null; };
+  function safeDownloadName(name) {
+    let n = String(name == null ? '' : name).split(/[\\/]/).pop().replace(/[<>:"|?*\x00-\x1f]+/g, '_').replace(/^[.\s]+/, '').trim().slice(0, 120);
+    if (/^(con|prn|aux|nul|com\d|lpt\d)(\..*)?$/i.test(n)) n = '_' + n;
+    return n || 'download';
+  }
   const cmdsAvailable = () => { try { return !!(H && H.status && Array.isArray(H.status.anchors) && H.status.anchors.some(a => a.name === 'out-veto' && a.ok)); } catch { return false; } };
 
   function stuffFields(st, stateFallback) {
@@ -499,10 +513,12 @@
       if (rec.status !== 'running' || !rec.ctx) continue;
       for (const b of rec.ctx.blocks) if (b.dir === 'out' && (b.names.has(name) || b.names.has(String(h)))) { if (b.onBlocked) setTimeout(() => { try { b.onBlocked(name); } catch {} }, 0); return true; }
     }
+    if (TRAFFIC) { try { if (TRAFFIC.out(h, name)) return true; } catch {} }
     return false;
   }
   function vetoIn(h, payload) {
     const t = tblOf('in', h), name = t && t.n;
+    if (TRAFFIC) { try { const r = TRAFFIC.in(h, name || null); if (r) return r; } catch {} }
     if (INTERCEPTS.n) { const r = interceptHit('in', h, name || null, null, payload); if (r) return r; }
     for (const rec of reg.values()) {
       if (rec.status !== 'running' || !rec.ctx) continue;
@@ -511,6 +527,8 @@
     return false;
   }
   if (CAP) { CAP.setVeto(vetoOut); CAP.setInVeto(vetoIn); }
+  // Explorer > Composer > Traffic rules (user rules; read once so later scripts cannot swap them)
+  var TRAFFIC = (() => { try { const t = globalThis.__habboHookUI && globalThis.__habboHookUI.traffic; return t && typeof t.out === 'function' && typeof t.in === 'function' ? t : null; } catch { return null; } })();
 
   const INTERCEPTS = { n: 0 };
   const CHAT_OUT = new Set(['Chat', 'Shout', 'Whisper']);
@@ -700,10 +718,9 @@
   }
   function refreshNeeds(rec) {
     const ctx = rec && rec.ctx; if (!ctx || !ctx.chips || !ctx.chips.size) return;
-    const miss = missingNeeds(rec); const b = H && H.build;
-    const txt = miss.length ? 'Waiting for header map: ' + miss.slice(0, 6).join(', ') + (miss.length > 6 ? ` +${miss.length - 6}` : '') : '';
-    const tip = miss.length ? `Client build ${b || '?'} has no header for: ${miss.join(', ')}.\nThe names table for this build is missing or only partly auto-mapped, so these packets cannot be matched yet. ` +
-      'Everything else keeps working; this clears itself when the table arrives (update the extension for a new Habbo build).' : '';
+    const miss = missingNeeds(rec);
+    const txt = miss.length ? 'Packet names unavailable: ' + miss.slice(0, 6).join(', ') + (miss.length > 6 ? ` +${miss.length - 6}` : '') : '';
+    const tip = miss.length ? `These packet names aren't recognized for this client version: ${miss.join(', ')}.\nAdd or import matching names to use them. Other plugin features will keep working.` : '';
     for (const c of ctx.chips) { c.hidden = !miss.length; c.textContent = txt; c.title = tip; }
   }
   function refreshAllNeeds() { for (const r of reg.values()) if (r.ctx) refreshNeeds(r); }
@@ -718,7 +735,7 @@
 
   // ---------- the API ----------
   function makeApi(rec) {
-    const ctx = rec.ctx = { needs: { in: new Set(), out: new Set(), both: new Set() }, chips: new Set(), subs: new Set(), stateSubs: new Set(), windows: new Set(), styles: new Set(), timers: new Set(), unload: [], open: null, jobs: new Set(), waits: new Set(), captures: new Set(), cmds: new Set(), blocks: new Set(), intercepts: new Set(), hl: new Map(), areas: new Map(), injectT: [], tileWatch: new Set() };
+    const ctx = rec.ctx = { needs: { in: new Set(), out: new Set(), both: new Set() }, chips: new Set(), subs: new Set(), stateSubs: new Set(), windows: new Set(), overlays: new Set(), shortcuts: new Set(), styles: new Set(), timers: new Set(), unload: [], open: null, jobs: new Set(), waits: new Set(), captures: new Set(), cmds: new Set(), blocks: new Set(), intercepts: new Set(), hl: new Map(), areas: new Map(), injectT: [], tileWatch: new Set() };
     if (rec.meta && rec.meta.sends && rec.meta.sends.length) noteNeeds(rec, 'out', rec.meta.sends);
     const G = (where, fn) => guard(rec, where, fn);
     const kvKey = k => rec.id + '\u0001' + String(k);
@@ -755,6 +772,57 @@
           set onPopOut(f) { w.onPop = f ? G('window pop-out', f) : null; },
         });
         return handle;
+      },
+      overlay(opts = {}) {
+        const h = host(); if (!h || typeof h.makeOverlay !== 'function') throw new Error('Overlay support is not available on this page');
+        const raw = h.makeOverlay(rec.id);
+        ctx.overlays.add(raw);
+        let destroyed = false;
+        const handle = Object.freeze({
+          element: raw.element,
+          setInteractive: on => { if (!destroyed) raw.setInteractive(on); return handle; },
+          setCursor: cursor => { if (!destroyed) raw.setCursor(cursor); return handle; },
+          destroy: () => { if (!destroyed) { destroyed = true; raw.destroy(); ctx.overlays.delete(raw); } return handle; },
+        });
+        if (opts.interactive) handle.setInteractive(true);
+        if (opts.cursor) handle.setCursor(opts.cursor);
+        return handle;
+      },
+      shortcut(combo, fn, opts = {}) {
+        if (typeof fn !== 'function') throw new Error('shortcut: handler must be a function');
+        const parts = String(combo || '').toLowerCase().split('+').map(x => x.trim()).filter(Boolean);
+        const key = parts.pop();
+        const mods = new Set(parts);
+        if (!key || parts.some(x => !['ctrl', 'alt', 'shift', 'meta'].includes(x)) || mods.size !== parts.length) throw new Error('shortcut: use modifiers plus one key, such as Ctrl+Shift+Z');
+        const keyName = ({ esc: 'escape', space: ' ' })[key] || key;
+        const active = typeof opts.when === 'function' ? G('shortcut condition', opts.when) : () => true;
+        const onKey = G('shortcut ' + combo, ev => {
+          if (ev.defaultPrevented || ev.isComposing || ev.repeat || !active(ev)) return;
+          const path = typeof ev.composedPath === 'function' ? ev.composedPath() : [ev.target];
+          if (!opts.allowInInput && path.some(node => node && node.nodeType === 1 && (node.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(node.tagName)))) return;
+          if (ev.key.toLowerCase() !== keyName || ev.ctrlKey !== mods.has('ctrl') || ev.altKey !== mods.has('alt') || ev.shiftKey !== mods.has('shift') || ev.metaKey !== mods.has('meta')) return;
+          if (fn(ev) !== false) { ev.preventDefault(); ev.stopPropagation(); }
+        });
+        document.addEventListener('keydown', onKey, true);
+        const off = () => { document.removeEventListener('keydown', onKey, true); ctx.shortcuts.delete(off); };
+        ctx.shortcuts.add(off);
+        return off;
+      },
+      captureRoom(ev) {
+        if (!ev || ev.isTrusted !== true || ev.type !== 'click') return Promise.reject(new Error('Click the screenshot button to capture the room.'));
+        try {
+          const eng = globalThis.__hkRoomEngine;
+          if (!eng || typeof eng.__hkRoomShot !== 'function') return Promise.reject(new Error('Room capture is not available on this client version'));
+          const r = eng.__hkRoomShot();
+          const png = r && r.png;
+          if (!png || png.length < 33 || png[1] !== 80 || png[2] !== 78 || png[3] !== 71) return Promise.reject(new Error('Enter a room first.'));
+          const dv = new DataView(png.buffer, png.byteOffset, png.byteLength);
+          const n = v => (typeof v === 'number' && Number.isFinite(v) ? v : null);
+          return Promise.resolve({
+            blob: new Blob([png], { type: 'image/png' }), width: dv.getUint32(16), height: dv.getUint32(20),
+            view: Object.freeze({ scale: n(r.scale), offsetX: n(r.offsetX), offsetY: n(r.offsetY), originX: n(r.originX), originY: n(r.originY), baseWidth: n(r.baseWidth), baseHeight: n(r.baseHeight) }),
+          });
+        } catch (e) { return Promise.reject(new Error('Could not capture the room.')); }
       },
       contextMenu(ev, items) {
         const h = host(); if (!h) return;
@@ -804,7 +872,7 @@
         async remove(k) { await idb.kvDel(kvKey(k)); return true; },
         async keys() { return (await idb.kvKeys(rec.id + '\u0001')).map(k => String(k).slice(rec.id.length + 1)); },
       }),
-      download(filename, text, mime = 'text/plain') { const h = host(); if (!h) throw new Error('UI is not available'); h.download(String(filename).replace(/[\\/:*?"<>|]+/g, '_'), String(text), mime); },
+      download(filename, text, mime = 'text/plain') { const h = host(); if (!h) throw new Error('UI is not available'); const data = text instanceof Blob || text instanceof ArrayBuffer || ArrayBuffer.isView(text) ? text : String(text); h.download(safeDownloadName(filename), data, mime); },
       log(...a) { const line = a.map(x => typeof x === 'string' ? x : (() => { try { return JSON.stringify(x); } catch { return String(x); } })()).join(' '); rec.log.push({ t: Date.now(), line: line.slice(0, 500) }); if (rec.log.length > 50) rec.log.shift(); console.debug(`[plugin ${rec.id}]`, ...a); renderSoon(); },
       formatTime: fmt,
       setTimeout(fn, ms) { const id = setTimeout(() => { ctx.timers.delete(id); G('timer', fn)(); }, ms); ctx.timers.add(id); return id; },
@@ -1086,6 +1154,8 @@
     if (ctx) {
       for (const f of ctx.unload) { try { f(); } catch (e) { rec.errors.push({ t: Date.now(), where: 'unload', msg: String(e && e.message || e) }); } }
       for (const w of ctx.windows) { try { w.destroy(); } catch {} }
+      for (const o of ctx.overlays) { try { o.destroy(); } catch {} }
+      for (const off of ctx.shortcuts) { try { off(); } catch {} }
       for (const st of ctx.styles) st.remove();
       for (const id of ctx.timers) clearTimeout(id);
       for (const j of [...ctx.jobs]) j.abort('plugin ' + (reason || 'stopped'));
@@ -1093,7 +1163,7 @@
       try { hlClear(rec, null, true); } catch {} try { pickStop(rec, "unload", true); } catch {}
       INTERCEPTS.n -= ctx.intercepts.size; ctx.intercepts.clear();
       ctx.captures.clear(); ctx.cmds.clear(); ctx.blocks.clear();
-      ctx.subs.clear(); ctx.stateSubs.clear(); ctx.windows.clear(); ctx.unload = []; ctx.open = null;
+      ctx.subs.clear(); ctx.stateSubs.clear(); ctx.windows.clear(); ctx.overlays.clear(); ctx.shortcuts.clear(); ctx.unload = []; ctx.open = null;
     }
     rec.ctx = null; rec.hasOpen = false;
     renderSoon();

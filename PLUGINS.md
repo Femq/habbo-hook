@@ -1,4 +1,4 @@
-# Plugin reference (plugin API 5)
+# Plugin reference (plugin API 6)
 
 New to plugins? Start with the [plugin-building guide](docs/PLUGIN-GUIDE.md) (a short guide with API snippets). This file is the full reference.
 
@@ -37,7 +37,7 @@ One plain JavaScript file. A header block, then the plugin's code. The code is t
 // @version     1.0.0                (required)
 // @author      You
 // @description One line about what it does.
-// @api         5                    (plugin API version it needs; default 1)
+// @api         6                    (plugin API version it needs; default 1)
 // @background  true                 (optional: run while Enabled even with the window closed; default = session)
 // @permissions send                 (optional: asks for send permission; without it the plugin only reads)
 // @sends       MoveObject, UseFurniture   (optional: the only packets it may send; empty = any, with a warning)
@@ -118,11 +118,14 @@ mistakes from breaking things; it is not a security sandbox. Only install plugin
 - `api.ui.contextMenu(event, [{ label, action, disabled }, '-', …])` (works in popped-out windows too)
 - `api.ui.el(tag, props, ...children)` small DOM helper (`class`, `text`, `style` object, `onclick` etc. are guarded)
 - `api.ui.style(css)` → `remove()`; styles go into the tool's shadow DOM. Scope them to a class you add to `window.element`.
+- `api.ui.overlay({ interactive, cursor })` → a viewport-sized overlay handle with `element`, `setInteractive(on)`, `setCursor(cursor)`, and `destroy()`. The layer is click-through unless enabled, sits below Hook windows, and is removed when the plugin stops.
+- `api.ui.shortcut(combo, handler, { when, allowInInput })` → unsubscribe function. Shortcuts are active only while `when(event)` is true (if supplied), and ignore text-entry fields by default. Return `false` from the handler to leave the key event untouched.
+- `api.ui.captureRoom(clickEvent)` → Promise of `{ blob, width, height, view }`: a PNG of the current room drawn by the client's own screenshot renderer (the same image Habbo's `:screenshot` saves: the whole room at 100% zoom, no windows), without opening a save dialog and without sending anything. `view` describes the live screen so you can line things up: `scale` (current zoom), `offsetX`/`offsetY` (room position on screen), `originX`/`originY` (where the room's top-left sits in the image's room space) and `baseWidth`/`baseHeight` (room view size). A screen point (x, y) in the room view lands at `((x - offsetX) / scale - originX, (y - offsetY) / scale - originY)` in the image. Pass the real click event; rejects when the client hook is unavailable (unsupported build) or you are not in a room.
 - `api.ui.toast(text)`, `await api.ui.confirm(title, text, okLabel)` (Habbo dialog)
 - `api.onOpen(fn)`: what **Open** in the Plugins window does (after the runtime has started a session plugin). Show your window here.
 ### Storage, files, logging, time
 - `api.storage.get(key, default)`, `.set(key, value)`, `.remove(key)`, `.keys()`: async, per plugin, JSON values, IndexedDB.
-- `api.download(filename, text, mime = 'text/plain')`
+- `api.download(filename, text, mime = 'text/plain')`: saves a file from the page with a download link. `text` may be a string, `Blob`, `ArrayBuffer` or typed array. Folder parts and unsafe characters are removed from the filename.
 - `api.log(...)`: shown under the plugin in the Plugins window (last 50 lines) and in the console.
 - `api.formatTime(ms)` → `11:22pm` (or `23:22` with the 24h setting)
 - `api.setTimeout(fn, ms)` / `api.clearTimeout(id)`: cleared when the plugin stops.
@@ -154,6 +157,9 @@ mistakes from breaking things; it is not a security sandbox. Only install plugin
   header map" chip in its windows. `api.missingNames()`.
 
 ### Intercept and inject (need send permission)
+- The user's own Traffic rules (Explorer → Composer) also apply: for incoming packets they run before plugin
+  intercepts and blocks; for outgoing packets they run after them. Blocked or replaced packets never reach your
+  intercept in those cases.
 - `api.intercept('in' | 'out', names, fn)` → `off()`. `fn(view)` runs before the packet goes on; return `true` to hold
   it back. Out: `{ dir, name, header, fields }` (the client's own values, before encoding; needs the `out-veto` hook).
   Out views also have `mods` (`{ ctrl, shift, alt }` at the click). In: `{ dir, name, header, bytes, reader(), chat }`; `chat` is set for Chat / Shout / Whisper like `p.chat` (type `normal|shout|whisper|wired`). In handlers may instead return a `Uint8Array` (API 4): the game reads it in place of the original, keeping packet order. Errors are listed and never block the packet. Keep it fast (synchronous).

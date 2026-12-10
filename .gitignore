@@ -12,4 +12,20 @@ docs/WORKSPACE-STRUCTURE.md
 # Builtin plugin sources stay private; public tree ships .hook + generated load.js only.
 plugins/builtin/*.js
 !plugins/builtin/load.js
-
+# Local-only workspace material (never commit)
+_metadata/
+scratch/
+_ref/
+/TESTING-CHANGELOG.md
+/TODO.md
+*.crx
+*.pem
+*.bak
+*.tmp
+.env
+.env.*
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+npm-debug.log*

@@ -223,13 +223,15 @@
     try {
       const { rd } = D().tokenReader(u8);
       const roomIndex = rd('i'), petId = rd('i'), typeId = rd('i');
-      rd('i'); // palette
+      const paletteId = rd('i');
       const color = rd('s');
-      rd('i'); // breed
+      const breed = rd('i');
       const custom = rd('i');
-      if (custom > 0 && custom < 50) for (let i = 0; i < custom; i++) { rd('i'); rd('i'); rd('i'); }
-      pets.set(roomIndex, { roomIndex, petId, typeId, color, figure: null });
+      const customParts = [];
+      if (custom > 0 && custom < 50) for (let i = 0; i < custom; i++) customParts.push({ type: rd('i'), id: rd('i'), color: rd('i') });
       const St = globalThis.__habboState, u = St && St.user && St.user(roomIndex);
+      const prior = pets.get(roomIndex);
+      pets.set(roomIndex, { roomIndex, petId, typeId, paletteId, color, breed, custom: customParts, figure: (u && u.figure) || (prior && prior.figure) || null });
       if (u) u.petTypeId = typeId;
     } catch {}
   }
@@ -656,9 +658,9 @@
       };
       try {
         const packs = await petLibs(info);
-        return { packs, kind: 'pet', note: packs.length ? null : 'could not map this pet to a .hab yet' };
+        return { packs, kind: 'pet', pet: petInfo(idx), note: packs.length ? null : 'could not map this pet to a .hab yet' };
       } catch (e) {
-        return { packs: [], kind: 'pet', note: e.message || String(e) };
+        return { packs: [], kind: 'pet', pet: petInfo(idx), note: e.message || String(e) };
       }
     }
     if (roomInfo.figure || (u && u.figure)) {
@@ -670,6 +672,23 @@
       }
     }
     return { packs: [], note: 'no figure on this unit' };
+  }
+  function petInfo(roomIndex) {
+    backfillRoom();
+    const idx = Number(roomIndex), pet = pets.get(idx);
+    const St = globalThis.__habboState, u = St && St.user && St.user(idx);
+    if (!pet && (!u || u.type !== 2)) return null;
+    return {
+      roomIndex: idx,
+      petId: pet ? pet.petId : (u && u.id != null ? u.id : null),
+      petTypeId: pet ? pet.typeId : (u && u.petTypeId != null ? u.petTypeId : null),
+      paletteId: pet ? pet.paletteId : null,
+      color: pet ? pet.color : null,
+      breed: pet ? pet.breed : null,
+      custom: pet ? pet.custom : [],
+      figure: (u && u.figure) || (pet && pet.figure) || null,
+      name: u && u.name || null,
+    };
   }
 
   // ---- search packs by name (furnidata first - find furni without ever seeing it) ----
@@ -835,7 +854,7 @@
   const api = {
     roomFurni, floor, wall, inv, pets, clearRoom, backfillRoom, invItem,
     ensureBases, ensureFurnidata, furniPack, resolveRoomAsset, resolveInvAsset,
-    ensureFigureMeta, figureLibs, petLibs, resolveUnitAssets, parseFigure, looksLikeFigure,
+    ensureFigureMeta, figureLibs, petLibs, resolveUnitAssets, petInfo, parseFigure, looksLikeFigure,
     searchPacks, furniIconUrl, furniBaseName, guessWindowAsset, resolveWindowAsset, petRaces: () => petRaces.slice(),
     _feed: onEntry,
   };

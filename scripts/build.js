@@ -22,8 +22,8 @@ if (hasSources) {
   process.exit(1);
 }
 
-// what ships: the extension itself plus its two docs
-const INCLUDE = ['manifest.json', 'rules.json', 'background.js', 'patch_notes.json', 'core', 'data', 'ui', 'plugins', 'store', 'icons', 'README.md', 'PLUGINS.md'];
+// what ships: only the files the extension needs at runtime (docs and patch notes stay on GitHub)
+const INCLUDE = ['manifest.json', 'rules.json', 'background.js', 'core', 'data', 'ui', 'plugins', 'store', 'icons'];
 const PREFIX = 'habbo-hook-extension/';
 // Private builtin sources may exist locally; zip always ships .hook (+ generated load.js) only.
 const SKIP = /^(plugins\/builtin\/(?!load\.js$)[^/]+\.js)$/;

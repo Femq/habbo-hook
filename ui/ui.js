@@ -38,6 +38,16 @@
     showIn: ui.showIn !== false, showOut: ui.showOut !== false,
     inc: ui.inc || '', exc: ui.exc || '', q: '', useBundled: null, selected: null, visible: !!ui.visible,
     pend: [], dirty: false, total: 0, compact: !!ui.compact, min: !!ui.min, tab: ui.tab || 'log',
+    splitRatio: Number.isFinite(ui.splitRatio) ? Math.max(.25, Math.min(.75, ui.splitRatio)) : .55,
+    antiSpam: ['none', 'low', 'medium', 'high', 'ultra'].includes(ui.antiSpam) ? ui.antiSpam : 'none',
+    skipBigPackets: ui.skipBigPackets !== false,
+    showTimestamp: ui.showTimestamp !== false,
+    showPacketId: ui.showPacketId !== false,
+    showPacketName: ui.showPacketName !== false,
+    showStructure: ui.showStructure !== false,
+    showExpression: ui.showExpression !== false,
+    showHexdump: ui.showHexdump !== false,
+    showRawHex: !!ui.showRawHex,
   };
   h24 = !!ui.h24; S.q = ui.q || ''; if (S.compact) ROW = 16;
   const buildKey = () => H.build || 'unknown';
@@ -96,8 +106,8 @@
 .tabs .opt{align-self:center;margin-bottom:3px}
 .pane{display:none;flex:1;flex-direction:column;min-height:0;min-width:0}.pane.show{display:flex}
 .bar{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:5px 8px;border-bottom:1px solid var(--line);flex:none;min-width:0}
-.bar input[type=text]{flex:1 1 8em;min-width:0;max-width:100%}
-.bar.more{display:none;background:var(--bg3)}.bar.more.show{display:flex}
+.bar input[type=text]{flex:1 1 8em;min-width:0;max-width:100%}.bar input[type=search]{flex:1 1 16em;min-width:8em;max-width:100%}
+.bar.filters{background:var(--bg3)}
 button{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);padding:2px 8px;cursor:pointer;box-shadow:none;white-space:nowrap;box-sizing:border-box;min-height:22px;line-height:16px;flex-shrink:0}
 button:hover{background:var(--bg2)}button:active,button.on{background:var(--sel)}button:disabled{opacity:.5;cursor:default}button.danger{color:var(--bad)}
 button.go{font-weight:700}
@@ -133,10 +143,48 @@ label.c input{flex:none;margin-top:.2em}
 .testat.reopen{background:#f3e3b8;color:#543}
 .testat.reload{background:#edd4d4;color:#611}
 .testat .teopen{display:inline-block;width:6px;height:6px;border-radius:50%;background:#163;margin-left:5px;vertical-align:middle;border:1px solid #000}
-.main{flex:1;display:flex;flex-direction:column;min-height:0}
-.hdr,.row{display:grid;grid-template-columns:54px 34px 42px minmax(0,140px) 44px minmax(0,1fr);gap:6px;padding:0 8px;min-width:0}
+.main{flex:1;display:grid;grid-template-columns:minmax(0,var(--list-fr,1.15fr)) 8px minmax(0,var(--detail-fr,.95fr));grid-template-rows:auto minmax(0,1fr);min-height:0;min-width:0}
+.main>.hdr{grid-column:1/-1}
+.splitter{position:relative;cursor:col-resize;touch-action:none;background:var(--bg2);border-left:1px solid var(--line2);border-right:1px solid var(--line2)}
+.splitter::after{content:'';position:absolute;left:2px;top:50%;width:2px;height:32px;transform:translateY(-50%);background:var(--mut);box-shadow:2px 0 var(--mut)}
+.splitter:hover,.splitter.dragging{background:var(--sel)}
+.splitter:focus-visible{background:var(--sel);outline:2px solid var(--acc);outline-offset:-2px}
+.main.is-resizing,.main.is-resizing *{cursor:col-resize!important}
+.bar.filters{gap:5px}
+.filter-label{color:var(--mut);font-weight:700;white-space:nowrap}
+.bar.filters input[type=text]{flex:0 1 10em}
+.logger-options{position:relative;display:flex;align-items:center;flex:none}
+.logger-options-toggle::after{content:' ▾';color:var(--mut)}
+.logger-options-toggle[aria-expanded="true"]{background:var(--sel)}
+.logger-options-menu{position:absolute;right:0;top:calc(100% + 4px);z-index:20;width:min(340px,85vw);padding:8px;background:var(--bg);border:1px solid var(--line);box-shadow:2px 2px 5px rgba(0,0,0,.2);display:none;flex-direction:column;gap:7px}
+.logger-options.open .logger-options-menu{display:flex}
+.logger-options-menu label{display:flex;align-items:center;gap:6px;min-width:0}
+.logger-options-menu select{margin-left:auto}
+.logger-options-menu .logger-options-title{font-weight:700;color:var(--mut);border-bottom:1px solid var(--line2);padding-bottom:3px}
+.packet-raw-hex{white-space:pre-wrap;overflow-wrap:anywhere;user-select:text;font:11px/1.4 "IBM Plex Mono","Ubuntu Mono",ui-monospace,Menlo,Consolas,monospace}
+.main .detail .sec{margin-top:8px}
+.detail details{margin:6px 0;border:1px solid var(--line2);background:var(--bg)}
+.detail details>summary{cursor:pointer;padding:4px 6px;font-weight:700;color:var(--mut);background:var(--bg2)}
+.detail details>.st,.detail details>.sec,.detail details>pre{margin-left:6px;margin-right:6px}
+@media(max-width:680px){
+  .main{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(120px,1fr) minmax(140px,1.2fr)}
+  .main>.hdr{grid-column:1}
+  .splitter{display:none}
+  .detail{border-left:0;border-top:1px solid var(--line)}
+}
+.hdr,.row{display:grid;grid-template-columns:var(--time-col,54px) 34px var(--id-col,42px) var(--name-col,minmax(0,140px)) 44px minmax(0,1fr);gap:6px;padding:0 8px;min-width:0}
+.hdr>:nth-child(1),.row>:nth-child(1){grid-column:1}
+.hdr>:nth-child(2),.row>:nth-child(2){grid-column:2}
+.hdr>:nth-child(3),.row>:nth-child(3){grid-column:3}
+.hdr>:nth-child(4),.row>:nth-child(4){grid-column:4}
+.hdr>:nth-child(5),.row>:nth-child(5){grid-column:5}
+.hdr>:nth-child(6),.row>:nth-child(6){grid-column:6}
+.main.hide-time{--time-col:0px}.main.hide-id{--id-col:0px}.main.hide-name{--name-col:0px}
+.main.hide-time .hdr>:nth-child(1),.main.hide-time .row>:nth-child(1),
+.main.hide-id .hdr>:nth-child(3),.main.hide-id .row>:nth-child(3),
+.main.hide-name .hdr>:nth-child(4),.main.hide-name .row>:nth-child(4){display:none}
 .hdr{padding-top:2px;padding-bottom:2px;color:var(--mut);background:var(--bg2);border-bottom:1px solid var(--line);flex:none}
-.list{position:relative;overflow:auto;flex:1 1 55%;min-height:90px}
+.list{position:relative;overflow:auto;min-height:0;min-width:0}
 .spacer{width:1px}.rows{position:absolute;left:0;right:0;top:0}
 .row{height:var(--row,20px);line-height:var(--row,20px);cursor:pointer;white-space:nowrap;overflow:hidden}
 .row:nth-child(even){background:rgba(0,0,0,.025)}
@@ -153,18 +201,20 @@ label.c input{flex:none;margin-top:.2em}
 .nm.cf-m::after{content:' ~';color:#b07a14}.nm.cf-l{color:var(--mut);font-style:italic}
 .cfb{font-size:10px;padding:0 5px;margin-left:6px;font-weight:700;border:1px solid}
 .cfb.c{background:#c9d9a8;color:#2f3b18;border-color:#6f8048}.cfb.h{background:#d5e0b8;color:#3f4d22;border-color:#8a9a62}.cfb.m{background:#ead3a0;color:#6b4e14;border-color:#b8954a}.cfb.l{background:#ddd0b8;color:#5c4a36;border-color:#b8a078}.cfb.u{background:#e8cbb8;color:#6e3826;border-color:#b08068}
-table.fl{border-collapse:collapse;margin:2px 0 6px;width:100%}
-table.fl thead td{padding:2px 6px;color:var(--mut);font-size:10px;border-bottom:1px solid var(--line);background:var(--bg2);white-space:nowrap}
-table.fl td{padding:2px 6px;border-bottom:1px solid var(--line2);vertical-align:top;white-space:pre-wrap;word-break:break-all}
-table.fl td.k,table.fl td.ty,table.fl td.of{white-space:nowrap;word-break:normal;width:1%}table.fl td.k{color:var(--out);font-weight:700}table.fl td.ty,table.fl td.of{color:var(--mut)}table.fl td.of{text-align:right}
-table.fl td.val{font-family:"IBM Plex Mono","Ubuntu Mono",ui-monospace,Menlo,Consolas,monospace;font-size:11px}
-table.fl td.val pre.pval{margin:2px 0;padding:6px 8px;max-height:220px;overflow:auto;white-space:pre;background:var(--bg2);border:1px solid var(--line2);font:11px/1.4 "IBM Plex Mono","Ubuntu Mono",ui-monospace,Menlo,Consolas,monospace;user-select:text}
-table.fl tr.gs td{color:var(--mut);font-style:italic}
+.field-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:2px 14px;margin:2px 0 6px}
+.field-item{display:flex;align-items:baseline;gap:5px;min-width:0;padding:2px 0;border-bottom:1px solid var(--line2);line-height:1.35}
+.field-key{flex:0 1 auto;max-width:45%;color:var(--out);font-weight:700;overflow-wrap:anywhere}
+.field-value{flex:1 1 auto;min-width:0;font:11px "IBM Plex Mono","Ubuntu Mono",ui-monospace,Menlo,Consolas,monospace;overflow-wrap:anywhere;white-space:pre-wrap}
+.field-value pre.pval{margin:2px 0;padding:6px 8px;max-height:220px;max-width:100%;overflow:auto;white-space:pre;background:var(--bg2);border:1px solid var(--line2);font:11px/1.4 "IBM Plex Mono","Ubuntu Mono",ui-monospace,Menlo,Consolas,monospace;user-select:text}
+.field-item.gs .field-key{color:var(--mut)}
+.field-item.gs .field-value{color:var(--ink);font-style:normal}
+.field-more{grid-column:1/-1;color:var(--mut)}
+.skip-note{padding:7px 8px;margin:4px 0;color:var(--mut);background:var(--bg2);border-left:3px solid var(--acc)}
 .st{display:flex;gap:6px;align-items:flex-start;margin:4px 0;flex-wrap:wrap;min-width:0}.st input{width:170px;max-width:100%;min-width:0;flex:1 1 8em}
 .legend{color:var(--mut);font-size:10px}
 .num{text-align:right}.tm{color:var(--mut)}.sz{text-align:right;color:var(--mut);font-size:10px}
 .panel.compact{--row:16px;font-size:11px}.panel.compact .row{font-size:11px}
-.detail{flex:1 1 45%;min-height:110px;overflow:auto;border-top:1px solid var(--line);background:var(--bg3);padding:6px 8px}
+.detail{min-height:0;min-width:0;overflow:auto;border-left:1px solid var(--line);background:var(--bg3);padding:6px 8px}
 .detail .dtop{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:baseline;margin:0 0 8px;padding:8px 10px;background:var(--bg);border:1px solid var(--line);border-left:4px solid var(--out)}
 .detail .dname{font-size:15px;font-weight:700;line-height:1.25;min-width:0;color:var(--ink)}
 .detail .dmeta{color:var(--mut);font-size:11px;display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center}
@@ -182,7 +232,7 @@ pre{margin:2px 0 6px;padding:5px;background:var(--bg);border:1px solid var(--lin
 .note,.legend,.empty,.dlg-text{overflow-wrap:anywhere;word-break:break-word;min-width:0;max-width:100%}
 .note{color:var(--mut);font-size:11px;margin:1px 0 4px;white-space:normal}
 .hkst{font-size:11px;min-width:0;overflow-wrap:anywhere}.hkst .kv{display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:8px;row-gap:1px}.hkst .kv b{font-weight:700}
-.hkst ul{list-style:none;margin:3px 0 4px;padding:0}.hkst li{display:grid;grid-template-columns:12px minmax(0,1fr);column-gap:4px;min-width:0}
+.hkst ul{list-style:none;margin:3px 0 4px;padding:0}.hkst .hkwarn{margin:3px 0;font-weight:700}.hkst li{display:grid;grid-template-columns:12px minmax(0,1fr);column-gap:4px;min-width:0}
 .hkst .ok{color:var(--ok)}.hkst .bad{color:var(--bad)}.hkst .fb{color:#b07a14}.hkst .hkm{color:var(--mut)}
 .hkbar{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;min-width:0;font-size:11px;line-height:1.35}
 .hkbar .hkbuild,.hkbar .hkhotel{font-weight:700;min-width:0;overflow-wrap:anywhere}
@@ -208,9 +258,39 @@ pre{margin:2px 0 6px;padding:5px;background:var(--bg);border:1px solid var(--lin
 .empty{color:var(--mut);padding:14px}
 .cbox{padding:8px;overflow:auto;flex:1;display:flex;flex-direction:column;gap:6px;min-width:0;min-height:0}
 .cbox textarea{width:100%;min-height:64px;resize:vertical;font-family:"IBM Plex Mono","Ubuntu Mono",ui-monospace,monospace}
-.frm{display:grid;grid-template-columns:auto minmax(0,70px) minmax(0,1fr);gap:3px 6px;align-items:start;min-width:0}
+.c-intro{display:flex;flex-direction:column;gap:2px}
+.c-intro strong{font-size:13px}
+.c-head-row{align-items:center}
+.c-head-row>label{font-weight:700;white-space:nowrap}
+.c-head-info{flex:1 1 14em}
+.c-help{border:1px solid var(--line2);background:var(--bg3);padding:4px 7px;font-size:11px}
+.c-help summary{cursor:pointer;font-weight:700;color:var(--mut)}
+.c-help p{margin:5px 0 2px}
+.c-help code{font:11px "IBM Plex Mono","Ubuntu Mono",ui-monospace,monospace;background:var(--bg);padding:1px 3px}
+.c-bottom{display:flex;flex-direction:column;gap:5px;padding:7px;background:var(--bg2);border:1px solid var(--line2)}
+.composer-risk{padding:6px 8px;border:1px solid #b8954a;border-left:4px solid #8a6a14;background:#ead3a0;color:#3b2f22;font-weight:700}
+.c-actions{align-items:center;margin:0}
+.c-actions .sp{flex:1 1 auto}
+.c-more summary .c-cnt{font-weight:400}
+.c-more textarea{min-height:52px;margin-top:5px}
+.c-more input[type=number]{width:5.5em}
+.c-list{display:flex;flex-direction:column;gap:2px;margin:5px 0;max-height:190px;overflow:auto}
+.c-list .empty{color:var(--mut);padding:2px}
+.c-row{display:flex;align-items:center;flex-wrap:wrap;gap:4px;padding:2px 4px;background:var(--bg);border:1px solid var(--line2)}
+.c-row .cx{flex:1 1 140px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-family:"IBM Plex Mono","Ubuntu Mono",ui-monospace,monospace}
+.c-row .ctm{color:var(--mut)}
+.c-row button{padding:0 6px}
+.c-row input[type=text]{flex:1 1 120px;min-width:0}
+.c-row input.bad{outline:1px solid #b33}
+.c-row .hits{color:var(--mut);min-width:3em;text-align:right}
+.tab .bdg.rulebdg{background:#a33}
+.ft .rules-on{color:#fff;background:#a33;padding:0 5px}
+.frm{display:grid;grid-template-columns:minmax(0,180px) minmax(0,70px) minmax(0,1fr);gap:3px 6px;align-items:center;min-width:0}
+.frm label{min-width:0;overflow-wrap:anywhere}
+.frm input,.frm select{width:100%}
 .val{padding:4px 6px;border:1px solid var(--line);background:var(--bg3);min-height:22px}
 .val .e{color:var(--bad)}.val .w{color:#8a6a14}.val .ok{color:var(--ok);font-weight:700}
+.val.invalid{border-left:3px solid var(--bad)}.val.valid{border-left:3px solid var(--ok)}
 .hab{display:flex;flex:1;min-height:0;min-width:0}
 .hab .fl2{flex:0 1 240px;width:240px;min-width:160px;max-width:42%;border-right:1px solid var(--line);display:flex;flex-direction:column;min-height:0;background:var(--bg3)}
 .hab.searching .fl2{flex:1 1 100%;width:100%;max-width:100%;border-right:0}
@@ -250,6 +330,11 @@ pre{margin:2px 0 6px;padding:5px;background:var(--bg);border:1px solid var(--lin
 .hab .palprev-view canvas{image-rendering:pixelated;image-rendering:crisp-edges;display:block;width:150px;height:150px;max-width:100%;max-height:100%;flex:none}
 .hab .palprev-side{flex:1;min-width:180px;display:flex;flex-direction:column;gap:6px}
 .hab .palprev-side .cp{order:-1}
+.hab .palhex{width:6.2em;min-width:6.2em;padding:2px 4px;font:10px "IBM Plex Mono","Ubuntu Mono",ui-monospace,Menlo,Consolas,monospace}
+.hab .pvzoom{display:inline-flex;align-items:center;gap:3px}
+.hab .pvzoom button{width:24px;height:23px;padding:2px;display:inline-flex;align-items:center;justify-content:center}
+.hab .pvzoom svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.hab .pvzoom select{min-width:4.2em}
 .hab .binhex{margin:0;padding:6px 8px;max-height:min(280px,40vh);overflow:auto;white-space:pre;font:11px/1.35 "IBM Plex Mono","Ubuntu Mono",ui-monospace,Menlo,Consolas,monospace;background:var(--bg2);border:1px solid var(--line2);user-select:text;flex:none}
 .hab.imgmode .fl2{flex:0 1 200px;width:200px;min-width:140px;max-width:100%}
 .hab.imgmode .ed2{padding:4px 6px;overflow:auto;min-width:0;min-height:0}
@@ -386,7 +471,7 @@ button.prom{font-weight:700;outline:2px solid var(--acc);outline-offset:-2px}but
       <summary class="setsum">Details</summary>
       <div class="setsec-body">
         <div class="hkst" id="hkStatus"><div class="note">Waiting for the client…</div></div>
-        <div class="setrow wrap"><button type="button" id="hkReadapt" title="Forget the saved adaptation for this build and run discovery again on the next load">Re-adapt this build</button><button type="button" id="hkCarry" title="Copy your .hab edits from an earlier build to this one" hidden>Carry over .hab edits</button></div>
+        <div class="setrow wrap"><button type="button" id="hkReadapt" title="Try detecting this client again the next time it loads">Re-detect client</button><button type="button" id="hkCarry" title="Copy your .hab edits from an earlier build to this one" hidden>Carry over .hab edits</button><button type="button" id="hkNotes" title="What's new in this version">Patch notes</button></div>
       </div>
     </details>
     <details class="setsec" data-sec="launch">
@@ -416,7 +501,7 @@ button.prom{font-weight:700;outline:2px solid var(--acc);outline-offset:-2px}but
           <label>Text <input type="color" id="setColInk"></label>
         </div>
         <label class="mtd" title="When on, “Apply to all” in the Theme editor also recolours Explorer and Mod Tools. Off: those windows keep their own colours."><input type="checkbox" id="setSyncTheme">Sync tools to game theme</label>
-        <div class="setrow"><button type="button" id="setColReset" title="Reset HUD colours to Habbo blue">Reset colours</button><button type="button" class="setreset" data-reset="appearance" title="Reset colours and theme sync to default">Reset section</button></div>
+        <div class="setrow"><button type="button" id="setColReset" title="Reset HUD colours to Habbo blue">Reset colours</button></div>
       </div>
     </details>
     <details class="setsec" data-sec="tools">
@@ -435,7 +520,7 @@ button.prom{font-weight:700;outline:2px solid var(--acc);outline-offset:-2px}but
       <div class="setsec-body">
         <label class="mtd" title="11:22pm"><input type="radio" name="setTime" value="12">12-hour</label>
         <label class="mtd" title="23:22"><input type="radio" name="setTime" value="24">24-hour</label>
-        <div class="setrow"><button type="button" class="setreset" data-reset="advanced" title="Set the clock to 12-hour">Reset section</button><button type="button" class="setreset" data-reset="all" title="Reset launch, keys, colours, tools and time. Does not clear .hab edits or the hook cache.">Reset all settings</button></div>
+        <div class="setrow"><button type="button" class="setreset" data-reset="advanced" title="Set the clock to 12-hour">Reset section</button><button type="button" class="setreset" data-reset="all" title="Restore Mod Tools preferences to their defaults.">Reset all settings</button></div>
       </div>
     </details>
   </div>
@@ -443,49 +528,74 @@ button.prom{font-weight:700;outline:2px solid var(--acc);outline-offset:-2px}but
 <div class="panel" id="panel">
   <div class="hd" id="hd"><span class="t"><span id="title">Explorer</span></span><span class="pill" id="bpill">build ?</span><span class="sp"></span><span class="mn cpb" id="cptb" title="Compact: shrink to a short pill (click the pill or this button to restore)"><i class="cpi"></i></span><span class="x" id="close" title="Hide">x</span></div>
   <div class="body">
-  <div class="tabs" id="tabs"><span class="tab sel" data-tab="log">Packets</span><span class="tab" data-tab="comp">Composer</span><span class="tab" data-tab="hab">.hab editor<span class="bdg" id="habBdg"></span></span><span class="tab" data-tab="insp">Inspector</span><span class="sp"></span></div>
+  <div class="tabs" id="tabs"><span class="tab sel" data-tab="log">Packets</span><span class="tab" data-tab="comp">Composer<span class="bdg rulebdg" id="ruleBdg"></span></span><span class="tab" data-tab="hab">.hab editor<span class="bdg" id="habBdg"></span></span><span class="tab" data-tab="insp">Inspector</span><span class="sp"></span></div>
   <div class="warn" id="warn"></div>
   <div class="pane show" id="p-log">
     <div class="bar">
-      <button id="pause">Pause</button><button id="clear">Clear</button>
+      <button id="pause">Pause</button><button id="clear" title="Clear captured packets from the current buffer">Clear</button>
       <label class="c"><input type="checkbox" id="fin"><span class="in">in</span></label>
       <label class="c"><input type="checkbox" id="fout"><span class="out">out</span></label>
       <label class="c"><input type="checkbox" id="follow">follow</label>
-      <input type="text" id="q" size="22" placeholder="search name, id, text, summary">
-      <span class="sp"></span><button id="moreB" title="Filters, tables, export/import">More…</button>
+      <input type="search" id="q" size="22" aria-label="Search captured packets" placeholder="Search name, id, text, or summary">
+      <button id="expLog" title="Export shown or all packets">Export log</button>
     </div>
-    <div class="bar more" id="more">
-      <input type="text" id="inc" size="18" placeholder="only ids 2103,600-610" title="Only these header ids (comma list, ranges ok)">
-      <input type="text" id="exc" size="14" placeholder="hide ids" title="Hide these header ids">
-      <label class="c" title="Use the built-in names and structures for build 128"><input type="checkbox" id="bund">built-in names</label>
-      <label class="c" title="Smaller rows"><input type="checkbox" id="compact">compact</label><label class="c" title="Show times as 23:22 instead of 11:22pm"><input type="checkbox" id="h24">24h</label>
-      <label class="c"><input type="checkbox" id="clog">console</label>
+    <div class="bar filters" id="logFilters">
+      <label class="filter-label" for="inc">Only IDs</label>
+      <input type="text" id="inc" size="18" aria-label="Include packet header IDs" placeholder="2103, 600-610" title="Show only these header IDs; separate IDs with commas and use ranges like 600-610">
+      <label class="filter-label" for="exc">Hide IDs</label>
+      <input type="text" id="exc" size="14" aria-label="Exclude packet header IDs" placeholder="e.g. 1, 2-5" title="Hide these header IDs">
+      <label class="c" title="Use built-in names and structures only when the detected build matches"><input type="checkbox" id="bund">Built-in names</label>
+      <label class="c" title="Use smaller packet rows"><input type="checkbox" id="compact">Compact</label>
+      <label class="c" title="Show times in 24-hour format"><input type="checkbox" id="h24">24-hour</label>
+      <label class="c" title="Also write captured packets to the browser console"><input type="checkbox" id="clog">Console</label>
       <span class="sp"></span>
-      <button id="expLog" title="Export packets currently shown, with decoded expressions">Export log</button>
-      <button id="expNames">Export names</button><button id="impNames">Import names</button>
+      <div class="logger-options"><button type="button" class="logger-options-toggle" id="loggerOptionsToggle" aria-expanded="false" aria-controls="loggerOptionsMenu">Display options</button><div class="logger-options-menu" id="loggerOptionsMenu">
+        <div class="logger-options-title">Packet logger</div>
+        <label for="antiSpam">Incoming repeat filter<select id="antiSpam"><option value="none">Off</option><option value="low">Low: max 15 per ID / 5 sec</option><option value="medium">Medium: max 9 per ID / 5 sec</option><option value="high">High: max 4 per ID / 5 sec</option><option value="ultra">Ultra: max 2 per ID / 5 sec</option></select></label>
+        <label><input type="checkbox" id="skipBigPackets">Skip details over 4,000 bytes</label>
+        <div class="logger-options-title">Packet list and selected details</div>
+        <label><input type="checkbox" id="showTimestamp">Show timestamp</label>
+        <label><input type="checkbox" id="showPacketId">Show packet ID</label>
+        <label><input type="checkbox" id="showPacketName">Show packet name</label>
+        <label><input type="checkbox" id="showStructure">Show decoded fields</label>
+        <label><input type="checkbox" id="showExpression">Show packet expression</label>
+        <label><input type="checkbox" id="showHexdump">Show formatted hex dump</label>
+        <label><input type="checkbox" id="showRawHex">Show continuous raw hex</label>
+      </div></div>
+      <button id="expNames" title="Export your custom packet names and structures">Export names</button>
+      <button id="impNames" title="Import custom packet names and structures">Import names</button>
       <input type="file" id="file" accept="application/json,.json" style="display:none">
     </div>
     <div class="main">
       <div class="hdr"><span>time</span><span>dir</span><span style="text-align:right">id</span><span>name</span><span style="text-align:right" title="payload size in bytes">size</span><span>summary</span></div>
       <div class="list" id="list" tabindex="0" title="Up/Down to move, double-click or Enter to open in the composer, right-click for more"><div class="spacer" id="spacer"></div><div class="rows" id="rows"></div><div class="lempty" id="lempty"></div></div>
+      <div class="splitter" id="detailSplit" role="separator" aria-orientation="vertical" aria-label="Resize packet list and inspection panel" aria-valuemin="25" aria-valuemax="75" tabindex="0" title="Drag to resize; use arrow keys to adjust"></div>
       <div class="detail" id="detail"><div class="empty">Select a packet.</div></div>
     </div>
   </div>
   <div class="pane" id="p-comp">
     <div class="cbox">
-      <div class="cp"><span>header</span><input type="text" id="cHead" list="cHeads" size="30" placeholder="out header: id or name, e.g. 2482 or MoveAvatar"><datalist id="cHeads"></datalist><button id="cForm">Fill fields</button><span class="legend" id="cHeadInfo"></span></div>
-      <div class="frm" id="cFields"></div>
-      <div class="sec">expression</div>
-      <textarea id="cExpr" spellcheck="false" placeholder='{h:2482}{i:8}{i:10}   or   {out:MoveAvatar}{i:8}{i:10}'></textarea>
-      <div class="cp"><label class="c">direction <select id="cDir"><option value="out">to server (send)</option><option value="in">to client (inject)</option></select></label><label class="c" title="Send even if the packet does not match the client's composer structure"><input type="checkbox" id="cOv">override validation</label><span class="sp"></span><button class="go" id="cSend">Send to server</button><button id="cInj" title="Experimental: hands the packet to the client's own parser and handlers, as if the server sent it">Inject to client</button></div>
-      <div class="val" id="cVal"></div>
-      <div class="note" id="cBytes"></div>
-      <div class="note" title="One packet per click. There is no repeat, timer or script. Login and handshake packets can't be sent from here.">One packet per click.</div>
+      <div class="c-intro"><strong>Compose a packet</strong><span class="note">Choose a header to build editable fields, or enter an expression directly.</span></div>
+      <div class="cp c-head-row"><label for="cHead">Header</label><input type="text" id="cHead" list="cHeads" size="30" aria-label="Outgoing packet header ID or name" placeholder="ID or name, e.g. 2482 or MoveAvatar"><datalist id="cHeads"></datalist><button id="cForm" title="Build editable fields from a known packet structure">Build fields</button><span class="legend c-head-info" id="cHeadInfo">Select a known header or enter its ID.</span></div>
+      <div class="frm" id="cFields" aria-label="Packet fields"></div>
+      <div class="sec">Packet expression</div>
+      <textarea id="cExpr" spellcheck="false" aria-label="Packet expression" placeholder='{h:2482}{i:8}{i:10}   or   {out:MoveAvatar}{i:8}{i:10}'></textarea>
+      <details class="c-help"><summary>Expression format and field types</summary><p>Start with <code>{h:ID}</code> or a known name such as <code>{out:Name}</code>, then add fields like <code>{i:8}</code> (int), <code>{s:"text"}</code> (string), or <code>{b:true}</code> (boolean). Use <code>Build fields</code> when a known structure is available.</p></details>
+      <div class="c-bottom">
+        <div class="sec">Check and action</div>
+        <div class="val" id="cVal" role="status" aria-live="polite"></div>
+        <div class="note" id="cBytes"></div>
+        <div class="composer-risk" role="note">Warning: Sending invalid, broken, or wrong packets can result in a ban.</div>
+        <div class="cp c-actions"><label class="c">Direction <select id="cDir"><option value="out">To server</option><option value="in">To client</option></select></label><label class="c" title="Bypasses structure checks. Only use when you know the packet format."><input type="checkbox" id="cOv">Allow structure mismatch</label><span class="sp"></span><button class="go" id="cSend">Send to server</button><button id="cInj" title="Invalid packets may crash the client.">Inject to client</button></div>
+      </div>
+      <details class="c-help c-more" id="cHistBox"><summary>Recent sends <span class="c-cnt" id="cHistN"></span></summary><div class="c-list" id="cHist"></div><div class="cp c-actions"><span class="sp"></span><button id="cHistClr">Clear history</button></div></details>
+      <details class="c-help c-more" id="cBatchBox"><summary>Batch send</summary><textarea id="cBatch" spellcheck="false" aria-label="Batch expressions" placeholder="One expression per line"></textarea><div class="cp c-actions"><button id="cBatchAdd" title="Add the expression above">Add current</button><label class="c">Delay <input type="number" id="cBatchDelay" min="300" max="60000" step="50" value="500"> ms</label><label class="c">Repeat <input type="number" id="cBatchRep" min="1" max="1000" step="1" value="1"> x</label><span class="note" id="cBatchSt"></span><span class="sp"></span><button class="go" id="cBatchGo">Start batch</button><button id="cBatchStop" disabled>Stop</button></div></details>
+      <details class="c-help c-more" id="cRuleBox"><summary>Traffic rules <span class="c-cnt" id="cRuleN"></span></summary><div class="c-list" id="cRules"></div><div class="cp c-actions"><label class="c" title="Turns off when the page reloads"><input type="checkbox" id="cRulesOn">Rules on</label><span class="note" id="cRuleSt"></span><span class="sp"></span><button id="cRuleAdd">Add rule</button></div></details>
     </div>
   </div>
   <div class="pane" id="p-hab">
     <div class="bar hbar1">
-      <select id="hBundle" title="UI bundle or CDN pack"></select>
+      <select id="hBundle" title="Choose a bundle to browse"></select>
       <button id="hLoad" title="Open the selected pack">Open</button>
       <button id="hSearchPack" title="Search clothing, pets, furni or UI packs by name">Search packs</button>
       <button id="hUrl" title="Paste a .hab URL (gordon / hof_furni / generated)">URL…</button>
@@ -497,10 +607,10 @@ button.prom{font-weight:700;outline:2px solid var(--acc);outline-offset:-2px}but
     <div class="bar hbar2">
       <input type="text" id="hQ" size="18" placeholder="Search files (↓ results)" title="Filter files in this pack, or search all UI bundles">
       <select id="hKind" title="Filter by file kind"><option value="">all kinds</option><option value="layout">layouts</option><option value="xml">xml</option><option value="img">images</option><option value="text">texts</option></select>
-      <label class="c" title="Search every UI bundle of this build (indexed once, cached)"><input type="checkbox" id="hAll">all UI</label>
+      <label class="c" title="Search all UI bundles for this build"><input type="checkbox" id="hAll">all UI</label>
       <label class="c" title="Also search inside XML / text files"><input type="checkbox" id="hCont">in text</label>
       <span class="sp"></span>
-      <button id="hTheme" title="Recolour Habbo window chrome via .hab edits">Theme</button>
+      <button id="hSprites" title="Edit a pet or furni sprite sheet by part">Sprites</button><button id="hTheme" title="Change the colors of Habbo windows">Theme</button>
       <button id="hExp" title="Export your .hab edits as JSON">Export</button>
       <button id="hImp" title="Import a .hab edits JSON">Import</button>
       <input type="file" id="hFile" accept="application/json,.json" style="display:none">
@@ -519,6 +629,7 @@ button.prom{font-weight:700;outline:2px solid var(--acc);outline-offset:-2px}but
 </div>`;
   const $ = id => root.getElementById(id);
   const panel = $('panel'), list = $('list'), rowsEl = $('rows'), spacer = $('spacer'), detail = $('detail');
+  const packetMain = root.querySelector('.main'), splitHandle = $('detailSplit');
   const mount = () => { if (!host.isConnected && document.documentElement) { document.documentElement.appendChild(host); return true; } return host.isConnected; };
   if (!mount()) { const mo = new MutationObserver(() => { if (mount()) mo.disconnect(); }); mo.observe(document, { childList: true }); document.addEventListener('DOMContentLoaded', mount); }
 
@@ -561,6 +672,20 @@ button.prom{font-weight:700;outline:2px solid var(--acc);outline-offset:-2px}but
     return false;
   }
   function refilter() { S.filtered = S.entries.filter(match); S.dirty = true; schedule(); }
+  function visibleRows() {
+    const limits = { low: 15, medium: 9, high: 4, ultra: 2 };
+    const limit = limits[S.antiSpam];
+    if (!limit) return S.filtered;
+    const windowMs = 5000, seen = new Map(), visible = [];
+    for (const e of S.filtered) {
+      if (e.dir !== 'in') { visible.push(e); continue; }
+      let times = seen.get(e.h);
+      if (!times) { times = []; seen.set(e.h, times); }
+      while (times.length && times[0] <= e.t - windowMs) times.shift();
+      if (times.length < limit) { times.push(e.t); visible.push(e); }
+    }
+    return visible;
+  }
 
   // ---------- data flow ----------
   function ingest(e) {
@@ -601,14 +726,14 @@ button.prom{font-weight:700;outline:2px solid var(--acc);outline-offset:-2px}but
   }
   function resummarise() { if (SUM) SUM.reset(); for (const e of S.entries) summarise(e); }
   function renderList() {
-    const total = S.filtered.length;
+    const rows = visibleRows(), total = rows.length;
     spacer.style.height = total * ROW + 'px';
     const st = list.scrollTop, vh = list.clientHeight || 300;
     const start = Math.max(0, Math.floor(st / ROW) - 4), end = Math.min(total, Math.ceil((st + vh) / ROW) + 4);
     rowsEl.style.transform = `translateY(${start * ROW}px)`;
     let html = '';
     for (let i = start; i < end; i++) {
-      const e = S.filtered[i], l = label(e.dir, e.h);
+      const e = rows[i], l = label(e.dir, e.h);
       html += `<div class="row${e.seq === S.selected ? ' sel' : ''}" data-i="${i}"><span class="tm" title="${fmtFull(e.t)}">${fmtTime(e.t)}</span><span class="dirb ${e.dir}">${e.dir === 'in' ? 'IN' : 'OUT'}</span><span class="num">${e.h}</span><span class="nm ${l.kind}" title="${l.cf ? esc(CFT[l.cf]) : ''}">${esc(l.text)}</span><span class="sz" title="${e.data.length} payload bytes">${fmtSize(e.data.length)}</span><span class="sm${e._sum == null ? ' fb' : ''}">${byHtml(e)}${esc(sumOf(e))}</span></div>`;
     }
     rowsEl.innerHTML = html;
@@ -618,22 +743,25 @@ button.prom{font-weight:700;outline:2px solid var(--acc);outline-offset:-2px}but
     else { le.className = 'lempty show'; le.innerHTML = `${S.entries.length} packets are hidden by your filters.<br><button id="clrf">Clear filters</button>`; const b = le.querySelector('#clrf'); if (b) b.onclick = clearFilters; }
   }
   function clearFilters() {
-    S.q = ''; S.inc = ''; S.exc = ''; S.showIn = S.showOut = true; fInc = parseIds(''); fExc = parseIds('');
+    S.q = ''; S.inc = ''; S.exc = ''; S.showIn = S.showOut = true; S.antiSpam = 'none'; fInc = parseIds(''); fExc = parseIds('');
     $('q').value = ''; $('inc').value = ''; $('exc').value = ''; $('fin').checked = $('fout').checked = true; persist(); refilter();
+    $('antiSpam').value = S.antiSpam;
   }
   function renderStatus() {
-    $('stat').textContent = `${S.filtered.length} shown / ${S.entries.length} buffered (cap ${CAP})${S.paused ? ` · PAUSED (${S.pausedQ.length} waiting)` : ''}`;
+    const shown = visibleRows().length;
+    const spammed = S.filtered.length - shown;
+    $('stat').textContent = `${shown} shown / ${S.entries.length} captured (buffer ${CAP})${spammed ? ` · ${spammed} hidden by repeat filter` : ''}${S.paused ? ` · PAUSED (${S.pausedQ.length} waiting)` : ''}${trafficLabel()}`;
   }
   list.addEventListener('scroll', () => { if (logViewLive()) { cancelAnimationFrame(S.sraf); S.sraf = requestAnimationFrame(renderList); } });
   rowsEl.addEventListener('click', ev => {
     const r = ev.target.closest('.row'); if (!r) return;
-    const e = S.filtered[+r.dataset.i]; if (!e) return;
+    const e = visibleRows()[+r.dataset.i]; if (!e) return;
     S.selected = e.seq; const prev = rowsEl.querySelector('.row.sel'); if (prev) prev.classList.remove('sel'); r.classList.add('sel'); renderDetail(e); list.focus({ preventScroll: true });
   });
-  rowsEl.addEventListener('dblclick', ev => { const r = ev.target.closest('.row'); const e = r && S.filtered[+r.dataset.i]; if (e) openInComposer(e.dir, entryDecode(e).expr); });
-  function selIndex() { return S.filtered.findIndex(x => x.seq === S.selected); }
+  rowsEl.addEventListener('dblclick', ev => { const r = ev.target.closest('.row'); const e = r && visibleRows()[+r.dataset.i]; if (e) openInComposer(e.dir, entryDecode(e).expr); });
+  function selIndex() { return visibleRows().findIndex(x => x.seq === S.selected); }
   function selectIdx(i) {
-    if (!S.filtered.length) return; i = Math.max(0, Math.min(S.filtered.length - 1, i)); const e = S.filtered[i];
+    const rows = visibleRows(); if (!rows.length) return; i = Math.max(0, Math.min(rows.length - 1, i)); const e = rows[i];
     S.selected = e.seq; S.follow = false; $('follow').checked = false;
     if (i * ROW < list.scrollTop) list.scrollTop = i * ROW; else if ((i + 1) * ROW > list.scrollTop + list.clientHeight) list.scrollTop = (i + 1) * ROW - list.clientHeight;
     renderList(); renderDetail(e);
@@ -642,8 +770,8 @@ button.prom{font-weight:700;outline:2px solid var(--acc);outline-offset:-2px}but
     const i = selIndex(), page = Math.max(1, Math.floor(list.clientHeight / ROW) - 1); let used = true;
     if (ev.key === 'ArrowDown') selectIdx(i < 0 ? 0 : i + 1); else if (ev.key === 'ArrowUp') selectIdx(i < 0 ? 0 : i - 1);
     else if (ev.key === 'PageDown') selectIdx(i + page); else if (ev.key === 'PageUp') selectIdx(i - page);
-    else if (ev.key === 'Home') selectIdx(0); else if (ev.key === 'End') selectIdx(S.filtered.length - 1);
-    else if (ev.key === 'Enter' && i >= 0) { const e = S.filtered[i]; openInComposer(e.dir, entryDecode(e).expr); }
+    else if (ev.key === 'Home') selectIdx(0); else if (ev.key === 'End') selectIdx(visibleRows().length - 1);
+    else if (ev.key === 'Enter' && i >= 0) { const e = visibleRows()[i]; openInComposer(e.dir, entryDecode(e).expr); }
     else used = false;
     if (used) ev.preventDefault();
   });
@@ -669,16 +797,16 @@ button.prom{font-weight:700;outline:2px solid var(--acc);outline-offset:-2px}but
     if (tk) items.push(['Copy value', () => copy(tk.t === 'X' ? D.hexLine(tk.v) : String(tk.v), 'value')], ['Copy field expression', () => copy(D.tokenExpr(tk), 'field expression')], '-');
     items.push(['Copy expression', () => copy(dec.expr, 'expression')], ['Copy summary', () => copy(sumOf(e) || '', 'summary')], ['Copy hex', () => copy(D.hexLine(e.data), 'hex')], ['Copy packet string', () => copy(D.rawString(wire), 'packet string')], ['Copy wire packet (hex)', () => copy(D.hexLine(wire), 'wire packet')], '-');
     if (e.dir === 'out') items.push(['Resend (send now)', ev => { openInComposer('out', dec.expr); doSend(ev); }]);
-    items.push(['Open in composer', () => openInComposer(e.dir, dec.expr)], '-',
-      ['Filter to this header', () => { S.inc = String(e.h); $('inc').value = S.inc; fInc = parseIds(S.inc); persist(); refilter(); toast(`Showing only header ${e.h}`); }],
-      ['Hide this header', () => hdrExc(e.h)],
-      ['Rename header…', () => { S.selected = e.seq; renderList(); renderDetail(e); const i = detail.querySelector('#rnName'); if (i) { i.focus(); i.select(); } }]);
+    items.push(['Open in composer', () => openInComposer(e.dir, dec.expr)], '-');
+    items.push(['Filter to this header', () => { S.inc = String(e.h); $('inc').value = S.inc; fInc = parseIds(S.inc); persist(); refilter(); toast(`Showing only header ${e.h}`); }],
+    ['Hide this header', () => hdrExc(e.h)]);
+    items.push(['Rename header…', () => { S.selected = e.seq; renderList(); renderDetail(e); const i = detail.querySelector('#rnName'); if (i) { i.focus(); i.select(); } }]);
     return items;
   }
-  rowsEl.addEventListener('contextmenu', ev => { const r = ev.target.closest('.row'); const e = r && S.filtered[+r.dataset.i]; if (!e) return; ev.preventDefault(); S.selected = e.seq; renderList(); renderDetail(e); showMenu(menuItems(e), ev.clientX, ev.clientY); });
+  rowsEl.addEventListener('contextmenu', ev => { const r = ev.target.closest('.row'); const e = r && visibleRows()[+r.dataset.i]; if (!e) return; ev.preventDefault(); S.selected = e.seq; renderList(); renderDetail(e); showMenu(menuItems(e), ev.clientX, ev.clientY); });
   detail.addEventListener('contextmenu', ev => {
-    const e = S.entries.find(x => x.seq === S.selected); if (!e) return; if (ev.target.closest('input,textarea')) return; ev.preventDefault();
-    const tr = ev.target.closest('table.fl tr[data-t]'); showMenu(menuItems(e, tr ? +tr.dataset.t : null), ev.clientX, ev.clientY);
+    const e = visibleRows().find(x => x.seq === S.selected); if (!e) return; if (ev.target.closest('input,textarea')) return; ev.preventDefault();
+    const field = ev.target.closest('.field-item[data-t]'); showMenu(menuItems(e, field ? +field.dataset.t : null), ev.clientX, ev.clientY);
   });
 
   // ---------- detail ----------
@@ -693,7 +821,6 @@ button.prom{font-weight:700;outline:2px solid var(--acc);outline-offset:-2px}but
   }
   let toastT = 0;
   function toast(msg) { $('toast').textContent = msg; clearTimeout(toastT); toastT = setTimeout(() => ($('toast').textContent = ''), 3500); }
-
   // confidence marks are only shown when a name is NOT confirmed from live traffic
   const CFT = { c: 'confirmed in live traffic', k: 'from the complete name list for this build', h: 'matched from the game code (likely)', m: 'probably right, verify', l: 'a guess' };
   const CFL = { c: '', k: '', h: 'likely', m: 'unsure', l: 'guess' };
@@ -738,52 +865,63 @@ button.prom{font-weight:700;outline:2px solid var(--acc);outline-offset:-2px}but
   }
   function fieldRows(dec) {
     const L = dec.labels || [];
-    return dec.tokens.slice(0, 400).map(k => {
+    return dec.tokens.slice(0, 400).map((k, i) => {
       const lb = k.label || (k.k >= 0 && L[k.k] ? L[k.k] : '');
-      return `<tr data-t="${dec.tokens.indexOf(k)}" class="${k.guessed ? 'gs' : ''}"><td class="of">${k.o}</td><td class="k">${esc(lb || '-')}</td><td class="ty">${TYN[k.t] || k.t}</td><td class="val">${fmtValHtml(k)}</td></tr>`;
-    }).join('') + (dec.tokens.length > 400 ? `<tr><td></td><td colspan="3">… ${dec.tokens.length - 400} more</td></tr>` : '');
+      return `<div class="field-item${k.guessed ? ' gs' : ''}" data-t="${dec.tokens.indexOf(k)}" title="Offset ${k.o} · ${TYN[k.t] || k.t}"><span class="field-key">${esc(lb || `Field ${i + 1}`)}:</span><span class="field-value">${fmtValHtml(k)}</span></div>`;
+    }).join('') + (dec.tokens.length > 400 ? `<div class="field-more">… ${dec.tokens.length - 400} more</div>` : '');
   }
   function renderDetail(e) {
     const l = label(e.dir, e.h), t = tbl(e.dir, e.h), k = e.dir + ':' + e.h, u = names[k] || {};
     const custom = S.tryStruct && S.tryStruct.k === k ? S.tryStruct.s : (u.st || null);
-    const dec = D.decode(e, t, custom);
-    const srcCls = { guess: 'a', 'parser+guess': 'a', manual: 'm' }[dec.source] || 'g';
-    const srcTxt = { composer: 'exact', parser: 'known structure', 'parser-partial': 'known structure (partial)', 'parser+guess': 'partly guessed', guess: 'guessed structure', manual: 'your structure' }[dec.source];
-    const hexd = D.hexDump(e.data);
+    const skipDetails = S.skipBigPackets && e.data.length > 4000;
+    const dec = skipDetails ? null : D.decode(e, t, custom);
+    const srcCls = dec ? ({ guess: 'a', 'parser+guess': 'a', manual: 'm' }[dec.source] || 'g') : 'g';
+    const srcTxt = dec ? ({ composer: 'exact', parser: 'known structure', 'parser-partial': 'known structure (partial)', 'parser+guess': 'partly guessed', guess: 'guessed structure', manual: 'your structure' }[dec.source] || 'decoded') : 'skipped';
+    const hexd = dec && S.showHexdump ? D.hexDump(e.data) : '';
     const wire = D.packetBytes(e.h, e.data);
     let nameHtml, why = '';
     if (u.n) { nameHtml = `<b>${esc(u.n)}</b><span class="cfm">your name</span>`; why = `You named this header.${t && t.n ? ' Built-in name: ' + esc(t.n) + '.' : ''}`; }
     else if (t && t.n) { nameHtml = `<b style="${t.cf === 'l' ? 'font-style:italic' : ''}">${esc(t.n)}${t.cf === 'l' ? '?' : ''}</b>${CFL[t.cf] ? `<span class="cfm ${t.cf}" title="${esc(CFT[t.cf])}">${CFL[t.cf]}</span>` : ''}${t.alias ? `<span class="legend"> (also ${esc(t.alias)})</span>` : ''}`; why = (WHY[t.cf] || '') + (t.alias ? ' The complete list also has this as ' + t.alias + '.' : ''); }
     else nameHtml = `<span class="legend">${esc(l.text || 'unnamed')}</span>`;
     const whyHtml = why ? `<details class="why"><summary>why?</summary><div>${why}</div></details>` : '';
-    const sumTxt = sumOf(e) || '-';
+    const sumTxt = (skipDetails ? e._sum : sumOf(e)) || '-';
+    const packetActions = dec ? `<div class="cp"><button id="toComp" title="Open an editable copy in the Composer">Open in composer</button>${e.dir === 'out' ? '<button id="reSend" title="Send these exact bytes again (validated like the composer)">Resend</button>' : ''}</div>` : '';
+    const fieldsHtml = skipDetails
+      ? `<div class="skip-note">Large packet details skipped (${fmtSize(e.data.length)}). Turn off “Skip details over 4,000 bytes” in Display options to inspect it.</div>`
+      : S.showStructure ? `<div class="sec sec-fields">Fields <span class="src ${srcCls}">${srcTxt}</span></div><div class="field-grid">${fieldRows(dec) || '<div class="legend">no fields</div>'}</div>` : '';
+    const rawHex = dec && S.showRawHex ? Array.from(e.data, byte => byte.toString(16).padStart(2, '0')).join('') : '';
+    const advancedHtml = dec ? `<details><summary>Advanced decoding and raw packet data</summary>
+      <div class="st"><label for="stIn">Decode structure</label><input type="text" id="stIn" value="${esc(custom || dec.structure || '')}" placeholder="e.g. isiB(i)" title="Structure letters: i int, s string, B bool, b byte, u short, l long, d double, f float, (..) loop"><button id="stTry">Try</button><button id="stSave">Save</button><button id="stReset">Auto</button><span class="legend">i s B b u l d f (..)</span></div>
+      ${S.showExpression ? `<div class="sec">Packet expression</div><pre id="pExpr">${esc(dec.expr)}</pre>` : ''}
+      <div class="cp"><button id="cpExpr">Copy expression</button><button id="cpRaw">Copy packet string</button><button id="cpHex">Copy hex</button></div>
+      ${S.showHexdump ? `<div class="sec">Hex dump <span class="legend">(payload)</span></div><pre id="pHex">${esc(hexd)}</pre>` : ''}
+      ${S.showRawHex ? `<div class="sec">Raw hex <span class="legend">(payload)</span></div><pre class="packet-raw-hex">${esc(rawHex)}</pre>` : ''}
+      </details>` : '';
     detail.innerHTML = `
       <div class="dtop">
         ${byHtml(e)}<span class="dirb ${e.dir}">${e.dir === 'in' ? 'IN' : 'OUT'}</span>
-        <span class="dname">${nameHtml}</span>
-        <span class="dmeta"><span>header <b>${e.h}</b></span><span>${e.data.length} bytes</span><span title="local time">${fmtFull(e.t)}</span>${whyHtml}</span>
+        ${S.showPacketName ? `<span class="dname">${nameHtml}</span>` : ''}
+        <span class="dmeta">${S.showPacketId ? `<span>header <b>${e.h}</b></span>` : ''}<span>${e.data.length} bytes</span>${S.showTimestamp ? `<span title="local time">${fmtFull(e.t)}</span>` : ''}${whyHtml}</span>
       </div>
-      <div class="dsum"><div class="dsum-box"><span class="dsum-lab">Payload</span><b>${esc(sumTxt)}</b>${e._sum == null ? ' <span class="legend">(first fields only)</span>' : ''}</div></div>
-      <div class="rn"><span>name</span><input type="text" id="rnName" value="${esc(u.n || '')}" placeholder="your name for ${e.dir} ${e.h}"><span>note</span><input type="text" id="rnNote" value="${esc(u.note || '')}" placeholder="note"><button id="rnSave">Save</button><button id="rnDel">Clear</button></div>
-      <div class="sec sec-fields">Fields <span class="src ${srcCls}">${srcTxt}</span></div>
-      <table class="fl"><thead><tr><td class="of">off</td><td class="k">field</td><td class="ty">type</td><td>value</td></tr></thead><tbody>${fieldRows(dec) || '<tr><td colspan="4" class="legend">no fields</td></tr>'}</tbody></table>
-      <div class="st"><span>structure</span><input type="text" id="stIn" value="${esc(custom || dec.structure || '')}" placeholder="e.g. isiB(i)" title="structure letters: i int, s string, B bool, b byte, u short, l long, d double, f float, (..) loop"><button id="stTry">Try</button><button id="stSave">Save for ${esc(k)}</button><button id="stReset">Auto</button><span class="legend">i s B b u l d f (..)</span></div>
-      <div class="sec">Expression</div>
-      <pre id="pExpr">${esc(dec.expr)}</pre>
-      <div class="cp"><button id="cpExpr">Copy expression</button><button id="cpRaw">Copy packet string</button><button id="cpHex">Copy hex</button><span class="sp"></span>${e.dir === 'out' ? '<button id="reSend" title="Send these exact bytes again (validated like the composer)">Resend</button>' : ''}<button id="toComp" title="Open an editable copy in the Composer">Open in composer</button></div>
-      <div class="sec">Hex dump <span class="legend">(payload)</span></div><pre id="pHex">${esc(hexd)}</pre>`;
+      <div class="dsum"><div class="dsum-box"><span class="dsum-lab">Payload</span><b>${esc(sumTxt)}</b></div></div>
+      <div class="rn"><label for="rnName">Name</label><input type="text" id="rnName" value="${esc(u.n || '')}" placeholder="Custom name for ${e.dir} ${e.h}"><label for="rnNote">Note</label><input type="text" id="rnNote" value="${esc(u.note || '')}" placeholder="Optional note"><button id="rnSave">Save</button><button id="rnDel">Clear</button></div>
+      ${fieldsHtml}
+      ${packetActions}
+      ${advancedHtml}`;
     detail.scrollTop = 0;
     const sel = detail.querySelector.bind(detail);
-    sel('#cpExpr').onclick = () => copy(dec.expr, 'expression');
-    sel('#cpRaw').onclick = () => copy(D.rawString(wire), 'packet string');
-    sel('#cpHex').onclick = () => copy(D.hexLine(e.data), 'hex bytes');
-    sel('#toComp').onclick = () => { openInComposer(e.dir, dec.expr); };
+    if (sel('#cpExpr')) sel('#cpExpr').onclick = () => copy(dec.expr, 'expression');
+    if (sel('#cpRaw')) sel('#cpRaw').onclick = () => copy(D.rawString(wire), 'packet string');
+    if (sel('#cpHex')) sel('#cpHex').onclick = () => copy(D.hexLine(e.data), 'hex bytes');
+    if (sel('#toComp')) sel('#toComp').onclick = () => { openInComposer(e.dir, dec.expr); };
     if (sel('#reSend')) sel('#reSend').onclick = ev => { openInComposer('out', dec.expr); doSend(ev); };
-    const stv = () => sel('#stIn').value.replace(/\s+/g, '');
-    sel('#stTry').onclick = () => { const v = stv(); S.tryStruct = v ? { k, s: v } : null; renderDetail(e); };
-    sel('#stIn').addEventListener('keydown', x => { if (x.key === 'Enter') sel('#stTry').click(); });
-    sel('#stSave').onclick = () => { const v = stv(); const c = names[k] || { n: '', note: '' }; if (v) c.st = v; else delete c.st; if (c.n || c.note || c.st) names[k] = c; else delete names[k]; saveNames(); S.tryStruct = null; toast(`Saved structure for ${k}`); renderDetail(e); };
-    sel('#stReset').onclick = () => { S.tryStruct = null; const c = names[k]; if (c && c.st) { delete c.st; if (!c.n && !c.note) delete names[k]; saveNames(); } renderDetail(e); };
+    if (dec) {
+      const stv = () => sel('#stIn').value.replace(/\s+/g, '');
+      sel('#stTry').onclick = () => { const v = stv(); S.tryStruct = v ? { k, s: v } : null; renderDetail(e); };
+      sel('#stIn').addEventListener('keydown', x => { if (x.key === 'Enter') sel('#stTry').click(); });
+      sel('#stSave').onclick = () => { const v = stv(); const c = names[k] || { n: '', note: '' }; if (v) c.st = v; else delete c.st; if (c.n || c.note || c.st) names[k] = c; else delete names[k]; saveNames(); S.tryStruct = null; toast(`Saved structure for ${k}`); renderDetail(e); };
+      sel('#stReset').onclick = () => { S.tryStruct = null; const c = names[k]; if (c && c.st) { delete c.st; if (!c.n && !c.note) delete names[k]; saveNames(); } renderDetail(e); };
+    }
     const save = () => {
       const n = sel('#rnName').value.trim(), note = sel('#rnNote').value.trim(), st = (names[k] || {}).st;
       if (n || note || st) names[k] = { n, note, ...(st ? { st } : {}) }; else delete names[k];
@@ -799,6 +937,47 @@ button.prom{font-weight:700;outline:2px solid var(--acc);outline-offset:-2px}but
     const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type: mime })); a.download = name;
     root.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
   }
+  function createPluginOverlay(owner) {
+    owner = String(owner || 'plugin').replace(/[^a-z0-9._-]/gi, '_').slice(0, 64);
+    const el = document.createElement('div');
+    el.className = 'hk-plugin-overlay';
+    el.dataset.plugin = owner;
+    el.setAttribute('aria-hidden', 'true');
+    el.style.cssText = 'all:initial;position:fixed;inset:0;width:100vw;height:100vh;overflow:hidden;pointer-events:none;z-index:1;';
+    root.appendChild(el);
+    let destroyed = false;
+    return Object.freeze({
+      element: el,
+      setInteractive(on) {
+        if (destroyed) return;
+        on = !!on;
+        el.style.pointerEvents = on ? 'auto' : 'none';
+        el.setAttribute('aria-hidden', String(!on));
+      },
+      setCursor(cursor) {
+        if (destroyed) return;
+        const allowed = ['default', 'crosshair', 'pointer', 'text', 'move', 'grab', 'grabbing', 'not-allowed', 'none'];
+        if (!allowed.includes(String(cursor))) throw new Error('Unsupported overlay cursor.');
+        el.style.cursor = String(cursor);
+      },
+      destroy() { if (destroyed) return; destroyed = true; el.remove(); },
+    });
+  }
+  const loggerOptionsWrap = $('loggerOptionsToggle').parentElement;
+  const loggerOptionsButton = $('loggerOptionsToggle');
+  const setLoggerOptionsOpen = open => {
+    loggerOptionsWrap.classList.toggle('open', open);
+    loggerOptionsButton.setAttribute('aria-expanded', String(open));
+  };
+  loggerOptionsButton.onclick = () => setLoggerOptionsOpen(!loggerOptionsWrap.classList.contains('open'));
+  root.addEventListener('click', ev => { if (!loggerOptionsWrap.contains(ev.target)) setLoggerOptionsOpen(false); });
+  root.addEventListener('keydown', ev => {
+    if (ev.key === 'Escape' && loggerOptionsWrap.classList.contains('open')) {
+      setLoggerOptionsOpen(false);
+      loggerOptionsButton.focus();
+      ev.stopPropagation();
+    }
+  });
   $('expNames').onclick = () => { download(`habbo-names-${buildKey()}.json`, JSON.stringify({ format: 'habbo-hook-names', version: 1, build: buildKey(), names }, null, 1)); toast(`Exported ${Object.keys(names).length} names`); };
   $('impNames').onclick = () => $('file').click();
   $('file').onchange = async ev => {
@@ -810,17 +989,22 @@ button.prom{font-weight:700;outline:2px solid var(--acc);outline-offset:-2px}but
       saveNames(); renderList(); toast(`Imported ${c} names${j.build && j.build !== buildKey() ? ` (file is for build ${j.build}!)` : ''}`);
     } catch (err) { toast('Import failed: ' + err.message); }
   };
-  $('expLog').onclick = () => {
-    const pk = S.filtered.map(e => {
+  $('expLog').onclick = ev => {
+    const shown = visibleRows(), all = S.entries;
+    const r = ev.currentTarget.getBoundingClientRect();
+    showMenu([[`Shown packets (${shown.length})`, () => exportPackets(shown, 'shown')], [`All captured (${all.length})`, () => exportPackets(all.slice(), 'all')]], r.left, r.bottom + 2);
+  };
+  function exportPackets(rows, scope) {
+    const pk = rows.map(e => {
       const t = tbl(e.dir, e.h), u = names[e.dir + ':' + e.h] || {}, d = D.decode(e, t, u.st || null), L = d.labels || [];
       return { seq: e.seq, t: e.t, time: fmtFull(e.t), dir: e.dir, h: e.h, name: label(e.dir, e.h).text || undefined,
         nameConfidence: u.n ? 'user' : t && t.n ? { c: 'confirmed', h: 'high', m: 'medium', l: 'low' }[t.cf] : undefined, flashName: t && t.a || undefined,
         summary: sumOf(e) || undefined, len: e.data.length, hex: D.hexLine(e.data), expr: d.expr, exprSource: d.source, structure: d.structure,
         fields: d.tokens.slice(0, 200).map(k => ({ o: k.o, t: k.t, v: k.t === 'X' ? D.hexLine(k.v) : k.v, label: (k.k >= 0 && L[k.k]) || undefined, guessed: k.guessed || undefined })) };
     });
-    download(`habbo-packets-${buildKey()}-${Date.now()}.json`, JSON.stringify({ build: buildKey(), bundledTableBuild: NAMES.build, exportedAt: new Date().toISOString(), count: pk.length, packets: pk }));
-    toast(`Exported ${pk.length} packets`);
-  };
+    download(`habbo-packets-${buildKey()}-${scope}-${Date.now()}.json`, JSON.stringify({ build: buildKey(), bundledTableBuild: NAMES.build, exportedAt: new Date().toISOString(), scope, count: pk.length, packets: pk }));
+    toast(`Exported ${pk.length} ${scope === 'all' ? 'captured' : 'shown'} packets`);
+  }
 
   // ---------- controls ----------
   function setPaused(p) {
@@ -836,18 +1020,98 @@ button.prom{font-weight:700;outline:2px solid var(--acc);outline-offset:-2px}but
   $('inc').value = S.inc; $('inc').oninput = e => { S.inc = e.target.value; fInc = parseIds(S.inc); persist(); refilter(); };
   $('exc').value = S.exc; $('exc').oninput = e => { S.exc = e.target.value; fExc = parseIds(S.exc); persist(); refilter(); };
   $('q').value = S.q; $('q').oninput = e => { S.q = e.target.value.trim(); persist(); refilter(); };
+  $('antiSpam').value = S.antiSpam;
+  $('antiSpam').onchange = e => { S.antiSpam = e.target.value; persist(); renderList(); renderStatus(); };
+  const applyLoggerColumns = () => {
+    packetMain.classList.toggle('hide-time', !S.showTimestamp);
+    packetMain.classList.toggle('hide-id', !S.showPacketId);
+    packetMain.classList.toggle('hide-name', !S.showPacketName);
+  };
+  applyLoggerColumns();
+  const loggerOptions = {
+    skipBigPackets: 'skipBigPackets',
+    showTimestamp: 'showTimestamp',
+    showPacketId: 'showPacketId',
+    showPacketName: 'showPacketName',
+    showStructure: 'showStructure',
+    showExpression: 'showExpression',
+    showHexdump: 'showHexdump',
+    showRawHex: 'showRawHex',
+  };
+  for (const [key, id] of Object.entries(loggerOptions)) {
+    const checkbox = $(id);
+    checkbox.checked = S[key];
+    checkbox.onchange = () => {
+      S[key] = checkbox.checked;
+      applyLoggerColumns();
+      persist();
+      renderList();
+      const selected = visibleRows().find(entry => entry.seq === S.selected);
+      if (selected) renderDetail(selected);
+    };
+  }
   panel.classList.toggle('compact', S.compact); $('compact').checked = S.compact; $('h24').checked = h24;
   $('compact').onchange = e => { S.compact = e.target.checked; ROW = S.compact ? 16 : 20; panel.classList.toggle('compact', S.compact); persist(); renderList(); };
   $('h24').onchange = e => { h24 = e.target.checked; SETTINGS.h24 = h24; saveSettings(); persist(); renderList(); const r = root.querySelector('input[name=setTime][value="24"]'); const r2 = root.querySelector('input[name=setTime][value="12"]'); if (r) r.checked = h24; if (r2) r2.checked = !h24; };
   $('clog').checked = H.consoleLog; $('clog').onchange = e => { H.consoleLog = e.target.checked; lsSet('habboHook.consoleLog', H.consoleLog); };
-  $('bund').onchange = e => { S.useBundled = e.target.checked; refreshBuild(); resummarise(); renderList(); if (S.selected != null) { const e2 = S.entries.find(x => x.seq === S.selected); if (e2) renderDetail(e2); } if (S.q) refilter(); };
+  $('bund').onchange = e => { S.useBundled = e.target.checked; refreshBuild(); resummarise(); renderList(); if (S.selected != null) { const e2 = visibleRows().find(x => x.seq === S.selected); if (e2) renderDetail(e2); } if (S.q) refilter(); };
   $('close').onclick = () => setVisible(false);
 
   function persist() {
     const r = panel.getBoundingClientRect();
     lsSet('habboHook.ui', { x: panel.style.left ? parseInt(panel.style.left) : undefined, y: panel.style.top ? parseInt(panel.style.top) : undefined,
-      w: S.min && S.full ? S.full.w : Math.round(r.width) || ui.w, h: S.min && S.full ? S.full.h : Math.round(r.height) || ui.h, visible: S.visible, follow: S.follow, showIn: S.showIn, showOut: S.showOut, inc: S.inc, exc: S.exc, q: S.q, compact: S.compact, h24, min: S.min, tab: curTab });
+      w: S.min && S.full ? S.full.w : Math.round(r.width) || ui.w, h: S.min && S.full ? S.full.h : Math.round(r.height) || ui.h, visible: S.visible, follow: S.follow, showIn: S.showIn, showOut: S.showOut, inc: S.inc, exc: S.exc, q: S.q, compact: S.compact, h24, min: S.min, tab: curTab, splitRatio: S.splitRatio, antiSpam: S.antiSpam, skipBigPackets: S.skipBigPackets, showTimestamp: S.showTimestamp, showPacketId: S.showPacketId, showPacketName: S.showPacketName, showStructure: S.showStructure, showExpression: S.showExpression, showHexdump: S.showHexdump, showRawHex: S.showRawHex });
   }
+  function setSplitRatio(ratio, save) {
+    if (!packetMain || !splitHandle) return;
+    S.splitRatio = Math.max(.25, Math.min(.75, ratio));
+    packetMain.style.setProperty('--list-fr', S.splitRatio + 'fr');
+    packetMain.style.setProperty('--detail-fr', (1 - S.splitRatio) + 'fr');
+    splitHandle.setAttribute('aria-valuenow', String(Math.round(S.splitRatio * 100)));
+    splitHandle.setAttribute('aria-valuetext', `${Math.round(S.splitRatio * 100)}% packet list, ${Math.round((1 - S.splitRatio) * 100)}% inspection`);
+    if (save) persist();
+  }
+  setSplitRatio(S.splitRatio, false);
+  let splitPointerId = null;
+  function moveSplitTo(clientX) {
+    const bounds = packetMain.getBoundingClientRect();
+    const available = bounds.width - splitHandle.offsetWidth;
+    if (available <= 0) return;
+    setSplitRatio((clientX - bounds.left - splitHandle.offsetWidth / 2) / available, false);
+  }
+  splitHandle.addEventListener('pointerdown', ev => {
+    if (ev.button !== 0) return;
+    ev.preventDefault();
+    splitPointerId = ev.pointerId;
+    splitHandle.setPointerCapture(ev.pointerId);
+    splitHandle.classList.add('dragging');
+    packetMain.classList.add('is-resizing');
+    moveSplitTo(ev.clientX);
+  });
+  splitHandle.addEventListener('pointermove', ev => {
+    if (splitPointerId === ev.pointerId) moveSplitTo(ev.clientX);
+  });
+  function finishSplitDrag(ev) {
+    if (splitPointerId !== ev.pointerId) return;
+    splitPointerId = null;
+    splitHandle.classList.remove('dragging');
+    packetMain.classList.remove('is-resizing');
+    persist();
+  }
+  splitHandle.addEventListener('pointerup', finishSplitDrag);
+  splitHandle.addEventListener('pointercancel', finishSplitDrag);
+  splitHandle.addEventListener('lostpointercapture', finishSplitDrag);
+  splitHandle.addEventListener('keydown', ev => {
+    const step = ev.shiftKey ? .05 : .02;
+    let next;
+    if (ev.key === 'ArrowLeft') next = S.splitRatio - step;
+    else if (ev.key === 'ArrowRight') next = S.splitRatio + step;
+    else if (ev.key === 'Home') next = .25;
+    else if (ev.key === 'End') next = .75;
+    else return;
+    ev.preventDefault();
+    setSplitRatio(next, true);
+  });
   function clampPanel() {
     const vw = innerWidth, vh = innerHeight, r = panel.getBoundingClientRect();
     let x = parseInt(panel.style.left || 0), y = parseInt(panel.style.top || 0);
@@ -1128,16 +1392,18 @@ button.prom{font-weight:700;outline:2px solid var(--acc);outline-offset:-2px}but
     $('bund').checked = bundledOn();
     warn.className = 'warn'; warn.textContent = '';
     if (b && buildMatches() && NAMES.auto) {
-      const from = esc(String(NAMES.source || '').replace(/^.*from build (\S+).*$/, '$1')), n = NAMES.mapped.in + NAMES.mapped.out, tot = NAMES.total.in + NAMES.total.out;
-      if (!viaHabbo('names:' + b, 'warn', 'New build ' + b, `${n} of ${tot} packet names auto-mapped from ${from}. Others show as numbers.`)) {
+      if (!viaHabbo('names:' + b, 'warn', 'New build ' + b, 'Some packet names may be incomplete or approximate for this client version.')) {
         warn.className = 'warn show';
-        warn.innerHTML = `New client build <b>${esc(b)}</b>: ${n} of ${tot} packet names were auto-mapped from build ${from} by code shape (marked ~). Other headers show as numbers.`;
+        warn.innerHTML = `Some packet names may be incomplete or approximate for client version <b>${esc(b)}</b>. Verify unfamiliar names.`;
       }
     }
     else if (b && !buildMatches()) {
-      if (!viaHabbo('names:' + b + ':' + NAMES.build, 'warn', 'Build ' + b, `Built-in names are for ${NAMES.build}; header names may be wrong.`)) {
+      const message = bundledOn()
+        ? 'Built-in packet names are for a different client version and may be incorrect. Turn them off if they do not match.'
+        : 'Built-in packet names are for a different client version and are turned off. Your saved names still work; other packets appear by ID.';
+      if (!viaHabbo('names:' + b + ':' + NAMES.build, 'warn', 'Build ' + b, message)) {
         warn.className = 'warn show';
-        warn.innerHTML = `This is build <b>${esc(b)}</b>, but the built-in names are for <b>${esc(NAMES.build)}</b>, so header ids and names may be wrong. ${bundledOn() ? 'They are <b>still in use</b> because “built-in names” is ticked.' : 'They are switched off (your own saved names still work; decoding falls back to guesses).'}`;
+        warn.textContent = `Packet names may not match client version ${b}. ${message}`;
       }
     }
     if (H.patchError) {
@@ -1280,7 +1546,6 @@ button.prom{font-weight:700;outline:2px solid var(--acc);outline-offset:-2px}but
     const tab = ev.target.closest('.tab'); if (!tab) return;
     ev.preventDefault(); popOut(tab.dataset.tab);
   });
-  $('moreB').onclick = () => { $('more').classList.toggle('show'); $('moreB').classList.toggle('on'); };
 
   const winGeom = () => lsGet('habboHook.win', {}) || {};
   function makeWindow(opts = {}) {
@@ -1621,11 +1886,11 @@ button.prom{font-weight:700;outline:2px solid var(--acc);outline-offset:-2px}but
   let carryFrom = null;
   function hookChip(st) {
     const mode = st.mode || H.mode;
-    if (mode === 'original' || mode === 'skip') return { label: 'Original', cls: 'hk-orig' };
-    if (mode === 'fallback') return { label: 'Fallback', cls: 'hk-fb' };
+    if (mode === 'original' || mode === 'skip') return { label: 'Off', cls: 'hk-orig' };
+    if (mode === 'fallback') return { label: 'Limited', cls: 'hk-fb' };
     if (mode === 'patched') {
       const adapted = (st.namesInfo && st.namesInfo.source === 'auto') || (st.anchors && st.anchors.some(a => !a.ok));
-      return adapted ? { label: 'Adapted', cls: 'hk-ad' } : { label: 'Patched', cls: 'hk-ok' };
+      return adapted ? { label: 'Partial', cls: 'hk-ad' } : { label: 'Ready', cls: 'hk-ok' };
     }
     return { label: '…', cls: 'hk-orig' };
   }
@@ -1652,11 +1917,10 @@ button.prom{font-weight:700;outline:2px solid var(--acc);outline-offset:-2px}but
     const el = $('hkStatus'); if (!el) return;
     const st = H.status || {};
     const mode = st.mode || H.mode;
-    const modeTxt = mode === 'patched' ? 'Patched' : mode === 'fallback' ? 'Fallback (runtime hook)' : mode === 'original' ? 'Original (no tools)' : 'starting…';
+    const modeTxt = mode === 'patched' ? 'Ready' : mode === 'fallback' ? 'Limited' : mode === 'original' ? 'Off' : 'Starting…';
     const fb = typeof st.fallback === 'function' ? st.fallback() : null;
     const ni = st.namesInfo;
-    const namesTxt = !ni ? '–' : ni.source === 'built-in' ? `built-in table (${ni.mapped})` : ni.source === 'auto' ? `auto-mapped from ${esc(ni.from)}: ${ni.mapped} of ${ni.total}` : 'none (unknown build: numeric headers)';
-    const when = st.adaptedAt ? new Date(st.adaptedAt).toLocaleString() : '';
+    const namesTxt = !ni ? 'Unavailable' : ni.source === 'built-in' ? 'Available' : ni.source === 'auto' ? 'Partial; some packets show by ID' : 'Unavailable; packets show by ID';
     const chip = hookChip(st);
     const feat = hookFeatCount(st, fb);
     const hotel = H.hotel || (location.hostname === 'localhost' ? 'localhost' : location.hostname.replace(/^www\./, ''));
@@ -1666,24 +1930,24 @@ button.prom{font-weight:700;outline:2px solid var(--acc);outline-offset:-2px}but
     if (bEl) { bEl.textContent = buildShort; bEl.title = buildFull || 'Build not detected yet'; }
     if (hEl) { hEl.textContent = hotel; hEl.title = hotel; }
     if (cEl) { cEl.textContent = chip.label; cEl.className = 'hkchip ' + chip.cls; }
-    if (fEl) fEl.textContent = feat ? (feat.ok + '/' + feat.total + ' features') : '';
-    if (bar) bar.title = [buildFull || 'detecting…', hotel, chip.label, feat ? feat.ok + '/' + feat.total + ' features' : ''].filter(Boolean).join(' · ');
+    const featTxt = feat && feat.ok < feat.total ? feat.ok + '/' + feat.total + ' features' : '';
+    if (fEl) fEl.textContent = featTxt;
+    if (bar) bar.title = [buildFull || 'detecting…', hotel, chip.label, featTxt].filter(Boolean).join(' · ');
 
-    let html = `<div class="kv"><span>Build</span><b>${esc(buildFull || '?')}</b><span>Hotel</span><b>${esc(hotel)}</b>` +
-      `<span>Mode</span><b class="${chip.cls === 'hk-ok' ? 'ok' : chip.cls === 'hk-ad' ? 'ok' : chip.cls === 'hk-fb' ? 'fb' : 'hkm'}">${esc(chip.label === '…' ? modeTxt : chip.label)}</b>` +
-      (mode && mode !== 'original' && mode !== 'skip' ? `<span>Adaptation</span><span>${st.fromCache ? 'saved for this build' : 'discovered this load'}${st.ms != null ? ' (' + st.ms + ' ms)' : ''}${when ? ', ' + esc(when) : ''}</span>` : '') +
-      `<span>Names</span><span>${namesTxt}</span></div>`;
-    if (st.reason && mode !== 'patched') html += `<div class="note">${esc(st.reason)}</div>`;
-    if (fb && fb.armed) html += `<div class="note">Fallback: ${esc(fb.summary)}</div>`;
+    const statusTxt = chip.label === '…' ? modeTxt : chip.label;
+    const namesOk = !!ni && ni.source === 'built-in';
+    let html = `<div class="kv"><span>Extension</span><b>${esc(String(H.extVersion || '?'))}</b><span>Client build</span><b>${esc(buildFull || '?')}</b><span>Hotel</span><b>${esc(hotel)}</b>` +
+      `<span>Status</span><b class="${chip.cls === 'hk-ok' || chip.cls === 'hk-ad' ? 'ok' : chip.cls === 'hk-fb' ? 'fb' : 'hkm'}">${esc(statusTxt)}</b>` +
+      (namesOk ? '' : `<span>Packet names</span><span>${esc(namesTxt)}</span>`) + '</div>';
     if (st.anchors && st.anchors.length) {
-      html += '<ul>' + st.anchors.map(a => {
+      const missing = [], limited = [];
+      for (const a of st.anchors) {
         const fbOff = a.viaFallback && (a.name === 'inject' || a.name === 'field-types');
         const cls = a.ok ? 'ok' : a.viaFallback && !fbOff ? 'fb' : 'bad';
-        const mark = a.ok ? '✓' : a.viaFallback && !fbOff ? '~' : '✗';
-        let how = a.ok ? (a.strategy ? 'patched (' + a.strategy + ')' : 'patched') : a.viaFallback ? 'runtime hook' : 'off on this build';
-        if (a.viaFallback && fb) { if (fbOff) how = a.name === 'inject' ? 'off in fallback' : 'plain values only in fallback'; else if (/packet-/.test(a.name) && !fb.codec) how = 'waiting / encrypted only'; else if (a.name === 'manual-send' && !fb.sendReady) how = 'waiting for the connection'; }
-        return `<li><span class="${cls}">${mark}</span><span>${esc(a.feature || a.name)} <span class="hkm">- ${esc(how)}</span></span></li>`;
-      }).join('') + '</ul>';
+        if (cls === 'fb') limited.push(a.feature || a.name); else if (cls === 'bad') missing.push(a.feature || a.name);
+      }
+      if (missing.length) html += `<div class="hkwarn bad">Unavailable: ${missing.map(esc).join(', ')}</div>`;
+      if (limited.length) html += `<div class="hkwarn fb">Limited: ${limited.map(esc).join(', ')}</div>`;
     }
     el.innerHTML = html;
     carryFrom = null;
@@ -1700,7 +1964,7 @@ button.prom{font-weight:700;outline:2px solid var(--acc);outline-offset:-2px}but
   }
   (H._statusSubs = H._statusSubs || []).push(() => { if ($('setwin').classList.contains('show')) renderHookStatus(); });
   $('hkReadapt').onclick = async () => {
-    if (!(await ask('Re-adapt this build', 'Forget the saved patch adaptation for this client build and run discovery again? The page reloads.', 'Re-adapt'))) return;
+    if (!(await ask('Re-detect client', 'Try detecting this client version again? The page will reload.', 'Re-detect'))) return;
     try { await globalThis.__habboAdapt.del(H.build); } catch {}
     location.reload();
   };
@@ -1761,7 +2025,7 @@ button.prom{font-weight:700;outline:2px solid var(--acc);outline-offset:-2px}but
   }
   applyToolVis();
 
-  // ---------- composer (manual send / inject; one packet per click) ----------
+  // ---------- composer ----------
   const C = globalThis.__habboComposer;
   const NO_SEND = /^(ClientHello|InitDiffieHandshake|CompleteDiffieHandshake|SSOTicket|UniqueID|VersionCheck|Login.*|Disconnect)$/;
   let lastParsed = null;
@@ -1773,23 +2037,80 @@ button.prom{font-weight:700;outline:2px solid var(--acc);outline-offset:-2px}but
   }
   function headOf(v) {
     v = v.trim(); const m = /^(\d+)/.exec(v); if (m) return +m[1];
-    const hit = Object.entries(NAMES.out || {}).filter(([, t]) => t.n && t.n.toLowerCase() === v.toLowerCase());
-    return hit.length === 1 ? +hit[0][0] : null;
+    const matches = new Set();
+    for (const [h, t] of Object.entries(NAMES.out || {})) if (t.n && t.n.toLowerCase() === v.toLowerCase()) matches.add(+h);
+    for (const [k, u] of Object.entries(names)) if (k.startsWith('out:') && u.n && u.n.toLowerCase() === v.toLowerCase()) matches.add(+k.slice(4));
+    return matches.size === 1 ? [...matches][0] : null;
+  }
+  function showComposerError(message) {
+    lastParsed = null;
+    const out = $('cVal'); out.className = 'val invalid'; out.innerHTML = `<span class="e"><b>Needs attention:</b> ${esc(message)}</span>`;
+    $('cBytes').textContent = ''; setBtns();
+  }
+  function explainParseError(err) {
+    const message = String(err && err.message || err);
+    if (message === 'empty') return 'Enter a packet expression, or enter a header above and choose Build fields.';
+    if (/^can't read /.test(message)) {
+      const m = / at position (\d+)$/.exec(message);
+      return `Could not read the expression${m ? ` near character ${+m[1] + 1}` : ''}. Check braces, field types, and values.`;
+    }
+    if (/^unterminated string/.test(message)) return 'A string field is missing its closing quote or brace.';
+    if (message === 'start with {h:N} or {out:Name}') return 'Start with a header, for example {h:2482} or {out:MoveAvatar}.';
+    if (message === 'only one header per packet') return 'Use one header at the start of the expression.';
+    if (message === 'header out of range') return 'Header IDs must be between 0 and 32767.';
+    if (message === 'string too long') return 'This string is too long to encode in one packet field.';
+    const ambiguous = /^name (.+) is ambiguous$/.exec(message);
+    if (ambiguous) return `${ambiguous[1]} matches more than one header. Use its numeric ID instead.`;
+    if (/^no (in|out) header named /.test(message)) return `That header name is not in the built-in table. Check the spelling or use its numeric ID.`;
+    const range = /^[a-z] value (.+) out of range (.+)$/.exec(message);
+    if (range) return `The value ${range[1]} is outside the allowed range ${range[2]}.`;
+    return `Could not build this packet: ${message}`;
+  }
+  function explainValidationError(message) {
+    if (/^header \d+ is not an outgoing header/.test(message)) return 'This header is not recognized as outgoing for the selected client build. Check the ID or build selection.';
+    if (/^no known structure for out /.test(message)) return 'No field structure is known for this header. Sending is blocked unless you explicitly allow a structure mismatch.';
+    const count = /^field count: expected (\d+) \(([^)]*)\), got (\d+) \(([^)]*)\)$/.exec(message);
+    if (count) return `This header expects ${count[1]} fields (${count[2] || 'none'}); the expression has ${count[3]} (${count[4] || 'none'}).`;
+    const field = /^field (\d+): expected (.+), got (.+)$/.exec(message);
+    if (field) return `Field ${field[1]} should be ${field[2]}, but is set to ${field[3]}.`;
+    if (message === 'this is an incoming header; use "inject to client" for those, not send') return 'This is an incoming packet. Change Direction to “To client” to run the client-side packet checks.';
+    return message;
   }
   function fillForm() {
     const h = headOf($('cHead').value); const box = $('cFields'); box.innerHTML = '';
-    if (h == null) { $('cHeadInfo').textContent = 'unknown header'; return; }
+    if (h == null) {
+      $('cHeadInfo').textContent = 'No matching header. Try an ID or select a suggestion.';
+      showComposerError('Enter a known header ID or choose a suggested header name.'); return;
+    }
     const ex = C.expected(h, bundledOn() ? NAMES : { out: {} }, S.entries), t = ex.t;
-    $('cHeadInfo').textContent = `${t && t.n ? t.n : 'unnamed'} · structure ${ex.sig == null ? 'unknown' : ex.sig || '(no fields)'} (${({ observed: 'seen in your traffic', static: 'from the composer code', 'static-partial': 'from code, some types unknown', 'unknown-structure': 'built in code; unknown', 'unknown-header': 'not in table' })[ex.src]})`;
+    $('cHeadInfo').textContent = `${t && t.n ? t.n : 'unnamed'} · ${ex.sig == null ? 'field structure unknown' : `fields ${ex.sig || '(none)'}`} · ${({ observed: 'seen in your traffic', static: 'known from client code', 'static-partial': 'partly known from client code', 'unknown-structure': 'structure unknown', 'unknown-header': 'not in table' })[ex.src]}`;
     const sig = ex.sig || '', L = (t && t.L) || [];
     if (!sig) { $('cExpr').value = `{h:${h}}`; $('cDir').value = 'out'; validateNow(); return; }
     [...sig].forEach((ty, i) => {
       if (ty === '*') return;
       const opts = ['i', 's', 'B', 'b', 'u', 'l', 'd'].map(x => `<option value="${x}"${x === (ty === '?' ? 'i' : ty) ? ' selected' : ''}>${C.TN[x]}</option>`).join('');
-      box.insertAdjacentHTML('beforeend', `<span>${esc(L[i] || 'field ' + (i + 1))}</span><select data-i="${i}" class="fty"${ty !== '?' ? ' disabled' : ''}>${opts}</select><input type="text" class="fv" data-i="${i}" value="${ty === 's' ? '' : ty === 'B' ? 'false' : '0'}">`);
+      const label = L[i] || `Field ${i + 1}`, safeLabel = esc(label);
+      box.insertAdjacentHTML('beforeend', `<label for="cValue${i}">${safeLabel}</label><select data-i="${i}" class="fty" aria-label="${safeLabel} type"${ty !== '?' ? ' disabled' : ''}>${opts}</select><input type="text" id="cValue${i}" class="fv" data-i="${i}" aria-label="${safeLabel} value" title="Enter ${safeLabel.toLowerCase()} as ${C.TN[ty] || 'a value'}" value="${ty === 's' ? '' : ty === 'B' ? 'false' : '0'}">`);
     });
     const sync = () => {
-      const fields = [...box.querySelectorAll('.fv')].map(inp => { const ty = box.querySelector(`.fty[data-i="${inp.dataset.i}"]`).value; const v = inp.value; return { t: ty, v: ty === 's' ? v : ty === 'B' ? /^(1|true|yes)$/i.test(v.trim()) : ty === 'l' ? v.trim() || '0' : Number(v) }; });
+      const fields = [];
+      for (const inp of box.querySelectorAll('.fv')) {
+        const ty = box.querySelector(`.fty[data-i="${inp.dataset.i}"]`).value, v = inp.value, label = L[+inp.dataset.i] || `Field ${+inp.dataset.i + 1}`, trimmed = v.trim();
+        if (ty === 's') { fields.push({ t: ty, v }); continue; }
+        if (ty === 'B') {
+          if (!/^(true|false|1|0|yes|no)$/i.test(trimmed)) { showComposerError(`${label} must be true or false.`); return; }
+          fields.push({ t: ty, v: /^(1|true|yes)$/i.test(trimmed) }); continue;
+        }
+        if (!trimmed) { showComposerError(`${label} needs a value.`); return; }
+        if (ty === 'l') {
+          if (!/^-?\d+$/.test(trimmed)) { showComposerError(`${label} must be a whole number.`); return; }
+          fields.push({ t: ty, v: trimmed }); continue;
+        }
+        const number = Number(trimmed);
+        if (!Number.isFinite(number)) { showComposerError(`${label} must be a number.`); return; }
+        if (['i', 'b', 'u'].includes(ty) && !Number.isInteger(number)) { showComposerError(`${label} must be a whole number.`); return; }
+        fields.push({ t: ty, v: number });
+      }
       $('cExpr').value = C.expr(h, fields); $('cDir').value = 'out'; validateNow();
     };
     box.oninput = ev => { if (ev.target.classList.contains('fv')) sync(); }; box.onchange = ev => { if (ev.target.tagName === 'SELECT') sync(); }; sync();
@@ -1798,25 +2119,31 @@ button.prom{font-weight:700;outline:2px solid var(--acc);outline-offset:-2px}but
   $('cHead').addEventListener('keydown', x => { if (x.key === 'Enter') fillForm(); });
   function validateNow() {
     const out = $('cVal'), dir = $('cDir').value; lastParsed = null;
-    let p; try { p = C.parse($('cExpr').value, NAMES, dir); } catch (err) { out.innerHTML = `<span class="e">${esc(err.message)}</span>`; $('cBytes').textContent = ''; setBtns(); return; }
+    let p; try { p = C.parse($('cExpr').value, NAMES, dir); } catch (err) { showComposerError(explainParseError(err)); return; }
     if (/^\{(in|out):/.test($('cExpr').value.trim())) $('cDir').value = p.dir;
     lastParsed = p;
     const tblN = bundledOn() ? NAMES : { in: {}, out: {} };
+    const v = checkParsed(p, tblN);
+    p.v = v;
+    const nm = (tblN[p.dir][p.h] || {}).n;
+    out.className = `val ${v.ok ? 'valid' : 'invalid'}`;
+    out.innerHTML = (v.ok ? `<span class="ok">Checks passed</span> · ${p.dir === 'out' ? 'To server' : 'To client'} · Header ${p.h}${nm ? ' · ' + esc(nm) : ''} · ${p.fields.length} fields` : v.errors.map(e => `<div class="e">✗ ${esc(explainValidationError(e))}</div>`).join('')) + v.warnings.map(w => `<div class="w">! ${esc(w)}</div>`).join('');
+    const hex = D.hexLine(p.payload);
+    $('cBytes').textContent = `${p.payload.length} payload bytes · hex preview: ${hex ? hex.slice(0, 300) : '(empty)'}${hex.length > 300 ? ' … (truncated)' : ''}`;
+    setBtns();
+  }
+  function checkParsed(p, tblN) {
     let v;
     if (p.dir === 'out') {
       v = C.validate(p, C.expected(p.h, tblN, S.entries));
-      const t = buildMatches() ? NAMES.out[p.h] : tblN.out[p.h]; if (t && t.n && NO_SEND.test(t.n)) v = { ok: false, hard: true, errors: [`${t.n} is a login/handshake packet; sending it by hand is blocked`], warnings: [] };
+      const t = buildMatches() ? NAMES.out[p.h] : tblN.out[p.h]; if (t && t.n && NO_SEND.test(t.n)) v = { ok: false, hard: true, errors: ['This packet cannot be sent from Composer.'], warnings: [] };
     } else {
-      const t = tblN.in[p.h]; v = { ok: true, errors: [], warnings: ['inject is experimental: a packet the client cannot parse makes the client show its crash screen'] };
+      const t = tblN.in[p.h]; v = { ok: true, errors: [], warnings: ['Invalid packets may crash the client.'] };
       if (!t) { v.ok = false; v.errors.push(`${p.h} is not an incoming header in the table`); }
-      else if (t.p != null) { const r = D.decode({ dir: 'in', h: p.h, data: p.payload }, t); if (r.source !== 'parser' && r.source !== 'parser-partial') { v.ok = false; v.errors.push(`payload does not match the client's parser structure ${t.p}`); } else if (t.x === 2) v.warnings.push('the parser branches or calls helpers, so this check is approximate'); }
-      else v.warnings.push('no parser structure known for this header; not checked');
+      else if (t.p != null) { const r = D.decode({ dir: 'in', h: p.h, data: p.payload }, t); if (r.source !== 'parser' && r.source !== 'parser-partial') { v.ok = false; v.errors.push(`payload does not match the expected packet fields (${t.p})`); } else if (t.x === 2) v.warnings.push('This packet could only be partially checked; verify it before using it.'); }
+      else v.warnings.push('No packet structure is available, so this packet could not be fully checked.');
     }
-    p.v = v;
-    const nm = (tblN[p.dir][p.h] || {}).n;
-    out.innerHTML = (v.ok ? `<span class="ok">OK</span> ${p.dir} ${p.h}${nm ? ' ' + esc(nm) : ''} · fields ${esc(p.sig || '∅')}` : v.errors.map(e => `<div class="e">✗ ${esc(e)}</div>`).join('')) + v.warnings.map(w => `<div class="w">! ${esc(w)}</div>`).join('');
-    $('cBytes').textContent = `${p.payload.length} payload bytes: ${D.hexLine(p.payload).slice(0, 300)}`;
-    setBtns();
+    return v;
   }
   function connState() { try { return MANUAL ? MANUAL.live() : false; } catch { return false; } }
   function setBtns() {
@@ -1824,7 +2151,7 @@ button.prom{font-weight:700;outline:2px solid var(--acc);outline-offset:-2px}but
     const can = p && (p.v.ok || (ov && !p.v.hard));
     $('cSend').disabled = !(can && p.dir === 'out');
     $('cInj').disabled = !(can && p.dir === 'in');
-    $('cSend').title = connState() ? 'Send to the server through the client\'s own connection and cipher' : 'Not connected yet: the send will fail until the client has finished its handshake';
+    $('cSend').title = connState() ? 'Send this packet to the game server.' : 'Connect to the game before sending.';
   }
   $('cExpr').addEventListener('input', validateNow); $('cDir').onchange = validateNow; $('cOv').onchange = setBtns;
   function doSend(ev) {
@@ -1832,16 +2159,197 @@ button.prom{font-weight:700;outline:2px solid var(--acc);outline-offset:-2px}but
     if (!MANUAL) { toast('Not sent: manual send is unavailable on this page'); return false; }
     validateNow(); const p = lastParsed;
     if (!p || p.dir !== 'out' || $('cSend').disabled) { toast(p ? 'Not sent: fix the errors or tick override' : 'Not sent'); return false; }
-    try { MANUAL.send(p.h, p.payload, p.sig.replace(/r/g, 'b')); toast(`Sent out ${p.h} (${p.payload.length} bytes)`); return true; }
+    try { MANUAL.send(p.h, p.payload, p.sig.replace(/r/g, 'b')); toast(`Sent out ${p.h} (${p.payload.length} bytes)`); addHistory('out', p.h, $('cExpr').value); return true; }
     catch (err) { toast('Send failed: ' + err.message); return false; }
   }
   $('cSend').onclick = doSend;
   $('cInj').onclick = ev => {
     if (!ev || !ev.isTrusted) { toast(NOT_TRUSTED.replace('sent', 'injected').replace('Send', 'Inject')); return; }
     validateNow(); const p = lastParsed; if (!p || p.dir !== 'in' || $('cInj').disabled || !MANUAL) return;
-    try { MANUAL.inject(p.h, p.payload); toast(`Injected in ${p.h} to the client`); } catch (err) { toast('Inject failed: ' + err.message); }
+    try { MANUAL.inject(p.h, p.payload); toast(`Injected in ${p.h} to the client`); addHistory('in', p.h, $('cExpr').value); } catch (err) { toast('Inject failed: ' + err.message); }
   };
   function openInComposer(dir, expr) { setTab('comp'); $('cDir').value = dir; $('cExpr').value = expr; $('cOv').checked = false; validateNow(); }
+
+  // ----- composer: recent sends -----
+  const HIST_KEY = 'habboHook.composerHistory', HIST_CAP = 50;
+  let hist = (() => { const v = lsGet(HIST_KEY, []); return Array.isArray(v) ? v.filter(x => x && typeof x.expr === 'string' && (x.dir === 'in' || x.dir === 'out')).slice(0, HIST_CAP) : []; })();
+  function addHistory(dir, h, expr) {
+    expr = String(expr || '').trim(); if (!expr) return;
+    hist = hist.filter(x => !(x.dir === dir && x.expr === expr));
+    hist.unshift({ t: Date.now(), dir, h, expr });
+    if (hist.length > HIST_CAP) hist.length = HIST_CAP;
+    lsSet(HIST_KEY, hist); renderHistory();
+  }
+  function histName(x) { const l = label(x.dir, x.h); return l && l.kind !== 'hint' && l.text ? l.text : String(x.h); }
+  function renderHistory() {
+    $('cHistN').textContent = hist.length ? `(${hist.length})` : '';
+    $('cHistClr').disabled = !hist.length;
+    const box = $('cHist'); if (!box.closest('details').open) return;
+    box.innerHTML = hist.length ? hist.map((x, i) => `<div class="c-row" data-i="${i}"><span class="ctm" title="${esc(fmtFull(x.t))}">${esc(fmtTime(x.t))}</span><span class="dirb ${x.dir}">${x.dir === 'in' ? 'IN' : 'OUT'}</span><span class="cx" title="${esc(x.expr)}">${esc(histName(x))} · ${esc(x.expr)}</span><button data-a="load">Load</button><button data-a="send">${x.dir === 'in' ? 'Inject' : 'Resend'}</button><button data-a="batch" title="Add to batch">+ Batch</button></div>`).join('') : '<div class="empty">No sends yet.</div>';
+  }
+  $('cHistBox').addEventListener('toggle', renderHistory);
+  $('cHist').onclick = ev => {
+    const b = ev.target.closest('button[data-a]'), row = b && b.closest('.c-row'); if (!row) return;
+    const x = hist[+row.dataset.i]; if (!x) return;
+    if (b.dataset.a === 'load') openInComposer(x.dir, x.expr);
+    else if (b.dataset.a === 'send') { openInComposer(x.dir, x.expr); if (x.dir === 'out') doSend(ev); else $('cInj').onclick(ev); }
+    else if (b.dataset.a === 'batch') { batchAppend(x.expr); toast('Added to batch'); }
+  };
+  $('cHistClr').onclick = () => { hist = []; lsSet(HIST_KEY, hist); renderHistory(); toast('History cleared'); };
+  renderHistory();
+
+  // ----- composer: batch send -----
+  const BATCH_MAX = 100;
+  let batch = null;
+  const batchSt = t => { $('cBatchSt').textContent = t || ''; };
+  function batchAppend(expr) {
+    const ta = $('cBatch'), v = ta.value.replace(/\s+$/, '');
+    ta.value = (v ? v + '\n' : '') + String(expr || '').trim(); $('cBatchBox').open = true;
+  }
+  function batchLines() { return $('cBatch').value.split(/\r?\n/).map(s => s.trim()).filter(s => s && !s.startsWith('//')); }
+  function checkLine(text) {
+    let p; try { p = C.parse(text, NAMES, 'out'); } catch (err) { return { err: explainParseError(err) }; }
+    const v = checkParsed(p, bundledOn() ? NAMES : { in: {}, out: {} }); p.v = v;
+    if (!(v.ok || ($('cOv').checked && !v.hard))) return { err: explainValidationError(v.errors[0] || 'failed checks') };
+    return { p };
+  }
+  function batchStop(msg) {
+    if (batch && batch.timer) clearTimeout(batch.timer);
+    batch = null; $('cBatchGo').disabled = false; $('cBatchStop').disabled = true; $('cBatch').disabled = false; batchSt(msg);
+  }
+  function batchStep() {
+    if (!batch) return;
+    const p = batch.items[batch.i];
+    try {
+      if (p.dir === 'out') MANUAL.send(p.h, p.payload, p.sig.replace(/r/g, 'b')); else MANUAL.inject(p.h, p.payload);
+    } catch (err) { batchStop(`Stopped at line ${batch.i + 1} · ${batch.sent} sent: ${err.message}`); return; }
+    batch.i++;
+    batch.sent++;
+    if (batch.i >= batch.items.length) {
+      if (batch.round < batch.rounds) { batch.round++; batch.i = 0; }
+      else { const n = batch.sent; batchStop(`Done · ${n} sent`); toast(`Batch done · ${n} sent`); return; }
+    }
+    batchSt(`${batch.rounds > 1 ? `Round ${batch.round} / ${batch.rounds} · ` : ''}${batch.i} / ${batch.items.length}`);
+    batch.timer = setTimeout(batchStep, batch.delay);
+  }
+  $('cBatchAdd').onclick = () => { const v = $('cExpr').value.trim(); if (!v) { toast('Nothing to add'); return; } batchAppend(v); };
+  $('cBatchGo').onclick = ev => {
+    if (!ev || !ev.isTrusted) { toast(NOT_TRUSTED); return; }
+    if (batch) return;
+    if (!MANUAL) { toast('Not sent: manual send is unavailable on this page'); return; }
+    if (!connState()) { batchSt('Not connected'); return; }
+    const lines = batchLines();
+    if (!lines.length) { batchSt('Batch is empty'); return; }
+    if (lines.length > BATCH_MAX) { batchSt(`Max ${BATCH_MAX} lines`); return; }
+    const items = [];
+    for (let i = 0; i < lines.length; i++) { const r = checkLine(lines[i]); if (r.err) { batchSt(`Line ${i + 1}: ${r.err}`); return; } items.push(r.p); }
+    const delay = Math.max(300, Math.min(60000, Math.round(+$('cBatchDelay').value) || 500)); $('cBatchDelay').value = delay;
+    const rounds = Math.max(1, Math.min(1000, Math.round(+$('cBatchRep').value) || 1)); $('cBatchRep').value = rounds;
+    batch = { items, i: 0, delay, timer: 0, round: 1, rounds, sent: 0 };
+    $('cBatchGo').disabled = true; $('cBatchStop').disabled = false; $('cBatch').disabled = true;
+    batchStep();
+  };
+  $('cBatchStop').onclick = () => { if (batch) { const done = batch.sent; batchStop(`Stopped · ${done} sent`); } };
+
+  // ----- traffic rules: block or replace live packets -----
+  const RULE_KEY = 'habboHook.trafficRules', RULE_MAX = 30;
+  const TR = { on: false, rules: [], compiled: [], hits: new Map(), errs: new Map(), hitT: 0 };
+  { const v = lsGet(RULE_KEY, []); TR.rules = Array.isArray(v) ? v.filter(r => r && typeof r === 'object').slice(0, RULE_MAX).map(r => ({ id: String(r.id || Math.random().toString(36).slice(2)), on: r.on !== false, dir: r.dir === 'out' ? 'out' : 'in', match: String(r.match || ''), action: r.action === 'replace' ? 'replace' : 'block', expr: String(r.expr || '') })) : []; }
+  const outVetoOk = () => { try { return !!(H.status && Array.isArray(H.status.anchors) && H.status.anchors.some(a => a.name === 'out-veto' && a.ok)); } catch { return false; } };
+  const ruleKeys = r => String(r.match || '').split(/[\s,;]+/).filter(Boolean).map(s => s.toLowerCase());
+  function compileRules() {
+    TR.compiled = TR.rules.filter(r => r.on && ruleKeys(r).length && !(r.dir === 'out' && r.action === 'replace'))
+      .map(r => ({ r, keys: new Set(ruleKeys(r)), reps: new Map() }));
+    TR.errs.clear();
+  }
+  function saveRules() { lsSet(RULE_KEY, TR.rules); compileRules(); renderRuleState(); }
+  function ruleHit(c, err) {
+    TR.hits.set(c.r.id, (TR.hits.get(c.r.id) || 0) + 1);
+    if (err) TR.errs.set(c.r.id, err);
+    if (!TR.hitT) TR.hitT = setTimeout(() => { TR.hitT = 0; renderRuleHits(); }, 400);
+  }
+  function repPayload(c, h) {
+    if (c.reps.has(h)) return c.reps.get(h);
+    let out = null;
+    try {
+      const raw = c.r.expr.trim(), text = /^\{(h|in|out):/.test(raw) ? raw : `{h:${h}}${raw}`;
+      const p = C.parse(text, NAMES, 'in');
+      out = p.h === h ? p.payload : { err: 'Header does not match' };
+    } catch (err) { out = { err: explainParseError(err) }; }
+    c.reps.set(h, out); return out;
+  }
+  const ruleMatch = (c, dir, h, name) => c.r.dir === dir && (c.keys.has(String(h)) || (!!name && c.keys.has(String(name).toLowerCase())));
+  function trafficOut(h, name) {
+    if (!TR.on) return false;
+    for (const c of TR.compiled) if (ruleMatch(c, 'out', h, name)) { ruleHit(c); return true; }
+    return false;
+  }
+  function trafficIn(h, name) {
+    if (!TR.on) return false;
+    for (const c of TR.compiled) {
+      if (!ruleMatch(c, 'in', h, name)) continue;
+      if (c.r.action === 'block') { ruleHit(c); return true; }
+      const rp = repPayload(c, h);
+      if (rp instanceof Uint8Array) { ruleHit(c); return rp.slice(); }
+      ruleHit(c, rp && rp.err); return false;
+    }
+    return false;
+  }
+  const activeRules = () => TR.on ? TR.compiled.length : 0;
+  function trafficLabel() { try { const n = activeRules(); return n ? ` · ${n} traffic rule${n === 1 ? '' : 's'} on` : ''; } catch { return ''; } }
+  function renderRuleState() {
+    const n = activeRules(), g = $('ruleBdg');
+    g.textContent = n ? 'rules' : ''; g.title = n ? `${n} traffic rule${n === 1 ? '' : 's'} on` : ''; g.classList.toggle('show', n > 0);
+    $('cRuleN').textContent = TR.rules.length ? `(${TR.compiled.length} of ${TR.rules.length} enabled${TR.on ? '' : ', off'})` : '';
+    $('cRulesOn').checked = TR.on;
+    $('cRuleSt').textContent = TR.on && TR.rules.some(r => r.on && r.dir === 'out') && !outVetoOk() ? 'Outgoing rules unavailable on this client' : '';
+    const st = $('stat'); if (st) { renderStatus(); st.classList.toggle('rules-on', n > 0); }
+    const me = $('mtExp'); if (me) me.textContent = n ? 'Explorer · Rules on' : 'Explorer';
+  }
+  function renderRuleHits() {
+    for (const row of $('cRules').querySelectorAll('.c-row[data-id]')) {
+      const id = row.dataset.id, el = row.querySelector('.hits'); if (!el) continue;
+      el.textContent = String(TR.hits.get(id) || 0); const e = TR.errs.get(id); el.title = e ? 'Replace failed: ' + e : 'Matches this session';
+    }
+  }
+  function renderRules() {
+    const box = $('cRules'); if (!box.closest('details').open) return;
+    box.innerHTML = TR.rules.length ? TR.rules.map(r => `<div class="c-row" data-id="${esc(r.id)}"><input type="checkbox" data-k="on" title="Enable"${r.on ? ' checked' : ''}><select data-k="dir" title="Direction"><option value="in"${r.dir === 'in' ? ' selected' : ''}>Incoming</option><option value="out"${r.dir === 'out' ? ' selected' : ''}>Outgoing</option></select><input type="text" data-k="match" value="${esc(r.match)}" placeholder="IDs or names" title="Header IDs or names, comma separated"><select data-k="action" title="Action"><option value="block"${r.action === 'block' ? ' selected' : ''}>Block</option>${r.dir === 'in' ? `<option value="replace"${r.action === 'replace' ? ' selected' : ''}>Replace</option>` : ''}</select>${r.dir === 'in' && r.action === 'replace' ? `<input type="text" data-k="expr" value="${esc(r.expr)}" placeholder="Fields, e.g. {i:1}{s:&quot;x&quot;}" title="Replacement fields">` : ''}<span class="hits">0</span><button data-a="del" title="Remove rule">x</button></div>`).join('') : '<div class="empty">No rules yet.</div>';
+    renderRuleHits(); markRuleErrors();
+  }
+  function markRuleErrors() {
+    for (const row of $('cRules').querySelectorAll('.c-row[data-id]')) {
+      const r = TR.rules.find(x => x.id === row.dataset.id), inp = row.querySelector('input[data-k="expr"]'); if (!r || !inp) continue;
+      let bad = false; const raw = r.expr.trim();
+      try { C.parse(/^\{(h|in|out):/.test(raw) ? raw : '{h:0}' + raw, NAMES, 'in'); } catch { bad = true; }
+      inp.classList.toggle('bad', bad); inp.title = bad ? 'Check the fields' : 'Replacement fields';
+    }
+  }
+  $('cRuleBox').addEventListener('toggle', renderRules);
+  $('cRules').addEventListener('change', ev => {
+    const row = ev.target.closest('.c-row[data-id]'), k = ev.target.dataset.k; if (!row || !k) return;
+    const r = TR.rules.find(x => x.id === row.dataset.id); if (!r) return;
+    if (k === 'on') r.on = ev.target.checked;
+    else if (k === 'dir') { r.dir = ev.target.value; if (r.dir === 'out') r.action = 'block'; }
+    else if (k === 'action') r.action = ev.target.value;
+    else r[k] = ev.target.value;
+    saveRules(); if (k === 'dir' || k === 'action') renderRules(); else markRuleErrors();
+  });
+  $('cRules').addEventListener('input', ev => { if (ev.target.dataset.k === 'expr' || ev.target.dataset.k === 'match') { const row = ev.target.closest('.c-row[data-id]'); const r = row && TR.rules.find(x => x.id === row.dataset.id); if (r) { r[ev.target.dataset.k] = ev.target.value; saveRules(); markRuleErrors(); } } });
+  $('cRules').onclick = ev => {
+    const b = ev.target.closest('button[data-a="del"]'), row = b && b.closest('.c-row[data-id]'); if (!row) return;
+    TR.rules = TR.rules.filter(x => x.id !== row.dataset.id); TR.hits.delete(row.dataset.id); saveRules(); renderRules();
+  };
+  $('cRuleAdd').onclick = () => {
+    if (TR.rules.length >= RULE_MAX) { toast(`Max ${RULE_MAX} rules`); return; }
+    const sel = S.selected != null ? S.entries.find(x => x.seq === S.selected) : null;
+    TR.rules.push({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), on: true, dir: sel ? sel.dir : 'in', match: sel ? String(sel.h) : '', action: 'block', expr: '' });
+    saveRules(); $('cRuleBox').open = true; renderRules();
+    const inp = $('cRules').querySelector('.c-row:last-child input[data-k="match"]'); if (inp) inp.focus();
+  };
+  $('cRulesOn').onchange = ev => { TR.on = ev.target.checked; renderRuleState(); toast(TR.on ? 'Traffic rules on' : 'Traffic rules off'); };
+  compileRules();
+  const TRAFFIC = Object.freeze({ out: (h, name) => trafficOut(h, name), in: (h, name) => trafficIn(h, name) });
 
   // ---------- dialogs (Habbo-styled; never window.confirm / alert / prompt) ----------
   const dlgApi = globalThis.__habboDialog && globalThis.__habboDialog.mount(root, { themed: () => themeState.applied, frame: () => themeState.info && themeState.info.colors.frame });
@@ -1863,7 +2371,7 @@ button.prom{font-weight:700;outline:2px solid var(--acc);outline-offset:-2px}but
 
   // ---------- .hab editor ----------
   const HE = globalThis.__habboHabEdit, HB = globalThis.__habboHab, HA = globalThis.__habboHabAssets;
-  const habS = { bundle: null, hab: null, edits: { files: {} }, file: null, inited: false, ed: null, items: [], idxMsg: '', mode: 'files' };
+  const habS = { bundle: null, hab: null, edits: { files: {} }, file: null, inited: false, ed: null, items: [], mode: 'files', previewRefresh: null, previewZoom: 1 };
   const packKindLabel = k => k === 'gordon' ? 'figure' : k === 'furni' ? 'furni' : k === 'ui' ? 'UI' : k === 'pet' ? 'pet' : k || 'pack';
   const packLabel = id => {
     if (!HE) return id;
@@ -1874,6 +2382,12 @@ button.prom{font-weight:700;outline:2px solid var(--acc);outline-offset:-2px}but
   function habMeta(title, sub) {
     const el = $('hPackMeta'); if (!el) return;
     el.innerHTML = `<div class="pkname">${esc(title || 'No pack open')}</div><div class="pkmeta">${esc(sub || '')}</div>`;
+  }
+  function petColorHex(profile) {
+    const color = profile && profile.color != null ? String(profile.color).trim().replace(/^#|^0x/i, '') : '';
+    if (/^[0-9a-f]{6}$/i.test(color)) return '#' + color.toLowerCase();
+    if (/^[0-9a-f]{3}$/i.test(color)) return '#' + color.split('').map(part => part + part).join('').toLowerCase();
+    return null;
   }
   function habFillBundles(sel) {
     if (!HE) return;
@@ -1910,13 +2424,19 @@ button.prom{font-weight:700;outline:2px solid var(--acc);outline-offset:-2px}but
     return 'bin';
   };
   async function habOpen() {
-    if (!await habLeave()) return; habEdClose();
+    if (!await habLeave()) return; habEdClose(); habS.file = null;
+    habS.previewZoom = 1;
     const b = $('hBundle').value; habS.mode = 'files'; $('hFiles').innerHTML = '<div class="empty">Loading ' + esc(packLabel(b)) + '…</div>';
-    try { await habLoad(b); habList(); }
+    try {
+      await habLoad(b); habList();
+      const selected = await habOpenDefaultFile();
+      if (selected.note) toast(selected.note);
+    }
     catch (err) { $('hFiles').innerHTML = `<div class="empty">Could not open ${esc(packLabel(b))}: ${esc(err.message)}</div>`; }
   }
   async function habLoad(b, urlHint) {
     if (habS.bundle === b && habS.hab && !urlHint) return;
+    habS.palFile = null;
     habS.hab = await HE.original(b, urlHint); habS.bundle = b; habS.edits = await HE.getEdits(buildKey(), b); habS.mode = 'files';
     if (HE.markOpened) HE.markOpened(b);
     habFillBundles(b);
@@ -1945,7 +2465,9 @@ button.prom{font-weight:700;outline:2px solid var(--acc);outline-offset:-2px}but
     else if (popWin.hab) bringFront(popWin.hab);
     habInit();
     if (!await habLeave()) return false;
+    const wasSprites = !!(habS.ed && habS.ed.isSprites);
     habEdClose(); habS.file = null;
+    habS.previewZoom = 1;
     habBox().classList.remove('searching');
     habS.mode = 'files';
     $('hFiles').innerHTML = '<div class="empty">Loading ' + esc(packLabel(openId)) + '…</div>';
@@ -1953,7 +2475,11 @@ button.prom{font-weight:700;outline:2px solid var(--acc);outline-offset:-2px}but
     try {
       await habLoad(openId, openUrl);
       habList();
-      toast('Opened ' + packLabel(openId));
+      const selected = await habOpenDefaultFile();
+      if (wasSprites && SP && SP.canPreview && SP.canPreview(habS.hab)) await habSprites();
+      const file = selected.name ? ` · ${selected.name}` : '';
+      const note = selected.note ? ` (${selected.note})` : '';
+      toast(`Opened ${packLabel(openId)}${file}${note}`);
       return true;
     } catch (err) {
       $('hFiles').innerHTML = `<div class="empty">Could not open ${esc(packLabel(openId))}: ${esc(err.message)}</div>`;
@@ -2075,10 +2601,10 @@ button.prom{font-weight:700;outline:2px solid var(--acc);outline-offset:-2px}but
     if (all && q && HX) {
       if (!HX.ready(buildKey())) {
         const run = ++habIdxRun;
-        box.innerHTML = `<div class="empty">Indexing bundles for search… ${esc(habS.idxMsg)}</div>`;
-        HX.ensure(buildKey(), (d, t) => { habS.idxMsg = `${d}/${t}`; if (run === habIdxRun) { const e = box.querySelector('.empty'); if (e) e.textContent = `Indexing bundles for search… ${d}/${t}`; } })
-          .then(r => { const bad = Object.keys(r.errors); if (bad.length) toast(`Could not index ${bad.length} bundle(s): ${bad.slice(0, 3).join(', ')}`); if (run === habIdxRun) habList(); })
-          .catch(err => { box.innerHTML = `<div class="empty">Indexing failed: ${esc(err.message)}</div>`; });
+        box.innerHTML = '<div class="empty">Preparing search…</div>';
+        HX.ensure(buildKey())
+          .then(r => { const bad = Object.keys(r.errors); if (bad.length) toast(`Could not search ${bad.length} UI bundle(s): ${bad.slice(0, 3).join(', ')}`); if (run === habIdxRun) habList(); })
+          .catch(err => { box.innerHTML = `<div class="empty">Could not prepare search: ${esc(err.message)}</div>`; });
         habS.items = []; return;
       }
       const r = HX.search(buildKey(), q, { content: cont, kind: k });
@@ -2122,6 +2648,14 @@ button.prom{font-weight:700;outline:2px solid var(--acc);outline-offset:-2px}but
     if (keepFocus && tok === habNavTok) $('hFiles').focus({ preventScroll: true });
   }
   async function habOpenFile(b, n, line) {
+    if (habS.ed && habS.ed.isSprites && habS.bundle === b && habS.hab && habS.hab.files.has(n)) {
+      const pf = habS.hab.files.get(n);
+      if (looksLikePalette(n, HB.fileLen ? HB.fileLen(pf) : pf.length)) {
+        habS.palFile = n; habS.file = n; markSel();
+        try { await habS.ed.setPalette(n); } catch (err) { toast(err.message || String(err)); }
+        return true;
+      }
+    }
     if (habS.bundle !== b || !habS.hab) { if (!await habLeave()) return false; habEdClose(); try { await habLoad(b); } catch (err) { toast(`Could not open ${b}: ${err.message}`); return false; } }
     if (!habS.hab.files.has(n)) { toast(`${n} is not in ${b}`); return false; }
     const ok = await habShow(n, false); if (ok === false) return false;
@@ -2146,6 +2680,75 @@ button.prom{font-weight:700;outline:2px solid var(--acc);outline-offset:-2px}but
     }
     return null;
   }
+  const PREVIEW_ZOOMS = [1, 1.5, 2, 3, 4, 6];
+  function previewZoomControls(id) {
+    const options = PREVIEW_ZOOMS.map(zoom => `<option value="${zoom}">${Math.round(zoom * 100)}%</option>`).join('');
+    const icon = sign => `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="6"></circle><path d="m14.5 14.5 5 5M7 10h6"></path>${sign === '+' ? '<path d="M10 7v6"></path>' : ''}</svg>`;
+    return `<span class="pvzoom" aria-label="Preview zoom"><button type="button" data-zoom-step="-1" title="Zoom out">${icon('-')}</button><select id="${id}" aria-label="Preview zoom level">${options}</select><button type="button" data-zoom-step="1" title="Zoom in">${icon('+')}</button></span>`;
+  }
+  function bindPreviewZoom(container, id, refresh) {
+    const select = container.querySelector('#' + id);
+    if (!select) return;
+    const update = zoom => {
+      const next = Number(zoom);
+      if (!PREVIEW_ZOOMS.includes(next)) return;
+      habS.previewZoom = next;
+      select.value = String(next);
+      Promise.resolve().then(refresh).catch(err => toast(`Preview failed: ${err.message}`));
+    };
+    select.value = String(habS.previewZoom);
+    select.onchange = () => update(select.value);
+    const controls = select.parentElement;
+    for (const button of controls.querySelectorAll('[data-zoom-step]')) {
+      button.onclick = () => {
+        const index = PREVIEW_ZOOMS.indexOf(habS.previewZoom);
+        const next = Math.max(0, Math.min(PREVIEW_ZOOMS.length - 1, index + Number(button.dataset.zoomStep)));
+        update(PREVIEW_ZOOMS[next]);
+      };
+    }
+    const wrap = container.closest('.palwrap');
+    const preview = wrap && wrap.querySelector('.palprev-view');
+    if (preview) {
+      let wheelDelta = 0;
+      preview.addEventListener('wheel', ev => {
+        if (!ev.deltaY) return;
+        ev.preventDefault();
+        wheelDelta += ev.deltaY;
+        if (Math.abs(wheelDelta) < 50) return;
+        const direction = wheelDelta < 0 ? 1 : -1;
+        wheelDelta = 0;
+        const index = PREVIEW_ZOOMS.indexOf(habS.previewZoom);
+        const next = Math.max(0, Math.min(PREVIEW_ZOOMS.length - 1, index + direction));
+        update(PREVIEW_ZOOMS[next]);
+      }, { passive: false });
+    }
+  }
+  async function habOpenDefaultFile() {
+    if (!habS.hab || (HE.kindOfId && HE.kindOfId(habS.bundle) === 'ui')) return { skipped: true };
+    if (habDirty()) return { skipped: true };
+    const files = habS.hab.order.map(name => habS.hab.files.get(name)).filter(Boolean);
+    const paletteFiles = files.filter(file => looksLikePalette(file.name, HB.fileLen ? HB.fileLen(file) : file.length));
+    let selected = null, note = '';
+
+    if (paletteFiles.length) {
+      let preview = null;
+      try { preview = await getPackPreview(habS.hab); }
+      catch (err) { note = `Palette metadata unavailable: ${err.message}`; }
+      const metadata = preview && preview.info && preview.info.paletteFiles || [];
+      const ranked = metadata.filter(file => paletteFiles.some(candidate => candidate.name === file.source))
+        .sort((a, b) => Number(b.master) - Number(a.master));
+      const match = ranked.find(file => file.master) || ranked[0];
+      selected = match ? paletteFiles.find(file => file.name === match.source) : null;
+      if (!selected) selected = paletteFiles.find(file => /master/i.test(file.name)) || paletteFiles[0];
+    } else return { skipped: true };
+
+    if (!selected) return { skipped: true, note: note || 'This pack has no files to open' };
+    if (habS.file !== selected.name) {
+      const opened = await habOpenFile(habS.bundle, selected.name);
+      if (!opened) return { cancelled: true, name: selected.name, note };
+    }
+    return { opened: true, name: selected.name, note };
+  }
   let habPending = 0;
   async function refreshPending() {
     if (!HE) return;
@@ -2159,7 +2762,7 @@ button.prom{font-weight:700;outline:2px solid var(--acc);outline-offset:-2px}but
   const habBox = () => $('hEd').parentElement;
   const habDirty = () => !!((habS.ed && habS.ed.dirty && habS.ed.dirty()) || (habS.ce && habS.ce.dirty()) || (habS.bin && habS.bin.dirty && habS.bin.dirty()));
   const habLeave = async () => !habDirty() || await askUnsaved('You have unsaved changes in the editor.');
-  function habEdClose() { for (const k of ['ed', 'ce', 'bin']) if (habS[k]) { try { habS[k].destroy && habS[k].destroy(); } catch {} habS[k] = null; } habBox().classList.remove('imgmode'); $('hEd').classList.remove('mine', 'themeed'); }
+  function habEdClose() { for (const k of ['ed', 'ce', 'bin']) if (habS[k]) { try { habS[k].destroy && habS[k].destroy(); } catch {} habS[k] = null; } habS.previewRefresh = null; habBox().classList.remove('imgmode'); $('hEd').classList.remove('mine', 'themeed'); }
   function habHexDump(u8) {
     if (D && D.hexDump) return D.hexDump(u8);
     const hex2 = b => b.toString(16).padStart(2, '0');
@@ -2206,7 +2809,7 @@ button.prom{font-weight:700;outline:2px solid var(--acc);outline-offset:-2px}but
     };
     const bar = parent.ownerDocument.createElement('div');
     bar.className = 'palwrap';
-    bar.innerHTML = `<div class="palprev"><div class="palprev-view"><canvas id="hPackPrev" width="150" height="150"></canvas></div>`
+    bar.innerHTML = `<div class="palprev"><div class="palprev-view" title="Scroll to zoom"><canvas id="hPackPrev" width="150" height="150"></canvas></div>`
       + `<div class="palprev-side"><div class="cp"><label>dir <select id="hPackDir">${dirs.map(d => `<option value="${d}"${d === defDir ? ' selected' : ''}>${d}</option>`).join('')}</select></label>`
       + (postures.length ? `<label>${esc(stateLab)} <select id="hPackPose">${postures.map(p => {
           const val = (p.play || p.id === 'play') ? 'play' : String(p.animId);
@@ -2215,6 +2818,7 @@ button.prom{font-weight:700;outline:2px solid var(--acc);outline-offset:-2px}but
         }).join('')}</select></label>` : '')
       + (canAnim ? `<label class="c" title="Loop the selected ${esc(stateLab)}"><input type="checkbox" id="hPackAnim"${def.animated ? ' checked' : ''}>anim</label>` : '')
       + (info.pet ? `<label>tint <input type="color" id="hPackTint" value="${tintHex}"></label>` : '')
+        + previewZoomControls('hPackZoom')
       + `</div>`
       + (info.colors.length ? `<div class="palgrid" id="hPackCols">${info.colors.map(c => `<div class="palcell"><span class="palsw${c.id === colorId ? ' sel' : ''}" data-cid="${esc(c.id)}" style="background-color:${c.hex}" title="${esc(c.id)}"></span><span class="palix">${esc(c.id)}</span></div>`).join('')}</div>` : '')
       + `</div></div>`;
@@ -2231,7 +2835,7 @@ button.prom{font-weight:700;outline:2px solid var(--acc);outline-offset:-2px}but
       const playing = animId === 'play' || (SP.isPlayAnim && SP.isPlayAnim(animId));
       if (playing && animEl) animEl.checked = true;
       const animate = playing || !!(animEl && animEl.checked);
-      return { tint, dir, colorId, animId: playing ? 'play' : animId, animate, scalePx: 1 };
+      return { tint, dir, colorId, animId: playing ? 'play' : animId, animate, scalePx: 1, previewZoom: habS.previewZoom };
     };
     if (previewApi.animate && canvas) {
       ctrl = previewApi.animate(canvas, habS.hab, optsFromUi());
@@ -2246,6 +2850,12 @@ button.prom{font-weight:700;outline:2px solid var(--acc);outline-offset:-2px}but
       paint();
     }
     const bump = () => { if (ctrl) ctrl.setOpts(optsFromUi()); };
+    habS.previewRefresh = async () => {
+      if (!ctrl) return;
+      ctrl.setOpts(optsFromUi());
+      if (ctrl.refresh) await ctrl.refresh();
+    };
+    bindPreviewZoom(bar, 'hPackZoom', () => habS.previewRefresh());
     const dirEl = bar.querySelector('#hPackDir'); if (dirEl) dirEl.onchange = bump;
     const poseEl = bar.querySelector('#hPackPose'); if (poseEl) poseEl.onchange = bump;
     const animEl = bar.querySelector('#hPackAnim'); if (animEl) animEl.onchange = bump;
@@ -2296,7 +2906,7 @@ button.prom{font-weight:700;outline:2px solid var(--acc);outline-offset:-2px}but
     } else if (kind === 'bin') {
       habBox().classList.add('imgmode');
       const work = new Uint8Array(bytes);
-      const isPal = looksLikePalette(name, work);
+      const isPal = looksLikePalette(name, work); if (isPal) habS.palFile = name;
       const nCol = isPal ? work.length / 3 : 0;
       const rgbAt = i => { const o = i * 3; return [work[o], work[o + 1], work[o + 2]]; };
       const hexOf = (r, g, b) => '#' + [r, g, b].map(x => x.toString(16).padStart(2, '0')).join('');
@@ -2311,18 +2921,18 @@ button.prom{font-weight:700;outline:2px solid var(--acc);outline-offset:-2px}but
         for (let i = 0; i < nCol; i++) { const [r, g, b] = rgbAt(i); if (r | g | b) usedIdx.push(i); }
         sel = usedIdx.length ? usedIdx[0] : 0;
         palHtml = `<div class="palwrap">`
-          + (showPreview ? `<div class="palprev"><div class="palprev-view"><canvas id="hPalPrev" width="150" height="150"></canvas></div><div class="palprev-side">`
+          + (showPreview ? `<div class="palprev"><div class="palprev-view" title="Scroll to zoom"><canvas id="hPalPrev" width="150" height="150"></canvas></div><div class="palprev-side">`
             + `<div class="cp" id="hPrevOpts"></div>`
             + `<div class="cp"><span class="legend" id="hPalSlotLab">slot ${sel}</span>`
             + `<input type="color" id="hPalCol" value="${hexOf(...rgbAt(sel))}" title="Colour for the selected palette slot">`
-            + `<span class="legend" id="hPalHex">${hexOf(...rgbAt(sel))}</span>`
+            + `<input class="palhex" type="text" id="hPalHex" value="${hexOf(...rgbAt(sel))}" title="Double-click to select for copying. Paste a 6-digit hex colour for the selected slot and press Enter." aria-label="Selected palette slot hex colour">`
             + `<span class="legend" id="hPalPart"></span></div>`
             + `<div class="palgrid" id="hPal">${usedIdx.map(i => {
               const [r, g, b] = rgbAt(i);
               const hx = hexOf(r, g, b);
               return `<div class="palcell"><span class="palsw${i === sel ? ' sel' : ''}" data-i="${i}" style="background-color:${hx}" title="slot ${i} · ${hx}"></span><span class="palix">${i}</span></div>`;
             }).join('') || '<div class="legend">Empty palette.</div>'}</div>`
-            + `<div class="legend" id="hPalHint">Click a slot to recolour that index on this part.</div>`
+            + `<div class="legend" id="hPalHint">Click a slot · paste hex + Enter</div>`
             + `</div></div>`
             : `<div class="palgrid" id="hPal">${usedIdx.map(i => {
               const [r, g, b] = rgbAt(i);
@@ -2331,9 +2941,9 @@ button.prom{font-weight:700;outline:2px solid var(--acc);outline-offset:-2px}but
             }).join('') || '<div class="legend">Empty palette.</div>'}</div>`
             + `<div class="cp"><span class="legend" id="hPalSlotLab">slot ${sel}</span>`
             + `<input type="color" id="hPalCol" value="${hexOf(...rgbAt(sel))}" title="Colour for the selected palette slot">`
-            + `<span class="legend" id="hPalHex">${hexOf(...rgbAt(sel))}</span>`
+            + `<input class="palhex" type="text" id="hPalHex" value="${hexOf(...rgbAt(sel))}" title="Double-click to select for copying. Paste a 6-digit hex colour for the selected slot and press Enter." aria-label="Selected palette slot hex colour">`
             + `<span class="legend" id="hPalPart"></span></div>`
-            + `<div class="legend" id="hPalHint">Click a slot to recolour that index on this part.</div>`)
+            + `<div class="legend" id="hPalHint">Click a slot · paste hex + Enter</div>`)
           + `</div>`;
       }
       $('hEd').innerHTML = head
@@ -2365,7 +2975,7 @@ button.prom{font-weight:700;outline:2px solid var(--acc);outline-offset:-2px}but
         const animate = animId === 'play' || !!(animEl && animEl.checked);
         return {
           palette: work, paletteSource, paletteTag,
-          tint, dir, colorId: cid, animId, animate, scalePx: 1,
+          tint, dir, colorId: cid, animId, animate, scalePx: 1, previewZoom: habS.previewZoom,
         };
       };
       const refreshPreview = async () => {
@@ -2378,6 +2988,7 @@ button.prom{font-weight:700;outline:2px solid var(--acc);outline-offset:-2px}but
           if (!r || !r.ok) canvas.title = (r && r.reason) || 'preview unavailable';
         } catch (err) { canvas.title = err.message || 'preview failed'; }
       };
+      habS.previewRefresh = refreshPreview;
       const paintSel = () => {
         const grid = $('hPal'); if (!grid) return;
         for (const b of grid.querySelectorAll('.palsw')) b.classList.toggle('sel', +b.dataset.i === sel);
@@ -2385,7 +2996,7 @@ button.prom{font-weight:700;outline:2px solid var(--acc);outline-offset:-2px}but
         const hx = hexOf(r, g, b);
         const col = $('hPalCol'), lab = $('hPalHex'), slot = $('hPalSlotLab');
         if (col) col.value = hx;
-        if (lab) lab.textContent = hx;
+        if (lab) lab.value = hx;
         if (slot) slot.textContent = `slot ${sel}`;
       };
       const paintSwatch = (i) => {
@@ -2418,6 +3029,20 @@ button.prom{font-weight:700;outline:2px solid var(--acc);outline-offset:-2px}but
           sel = +b.dataset.i; paintSel();
         };
         $('hPalCol').oninput = () => setColour(sel, $('hPalCol').value);
+        const hexInput = $('hPalHex');
+        hexInput.ondblclick = () => hexInput.select();
+        hexInput.onchange = () => {
+          if (!/^#?[0-9a-f]{6}$/i.test(hexInput.value.trim())) {
+            toast('Enter a 6-digit hex colour, such as #aabbcc');
+            paintSel();
+            return;
+          }
+          setColour(sel, hexInput.value);
+        };
+        hexInput.onkeydown = ev => {
+          if (ev.key === 'Enter') { ev.preventDefault(); hexInput.blur(); }
+          else if (ev.key === 'Escape') { paintSel(); hexInput.blur(); }
+        };
         (async () => {
           if (!showPreview) { refreshPreview(); return; }
           try {
@@ -2440,22 +3065,10 @@ button.prom{font-weight:700;outline:2px solid var(--acc);outline-offset:-2px}but
                 if (hint) {
                   hint.textContent = multiPal
                     ? `Editing ${paletteTag || 'this'} palette - other parts use their own files.`
-                    : 'Click a slot to recolour that index. Tint multiplies on top for single-palette pets.';
+                    : 'Click a slot to select it.';
+                  hint.textContent += ' Double-click hex to copy; choose a slot, paste, and press Enter to apply.';
                 }
               }
-              try {
-                if (isPetPrev && !multiPal && HA && habS.bundle && HA.pets) {
-                  const race = String(habS.bundle).replace(/\.hab$/i, '');
-                  const races = HA.petRaces ? HA.petRaces() : [];
-                  const typeId = races.indexOf(race);
-                  for (const p of HA.pets.values()) {
-                    if (typeId >= 0 && p.typeId === typeId && p.color && /^[0-9a-fA-F]{6}$/.test(String(p.color).replace(/^#/, ''))) {
-                      tintHex = '#' + String(p.color).replace(/^#/, '').toLowerCase();
-                      break;
-                    }
-                  }
-                }
-              } catch {}
               const postures = info.postures || [];
               const def = info.defaultPosture || postures.find(p => !p.play) || postures[0] || { animId: 0, animated: false };
               const stateLab = info.stateLabel || (isPetPrev ? 'pose' : 'state');
@@ -2472,12 +3085,14 @@ button.prom{font-weight:700;outline:2px solid var(--acc);outline-offset:-2px}but
                   }).join('')}</select></label>`;
                 }
                 if (info.canAnimate) h += `<label class="c" title="Loop the selected ${esc(stateLab)}"><input type="checkbox" id="hPalAnim"${def.animated ? ' checked' : ''}>anim</label>`;
-                if (isPetPrev && !multiPal) h += `<label>tint <input type="color" id="hPalTint" value="${tintHex}"></label>`;
+                if (isPetPrev) h += `<label>tint <input type="color" id="hPalTint" value="${tintHex}"></label>`;
+                h += previewZoomControls('hPalZoom');
                 if (packColors.length) {
                   h += `<span class="palgrid" id="hFurniCols">${packColors.map(c => `<div class="palcell"><span class="palsw${c.id === colorId ? ' sel' : ''}" data-cid="${esc(c.id)}" style="background-color:${c.hex}" title="colour ${esc(c.id)}"></span><span class="palix">${esc(c.id)}</span></div>`).join('')}</span>`;
                   h += `<input type="hidden" id="hPalColorId" value="${esc(colorId || '')}">`;
                 }
                 opts.innerHTML = h;
+                bindPreviewZoom(opts, 'hPalZoom', refreshPreview);
                 if ($('hPalTint')) $('hPalTint').oninput = () => refreshPreview();
                 if ($('hPalDir')) $('hPalDir').onchange = () => refreshPreview();
                 if ($('hPalPose')) $('hPalPose').onchange = () => refreshPreview();
@@ -2643,6 +3258,21 @@ button.prom{font-weight:700;outline:2px solid var(--acc);outline-offset:-2px}but
     await TE.mount($('hEd'), { build: buildKey(), toast, onEdited: () => { try { refreshPending(); } catch {} } });
   }
   $('hTheme').onclick = () => habTheme().catch(err => toast(err.message));
+  async function habSprites() {
+    const SE = globalThis.__habboSpriteEditor;
+    if (!SE || !SE.mount) return toast('Sprite editor module missing');
+    if (!habS.hab || !SP || !SP.canPreview || !SP.canPreview(habS.hab)) return toast('Open a pet or furni pack first');
+    if (!await habLeave()) return; habEdClose(); habS.file = habS.palFile || null; markSel();
+    habBox().classList.add('imgmode');
+    $('hEd').innerHTML = '<div class="empty">Reading sprite sheet…</div>';
+    try {
+      habS.ed = await SE.mount($('hEd'), {
+        hab: habS.hab, edits: Object.assign({}, habS.edits.files || {}), palette: habS.palFile || null, readFile: async n => habS.edits.files[n] || await HB.ensure(habS.hab.files.get(n)), toast, ask, download: (n, b) => download(n, b, 'image/png'),
+        onSave: async (name, bytes) => { await HE.setFile(buildKey(), habS.bundle, name, bytes); habS.edits = await HE.getEdits(buildKey(), habS.bundle); habList(); refreshPending(); },
+      });
+    } catch (err) { habEdClose(); $('hEd').innerHTML = `<div class="empty">Sprite editor: ${esc(err.message || err)}</div>`; }
+  }
+  $('hSprites').onclick = () => habSprites().catch(err => toast(err.message));
   $('hMine').onclick = () => habMine().catch(err => toast(err.message));
   $('hEd').addEventListener('click', async ev => {
     const t = ev.target; if (!$('hEd').querySelector('.myed')) return;
@@ -2668,11 +3298,11 @@ button.prom{font-weight:700;outline:2px solid var(--acc);outline-offset:-2px}but
       onInspect: c => inspect(c),
       // Do not eagerly index every UI .hab on debug enable - that hitch lasts for a long time.
       // Layout matching starts on first inspect (see inspEnsureIndex).
-      onChange: v => { $('mtDbg').checked = v; if (v) { const st = DBG.status(); if (!st.wm) toast('Debug mode: the window manager was not captured (client not loaded yet, or a launcher anchor missed); room objects only'); } },
-      layout: d => { const g = layoutGuess(d); if (g == null) return '<i>layout: indexing bundles…</i>'; if (!g.length) return '<i>layout: not found by name</i>'; const b = g[0]; return `layout ≈ ${esc(b.name)} <i>(${esc(b.bundle)}, ${b.matched.length}/${b.of} names)</i>`; },
+      onChange: v => { $('mtDbg').checked = v; if (v) { const st = DBG.status(); if (!st.wm) toast('Window inspection is unavailable right now. Room objects can still be inspected.'); } },
+      layout: d => { const g = layoutGuess(d); if (g == null) return '<i>Searching layouts…</i>'; if (!g.length) return '<i>No layout match</i>'; const b = g[0]; return `Suggested layout: ${esc(b.name)} <i>(${esc(b.bundle)}, ${b.matched.length}/${b.of} names)</i>`; },
     });
   }
-  $('mtDbg').onchange = () => { if (!dbg) { $('mtDbg').checked = false; return toast('debug module missing'); } dbg.set($('mtDbg').checked); };
+  $('mtDbg').onchange = () => { if (!dbg) { $('mtDbg').checked = false; return toast('Debug mode is unavailable on this page.'); } dbg.set($('mtDbg').checked); };
   function inspEnsureIndex() {
     if (!HX || HX.ready(buildKey())) return;
     // Idle/chunked so enabling inspect does not freeze the game client.
@@ -2698,7 +3328,7 @@ button.prom{font-weight:700;outline:2px solid var(--acc);outline-offset:-2px}but
       c.assets = { kind: 'unit', loading: true }; if (inspCur === token) renderInsp();
       try {
         const r = await HA.resolveUnitAssets(c.room);
-        c.assets = { kind: r.kind || 'unit', packs: r.packs || [], note: r.note, figure: c.room.figure, petTypeId: c.room.petTypeId };
+        c.assets = { kind: r.kind || 'unit', packs: r.packs || [], note: r.note, figure: c.room.figure, petTypeId: c.room.petTypeId, petProfile: r.pet || null };
       } catch (e) {
         c.assets = { kind: 'unit', error: e.message || String(e), packs: [] };
       }
@@ -2753,7 +3383,7 @@ button.prom{font-weight:700;outline:2px solid var(--acc);outline-offset:-2px}but
       if (!fn) { toast('Export unavailable'); return; }
       data = fn(inspCur.d.win, { build });
       if (kind === 'expxml') {
-        if (!data || !data.layout || !data.layout.xml) { toast('No layout XML'); return; }
+        if (!data || !data.layout || !data.layout.xml) { toast('No layout file is available for this window.'); return; }
         text = data.layout.xml; mime = 'application/xml'; name = inspFile('habbo-layout', 'xml', data);
       } else {
         text = JSON.stringify(data, null, 2); name = inspFile('habbo-window', 'json', data);
@@ -2767,23 +3397,27 @@ button.prom{font-weight:700;outline:2px solid var(--acc);outline-offset:-2px}but
     let h = '';
     if (c.room) {
       const r = c.room;
-      h += `<div class="sec">Room object</div><table>${tr('kind', esc(r.kind))}${tr('name', r.name ? esc(r.name) : '')}${tr(r.idLabel || 'id', esc(r.id))}${tr('user id', r.userId != null ? esc(r.userId) : '')}${tr('typeId', r.typeId != null ? esc(r.typeId) : '')}${tr('category', esc(r.category) + ' (client enum)')}${tr('position', r.x != null ? `${r.x}, ${r.y}${r.z != null ? ', ' + esc(r.z) : ''}${r.dir != null ? ' · dir ' + r.dir : ''}` : '')}${tr('figure', r.figure ? esc(r.figure) : '')}${tr('motto', r.motto ? esc(r.motto) : '')}${tr('room', r.roomId != null ? esc(r.roomId) : '')}${tr('note', r.note ? esc(r.note) : '')}</table>`;
+      h += `<div class="sec">Room object</div><table>${tr('kind', esc(r.kind))}${tr('name', r.name ? esc(r.name) : '')}${tr(r.idLabel || 'id', esc(r.id))}${tr('user id', r.userId != null ? esc(r.userId) : '')}${tr('typeId', r.typeId != null ? esc(r.typeId) : '')}${tr('category', esc(r.category))}${tr('position', r.x != null ? `${r.x}, ${r.y}${r.z != null ? ', ' + esc(r.z) : ''}${r.dir != null ? ' · dir ' + r.dir : ''}` : '')}${tr('figure', r.figure ? esc(r.figure) : '')}${tr('motto', r.motto ? esc(r.motto) : '')}${tr('room', r.roomId != null ? esc(r.roomId) : '')}${tr('note', r.note ? esc(r.note) : '')}</table>`;
       h += `<div class="acts"><button data-i="rpk" data-v="${esc(r.userId != null ? r.userId : r.id)}">Related packets (${r.userId != null ? 'user id ' + esc(r.userId) : 'id ' + esc(r.id)})</button>${r.userId != null ? `<button data-i="rpk" data-v="${esc(r.id)}">Packets with room index ${esc(r.id)}</button>` : ''}<button data-i="cp" data-v="${esc(r.id)}">Copy id</button>${r.name ? `<button data-i="cp" data-v="${esc(r.name)}">Copy name</button>` : ''}${r.figure ? `<button data-i="cp" data-v="${esc(r.figure)}">Copy figure</button>` : ''}</div>`;
-      h += '<div class="note">Related packets = packets whose payload contains that number as a 32-bit int (search <code>int:N</code>); small numbers also match unrelated packets.</div>';
+      h += '<div class="note">Related packets may contain this value in their payload. Common numbers can produce unrelated matches.</div>';
       const a = c.assets;
-      h += '<div class="sec">.hab assets</div>';
-      if (!HA) h += '<div class="note">Asset resolver missing.</div>';
-      else if (!a || a.loading) h += '<div class="note">Resolving .hab from CDN…</div>';
+      h += '<div class="sec">Appearance files (.hab)</div>';
+      if (!HA) h += '<div class="note">Appearance details are unavailable.</div>';
+      else if (!a || a.loading) h += '<div class="note">Loading appearance data…</div>';
       else if (a.kind === 'figure' || a.kind === 'pet' || a.kind === 'unit') {
         if (a.error) h += `<div class="note">${esc(a.error)}</div>`;
         if (a.note) h += `<div class="note">${esc(a.note)}</div>`;
-        if (a.petTypeId != null) h += `<div class="note">pet race id ${esc(a.petTypeId)}</div>`;
+        if (a.petTypeId != null) h += `<div class="note">Pet type ID ${esc(a.petTypeId)}</div>`;
+        if (a.kind === 'pet' && a.petProfile) {
+          const p = a.petProfile, color = petColorHex(p);
+          h += `<div class="note">Inspected pet${p.name ? ' · ' + esc(p.name) : ''}${p.breed != null ? ' · breed ' + esc(p.breed) : ''}${p.paletteId != null ? ' · palette ' + esc(p.paletteId) : ''}${color ? ` · <span class="palsw" style="display:inline-block;width:10px;height:10px;background:${color};vertical-align:middle" title="${color}"></span> ${color}` : ''}</div>`;
+          if (p.figure) h += `<div class="note">Figure pattern: <code>${esc(p.figure)}</code></div>`;
+        }
         const packs = a.packs || [];
-        if (!packs.length && !a.error && !a.note) h += '<div class="note">No .hab mapped for this unit.</div>';
+        if (!packs.length && !a.error && !a.note) h += '<div class="note">No matching appearance file was found for this item.</div>';
         h += packs.map(p => `<div class="asset"><button data-i="hab" data-p="${esc(p.id)}" data-u="${esc(p.url || '')}">${esc(p.name)}.hab</button>${p.setType ? `<span class="legend">${esc(p.setType)}-${esc(p.setId)}</span>` : ''}${p.race ? `<span class="legend">race ${esc(p.race)}</span>` : ''}</div>`).join('');
       } else if (a.kind === 'furni') {
         if (a.pack) {
-          h += `<div class="note">Room furni${a.source ? ' · ' + esc(a.source) : ''} · Open fetches from CDN</div>`;
           h += `<div class="asset"><button data-i="hab" data-p="${esc(a.pack.id)}" data-u="${esc(a.pack.url || '')}">${esc(a.pack.name)}.hab</button><span class="legend">${esc(a.pack.furniName || a.pack.name)}${a.pack.revision ? ' · r' + esc(a.pack.revision) : ''}${a.pack.typeId != null ? ' · #' + esc(a.pack.typeId) : ''}</span></div>`;
         }
         if (a.note && !a.pack) h += `<div class="note">${esc(a.note)}</div>`;
@@ -2793,11 +3427,10 @@ button.prom{font-weight:700;outline:2px solid var(--acc);outline-offset:-2px}but
     // inventory / window-resolved assets (when no room object, or in addition)
     if (c.d && c.assets && c.assets.kind === 'inv') {
       const a = c.assets;
-      if (!c.room) h += '<div class="sec">.hab assets</div>';
-      if (a.loading) h += '<div class="note">Resolving inventory item…</div>';
+      if (!c.room) h += '<div class="sec">Appearance files (.hab)</div>';
+      if (a.loading) h += '<div class="note">Loading item details…</div>';
       else {
         if (a.pack) {
-          h += `<div class="note">${a.source === 'inventory' ? 'Inventory' : 'Matched'} item · Open fetches from CDN</div>`;
           h += `<div class="asset"><button data-i="hab" data-p="${esc(a.pack.id)}" data-u="${esc(a.pack.url || '')}">${esc(a.pack.name)}.hab</button><span class="legend">${esc(a.pack.furniName || a.pack.name)}${a.item && a.item.typeId != null ? ' · #' + esc(a.item.typeId) : ''}</span></div>`;
         }
         if (a.note && !a.pack) h += `<div class="note">${esc(a.note)}</div>`;
@@ -2806,15 +3439,15 @@ button.prom{font-weight:700;outline:2px solid var(--acc);outline-offset:-2px}but
     }
     if (c.d) {
       const d = c.d, w = d.win, vis = (() => { try { return w.visible; } catch { return null; } })();
-      h += `<div class="sec">Window</div><table>${tr('type', `${esc(d.type)} <span class="legend">(${esc(d.typeId)})</span>`)}${tr('name', d.name ? esc(d.name) : '<i>(no name)</i>')}${tr('id', d.id ? esc(d.id) : '')}${tr('caption', d.caption ? esc(d.caption) : '')}${tr('tags', d.tags && d.tags.length ? esc(d.tags.join(', ')) : '')}${tr('bounds', `${Math.round(d.rect.x)}, ${Math.round(d.rect.y)} · ${Math.round(d.rect.width)}×${Math.round(d.rect.height)} (stage px)`)}${tr('visible', String(vis))}${tr('children', String(d.children))}${tr('layer', c.h ? String(c.h.layer) : '')}${tr('toString', d.str ? esc(d.str) : '')}</table>`;
+      h += `<div class="sec">Window</div><table>${tr('type', `${esc(d.type)} <span class="legend">(${esc(d.typeId)})</span>`)}${tr('name', d.name ? esc(d.name) : '<i>(no name)</i>')}${tr('id', d.id ? esc(d.id) : '')}${tr('caption', d.caption ? esc(d.caption) : '')}${tr('tags', d.tags && d.tags.length ? esc(d.tags.join(', ')) : '')}${tr('bounds', `${Math.round(d.rect.x)}, ${Math.round(d.rect.y)} · ${Math.round(d.rect.width)}×${Math.round(d.rect.height)} px`)}${tr('visible', String(vis))}${tr('children', String(d.children))}${tr('layer', c.h ? String(c.h.layer) : '')}</table>`;
       h += `<div class="sec">Path</div><div class="path">${d.path.slice().reverse().map((p, i, a) => `<span data-up="${a.length - 1 - i}" title="Inspect this parent">${esc(p.name || p.type)}</span>`).join(' › ')} › <b>${esc(d.name || d.type)}</b></div>`;
       const lay = (globalThis.__habboHook && __habboHook.layoutXmlOf && __habboHook.layoutXmlOf(w)) || (DBG.layoutXmlOf && DBG.layoutXmlOf(w));
       h += `<div class="acts"><button data-i="cp" data-v="${esc(d.name)}"${d.name ? '' : ' disabled'}>Copy name</button><button data-i="cp" data-v="${esc(d.id)}"${d.id ? '' : ' disabled'}>Copy id</button><button data-i="vis">${vis ? 'Hide window' : 'Show window'}</button><button data-i="hl">Highlight</button>${d.path.length ? '<button data-up="0">Parent</button>' : ''}<button data-i="exp">Export</button><button data-i="expc">Copy</button>${lay && lay.xml ? '<button data-i="expxml">Export XML</button>' : ''}<button data-i="expall">Export all</button></div>`;
       const g = HX ? (HX.ready(buildKey()) ? HX.layoutFor(buildKey(), DBG.names(d)) : null) : [];
       h += '<div class="sec">Layout file</div>';
-      if (g == null) h += '<div class="note">Indexing bundles… <button data-i="idx">Refresh</button></div>';
-      else if (!g.length) h += `<div class="note">${DBG.names(d).length ? 'No layout XML contains these names' : 'This window and its parents have no names'}, so its layout file can't be traced (it may be built in code).</div>`;
-      else h += '<div class="note">Best guess by matching name="…" of this window and its parents; not proof.</div>' + g.map((x, i) => `<div>${i === 0 ? '<b>best</b> ' : ''}${esc(x.name)} <span class="legend">${esc(x.bundle)} · ${x.matched.length}/${x.of} names (${esc(x.matched.slice(0, 4).join(', '))})</span> <br><button data-i="lay" data-b="${esc(x.bundle)}" data-n="${esc(x.name)}" data-l="${x.line}">Open layout in .hab editor</button></div>`).join('');
+      if (g == null) h += '<div class="note">Searching for matching layouts… <button data-i="idx">Refresh</button></div>';
+      else if (!g.length) h += `<div class="note">No matching layout file found for this window.</div>`;
+      else h += '<div class="note">Suggested layout match based on window names; it may not be exact.</div>' + g.map((x, i) => `<div>${i === 0 ? '<b>best</b> ' : ''}${esc(x.name)} <span class="legend">${esc(x.bundle)} · ${x.matched.length}/${x.of} names (${esc(x.matched.slice(0, 4).join(', '))})</span> <br><button data-i="lay" data-b="${esc(x.bundle)}" data-n="${esc(x.name)}" data-l="${x.line}">Open layout in .hab editor</button></div>`).join('');
     }
     if (!h) h = '<div class="empty">Nothing inspected.</div>';
     el.innerHTML = h;
@@ -2904,39 +3537,28 @@ button.prom{font-weight:700;outline:2px solid var(--acc);outline-offset:-2px}but
     });
   }
   async function fetchPatchNotes(version) {
-    let remoteError = null;
-    try {
-      const text = await fetchPatchNotesFrom(PATCH_NOTES_URL);
-      const catalog = JSON.parse(text);
-      if (!catalog || typeof catalog !== 'object' || Array.isArray(catalog)) throw new Error('invalid patch notes catalog');
-      if (Object.prototype.hasOwnProperty.call(catalog, version)) return catalog[version];
-    } catch (e) { remoteError = e; }
-    try {
-      const text = await fetchPatchNotesFrom('ext:///patch_notes.json');
-      const catalog = JSON.parse(text);
-      if (!catalog || typeof catalog !== 'object' || Array.isArray(catalog)) throw new Error('invalid bundled patch notes catalog');
-      return Object.prototype.hasOwnProperty.call(catalog, version) ? catalog[version] : null;
-    } catch (e) {
-      if (remoteError) throw new Error(`remote: ${remoteError.message}; bundled: ${e.message}`);
-      throw e;
-    }
+    const catalog = JSON.parse(await fetchPatchNotesFrom(PATCH_NOTES_URL));
+    if (!catalog || typeof catalog !== 'object' || Array.isArray(catalog)) throw new Error('invalid patch notes catalog');
+    return Object.prototype.hasOwnProperty.call(catalog, version) ? catalog[version] : null;
   }
-  async function patchNotesIfNew(onClose) {
+  let patchNotesOpen = false;
+  async function patchNotesIfNew(onClose, force) {
     const version = String(H.extVersion || '');
-    if (!version || lsGet('habboHook.patchNotesSeen', '') === version) return false;
+    if (!version || patchNotesOpen || (!force && lsGet('habboHook.patchNotesSeen', '') === version)) return false;
     let notes;
     try {
       notes = await fetchPatchNotes(version);
-      if (notes == null) return false;
+      if (notes == null) { if (force) toast('No patch notes for this version'); return false; }
       if (!Array.isArray(notes) || notes.length > 20 || notes.some(note => typeof note !== 'string' || !note.trim() || note.length > 500)) {
         throw new Error('invalid notes for version ' + version);
       }
       notes = notes.map(note => note.trim());
     } catch (e) {
-      console.warn('[habbo-hook] unable to load patch notes:', String(e && e.message || e));
+      if (force) toast('Patch notes unavailable');
       return false;
     }
-    if (!notes.length) return false;
+    if (!notes.length) { if (force) toast('No patch notes for this version'); return false; }
+    patchNotesOpen = true;
     const w = makeWindow({ title: `What's new in Hook Packet Tools ${version}`, key: 'patch-notes-' + version, width: 440, height: 360, minWidth: 300, minHeight: 240, popOut: false, cls: 'welc' });
     w.body.innerHTML =
       `<div class="welc-scroll">` +
@@ -2949,6 +3571,7 @@ button.prom{font-weight:700;outline:2px solid var(--acc);outline-offset:-2px}but
     if (ok) ok.onclick = () => w.close();
     lsSet('habboHook.patchNotesSeen', version);
     w.onClose(() => {
+      patchNotesOpen = false;
       try { w.destroy(); } catch {}
       if (onClose) onClose();
     });
@@ -2969,11 +3592,9 @@ button.prom{font-weight:700;outline:2px solid var(--acc);outline-offset:-2px}but
     for (const t of POP_TABS) if (popGeom[t] && popGeom[t].on) popOut(t);
     patchNotesIfNew(welcomeIfFirst).then(shown => {
       if (!shown) welcomeIfFirst();
-    }).catch(e => {
-      console.warn('[habbo-hook] unable to display patch notes:', String(e && e.message || e));
-      welcomeIfFirst();
-    });
+    }).catch(() => welcomeIfFirst());
   }
+  $('hkNotes').onclick = () => { patchNotesIfNew(null, true).catch(() => toast('Patch notes unavailable')); };
   const launchMode = () => H.launch || 'scripter';
   if (launchMode() === 'normal' || launchMode() === 'skip') {
     mtDockArmed = false;
@@ -2997,4 +3618,7 @@ button.prom{font-weight:700;outline:2px solid var(--acc);outline-offset:-2px}but
     startWindows();
   }
   globalThis.__habboHookUI = { host: Object.freeze({ makeWindow, showMenu, closeMenu, dialog, toast, download, fmtTime: t => fmtTime(t), root, bringFront }), composeDraft: (dir, expr) => { if (!S.visible) setVisible(true); if (S.min) setMin(false); openInComposer(dir, expr); }, debug: () => dbg, inspect, keys, fullReload, habOpenFile, habOpenPack, habOpenUrl, habMine, syncHudFromGame, HABBO_BLUE, pickerHex, get habState() { return habS; }, get imgEditor() { return habS.ed; }, get codeEditor() { return habS.ce; }, dialog, get dialogOpen() { return !!(dlgApi && dlgApi.open); }, popOut, dock, popped: isPopped, popWins: popWin, settings: () => SETTINGS, openSettings: () => { setMt(true); setSettingsOpen(true); }, applyHud, modTools: { show: () => setMt(true), hide: () => setMt(false), get visible() { return mtShown; } }, setMin, minimised: () => S.min, openTool, menuItems, showMenu, show: () => setVisible(true), hide: () => setVisible(false), toggle: () => setVisible(!S.visible), state: S, names: () => names, root, setTab, theme: themeState, applyTheme, habOpen, validateNow };
+  globalThis.__habboHookUI.traffic = TRAFFIC;
+  renderRuleState();
+  globalThis.__habboHookUI.createPluginOverlay = createPluginOverlay;
 })();

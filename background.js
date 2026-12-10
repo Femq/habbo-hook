@@ -12,7 +12,6 @@ const PATCH_NOTES_PATH = '/Femq/habbo-hook/main/patch_notes.json';
 function storeUrl(u) {
   if (u.startsWith('ext:///')) {
     const path = u.slice(7).split(/[?#]/)[0];
-    if (path === 'patch_notes.json') return chrome.runtime.getURL(path);
     if (!/^store\/[\w./-]+$/.test(path) || path.includes('..')) throw new Error('bad path');
     return chrome.runtime.getURL(path);
   }
@@ -64,3 +63,19 @@ chrome.runtime.onConnect.addListener(port => {
 chrome.windows.onRemoved.addListener(winId => { for (const [id, rec] of pops) if (rec.winId === winId) { pops.delete(id); toTab(rec, 'closed', id); } });
 chrome.tabs.onRemoved.addListener(tabId => { for (const [id, rec] of [...pops]) if (rec.tabId === tabId) drop(id, false); });
 chrome.tabs.onUpdated.addListener((tabId, info) => { if (info.status === 'loading') for (const [id, rec] of [...pops]) if (rec.tabId === tabId) drop(id, false); });
+
+// Toolbar icon: active (coloured) on Habbo hotel pages, grey elsewhere. No host permissions needed.
+const HABBO_HOSTS = ['www.habbo.com', 'www.habbo.fi', 'www.habbo.com.br', 'www.habbo.es', 'www.habbo.de', 'www.habbo.fr', 'www.habbo.it', 'www.habbo.nl', 'www.habbo.com.tr'];
+function setIconRules() {
+  const dc = chrome.declarativeContent;
+  if (!dc || !dc.onPageChanged) return;
+  dc.onPageChanged.removeRules(undefined, () => {
+    void chrome.runtime.lastError;
+    dc.onPageChanged.addRules(HABBO_HOSTS.map(host => ({
+      conditions: [new dc.PageStateMatcher({ pageUrl: { hostEquals: host, schemes: ['https'] } })],
+      actions: [new dc.ShowAction()],
+    })), () => void chrome.runtime.lastError);
+  });
+}
+chrome.runtime.onInstalled.addListener(() => { try { chrome.action.disable(); } catch {} setIconRules(); });
+chrome.runtime.onStartup.addListener(setIconRules);

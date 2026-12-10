@@ -19,7 +19,7 @@ Official builds ship on the [Chrome Web Store](https://chromewebstore.google.com
 
 **From a release.** Download `habbo-hook-<version>.zip` from [Releases](https://github.com/Femq/habbo-hook/releases) and unzip it. You get a `habbo-hook-extension/` folder.
 
-**From source.** Clone this repo; the root *is* the extension (same layout as the release zip).
+**From source.** Clone this repo; the root *is* the extension (the release zip holds only the runtime files).
 
 Then (release zip or source):
 1. Open `chrome://extensions` and turn on **Developer mode**.
@@ -31,10 +31,11 @@ To update, replace the folder’s contents (or load the new folder) and press th
 Keys (click the game first): **Ctrl+Shift+M** Mod Tools, **Ctrl+Shift+H** Explorer. Double-click a tab to pop it out; press **v** or drop it on Explorer’s title bar to dock it back. Double-click a window’s title bar to shrink it to a pill or restore it. In chat: `:hookallow` allows sending for all plugins, `:hookstop` stops all plugin sending.
 
 ## Features
-- **Packets**: live log with names, one-line summaries, decoded fields, structure, expression and hex; search, filters, export.
-- **Composer**: build a packet from an expression or typed fields, checked against the client’s own signature; one packet per click.
+- **Packets**: live log with names, one-line summaries, decoded fields, structure, expression and hex; search, filters, repeat filter, export of shown or all packets.
+- **Composer**: build a packet from an expression or typed fields, checked against the client’s own signature. Recent sends (load or resend), batch send with delay, repeat and Stop, and Traffic rules to block packets or replace incoming ones (off after each reload, clearly marked while on).
 - **Plugins** (Mod Tools → Plugins): import a `.js` plugin or install one from the Store. Built in: Chat Log, Presets, Build Tools, Floor Tools.
 - **.hab editor**: XML/text editor and a pixel editor for the client’s asset bundles; edits are served to the client on reload.
+- **Sprite editor**: splits a pet or furni sheet into size, layer, direction and pose groups from the pack's own data, with pixel tools, group recolour and a live preview.
 - **Theme editor** and Habbo-styled windows read from your own client’s skin at runtime.
 - **Debug**: window and component inspector.
 - **Pop-out windows**: double-click a tab in Explorer to pop it out. Press **v** or drop it on Explorer’s title bar to dock it back. Double-click a window’s title bar to shrink it to a pill, or to restore it.
@@ -56,12 +57,7 @@ Preview a pet's posture while testing palette colors and tint.
 
 ![Pet preview with palette and tint controls](docs/images/pet-preview-palette-editor.png)
 
-### Plugins and Store
-Browse community plugins, review their summaries, and install or update them in-game.
-
-![In-client plugin Store](docs/images/plugin-store.png)
-
-## Plugins
+### Plugins
 Write your own, or install approved ones from the Store.
 
 | I want to… | Go to |
@@ -96,7 +92,7 @@ Tag-based automation: [docs/RELEASING.md](docs/RELEASING.md). Chrome Web Store u
 ## Project layout
 ```
 manifest.json, rules.json   manifest; rule that blocks the original launcher
-patch_notes.json            version-keyed release notes loaded by the Scripter UI and included in builds
+patch_notes.json            version-keyed release notes, fetched from GitHub by the Scripter UI (not bundled)
 background.js               popout windows, Store and patch-note downloads
 core/       hook, patcher, adapt, loader, launch, fallback, state, notify, bridge, chat commands
 data/       header names, decoding, summaries, composer signatures, .hab reader
@@ -112,4 +108,4 @@ dist/       published/ (published ZIP archive), builds/ (local candidates), test
 - Nothing is sent or changed unless you send it, or allow a plugin to (per plugin, listed packets only, rate limited, Stop all).
 - Plugins run in the game page, so only install ones you trust.
 - No Habbo assets are included; the look is read from your own client at runtime.
-- Extension-originated network is limited to Habbo’s own game URLs and the Store files at `raw.githubusercontent.com/Femq/habbo-hook-store/` (when you use the Store). Patch notes are fetched from `raw.githubusercontent.com/Femq/habbo-hook/main/patch_notes.json`, with the packaged `patch_notes.json` used as a local/offline fallback. No personal data, analytics or telemetry is sent.
+- Extension-originated network is limited to Habbo’s own game URLs and the Store files at `raw.githubusercontent.com/Femq/habbo-hook-store/` (when you use the Store). Patch notes are fetched from `raw.githubusercontent.com/Femq/habbo-hook/main/patch_notes.json`. No personal data, analytics or telemetry is sent.

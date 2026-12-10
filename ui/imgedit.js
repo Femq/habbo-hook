@@ -19,13 +19,13 @@
       if (type === 'IHDR') ih = { w: dv.getUint32(p - 12 - len + 8), h: dv.getUint32(p - 12 - len + 12), bd: d[8], ct: d[9], il: d[12] };
       else if (type === 'PLTE') plte = d; else if (type === 'tRNS') trns = d; else if (type === 'IDAT') idat.push(d); else if (type === 'IEND') break;
     }
-    if (!ih || !idat.length) throw new Error('bad PNG');
+    if (!ih || !idat.length) throw new Error('This file is not a valid PNG.');
     const { w, h, bd, ct, il } = ih;
-    if (il) throw new Error('interlaced PNG not supported by the pixel-exact decoder');
-    const ch = { 0: 1, 2: 3, 3: 1, 4: 2, 6: 4 }[ct]; if (!ch) throw new Error('unsupported PNG colour type ' + ct);
+    if (il) throw new Error('This PNG format cannot be edited exactly. Export it again as a standard PNG and retry.');
+    const ch = { 0: 1, 2: 3, 3: 1, 4: 2, 6: 4 }[ct]; if (!ch) throw new Error('This PNG uses a color format the editor cannot edit.');
     const bpp = Math.max(1, (ch * bd) >> 3), stride = Math.ceil((w * ch * bd) / 8);
     const raw = await HAB.inflate(concat(idat));
-    if (raw.length < (stride + 1) * h) throw new Error('PNG data truncated');
+    if (raw.length < (stride + 1) * h) throw new Error('The PNG image data is incomplete.');
     const px = new Uint8Array(stride * h);
     for (let y = 0; y < h; y++) {
       const f = raw[y * (stride + 1)], src = y * (stride + 1) + 1, dst = y * stride, up = dst - stride;
@@ -35,7 +35,7 @@
         switch (f) {
           case 0: v = x; break; case 1: v = x + a; break; case 2: v = x + b; break; case 3: v = x + ((a + b) >> 1); break;
           case 4: { const pp = a + b - c, pa = Math.abs(pp - a), pb = Math.abs(pp - b), pc = Math.abs(pp - c); v = x + (pa <= pb && pa <= pc ? a : pb <= pc ? b : c); break; }
-          default: throw new Error('bad PNG filter ' + f);
+          default: throw new Error('This PNG uses an unsupported image filter.');
         }
         px[dst + i] = v & 255;
       }
@@ -125,7 +125,7 @@
   }
   const ANCH = ['tl', 't', 'tr', 'l', 'c', 'r', 'bl', 'b', 'br'];
   function resize(b, w, h, anchor = 'tl') {
-    if (!(w >= 1 && h >= 1 && w <= 4096 && h <= 4096)) throw new Error('size must be 1..4096');
+    if (!(w >= 1 && h >= 1 && w <= 4096 && h <= 4096)) throw new Error('Canvas width and height must each be between 1 and 4,096 pixels.');
     const o = mk(w, h), ox = /l/.test(anchor) ? 0 : /r/.test(anchor) ? w - b.w : Math.floor((w - b.w) / 2), oy = /t/.test(anchor) ? 0 : /b/.test(anchor) ? h - b.h : Math.floor((h - b.h) / 2);
     stampRegion(o, b, ox, oy, false); return o;
   }
@@ -172,8 +172,8 @@
     host.innerHTML = `
 <div class="ie" tabindex="0">
   <div class="cp ie-top"><b class="ie-name"></b><span class="out ie-ed"></span><span class="legend ie-info"></span><span class="sp"></span>
-    <button data-a="save" class="go" title="Write the edited PNG to your edits (applies on next client load)">Save to edits</button><button data-a="revert" title="Drop the saved edit and go back to the original">Revert to original</button>
-    <button data-a="replace" title="Replace the image with a PNG file, without editing">Replace PNG…</button><button data-a="export">Export PNG</button><button data-a="import" title="Load a PNG file into the editor (undoable)">Import PNG to editor</button>
+    <button data-a="save" class="go" title="Save this image; changes take effect after reloading the client.">Save to edits</button><button data-a="revert" title="Discard this edit and restore the original image.">Revert to original</button>
+    <button data-a="replace" title="Replace this image with a PNG file.">Replace PNG…</button><button data-a="export">Export PNG</button><button data-a="import" title="Load a PNG file into the editor.">Import PNG to editor</button>
     <input type="file" class="ie-f1" accept="image/png" style="display:none"><input type="file" class="ie-f2" accept="image/png" style="display:none"></div>
   <div class="cp ie-tools">${TOOLS.map(([k, n, h]) => `<button data-t="${k}" title="${n} (${h})">${n}</button>`).join('')}
     <span class="legend">size</span>${[1, 2, 3].map(n => `<button data-s="${n}" title="Brush size ${n} (${n})">${n}</button>`).join('')}
@@ -182,7 +182,7 @@
     <button data-a="copy" title="Copy selection (Ctrl+C)">Copy</button><button data-a="cut" title="Cut (Ctrl+X)">Cut</button><button data-a="paste" title="Paste (Ctrl+V)">Paste</button><button data-a="del" title="Delete selection to transparent (Del)">Delete</button><button data-a="desel" title="Deselect (Esc)">Deselect</button><span class="ie-sep"></span>
     <button data-a="undo" title="Undo (Ctrl+Z)">Undo</button><button data-a="redo" title="Redo (Ctrl+Y)">Redo</button><button data-a="resz" title="Resize / crop canvas">Resize…</button><span class="ie-sep"></span>
     <label class="c">zoom <select class="ie-zoom">${ZOOMS.map(z => `<option value="${z}">${z}x</option>`).join('')}</select></label><label class="c"><input type="checkbox" class="ie-grid-t">grid</label></div>
-  <div class="cp ie-rs" style="display:none"><span>canvas</span><input type="text" class="ie-rw" size="4"><span>×</span><input type="text" class="ie-rh" size="4"><span>anchor</span><select class="ie-ra">${ANCH.map(a => `<option${a === 'tl' ? ' selected' : ''}>${a}</option>`).join('')}</select><button data-a="rsok">Apply</button><button data-a="rscancel">Cancel</button><span class="legend">Bigger adds transparent pixels; smaller crops. Skin sheets are sliced by fixed rectangles, so don't resize those.</span></div>
+  <div class="cp ie-rs" style="display:none"><span>canvas</span><input type="text" class="ie-rw" size="4"><span>×</span><input type="text" class="ie-rh" size="4"><span>anchor</span><select class="ie-ra">${ANCH.map(a => `<option${a === 'tl' ? ' selected' : ''}>${a}</option>`).join('')}</select><button data-a="rsok">Apply</button><button data-a="rscancel">Cancel</button><span class="legend">Larger sizes add transparent space; smaller sizes crop. Avoid resizing Habbo skin sheets.</span></div>
   <div class="ie-main">
     <div class="ie-view"><div class="ie-wrap"><canvas class="ie-cv"></canvas><div class="ie-gridov"></div><div class="ie-selov"></div></div></div>
     <div class="ie-side">
@@ -209,7 +209,7 @@
       cv.style.width = bm.w * S.zoom + 'px'; cv.style.height = bm.h * S.zoom + 'px'; wrap.style.width = bm.w * S.zoom + 'px'; wrap.style.height = bm.h * S.zoom + 'px';
       const g = S.grid && S.zoom >= 4; gridov.style.display = g ? 'block' : 'none'; gridov.style.backgroundSize = `${S.zoom}px ${S.zoom}px`;
       q('.ie-zoom').value = S.zoom; q('.ie-grid-t').checked = S.grid; q('.ie-grid-t').disabled = false;
-      q('.ie-info').textContent = `${bm.w}×${bm.h}px · RGBA${approx ? ' · decoded through the browser (16-bit/interlaced source; semi-transparent pixels may be rounded)' : ''}`;
+      q('.ie-info').textContent = `${bm.w}×${bm.h}px · RGBA${approx ? ' · approximate preview; some colors or transparency may shift' : ''}`;
     }
     function paintSel() {
       const s = S.sel; if (!s) { selov.style.display = 'none'; return; }
@@ -231,7 +231,7 @@
       clearTimeout(palT); palT = setTimeout(refreshPalette, 60); status();
     }
     function status(extra = '') {
-      st.textContent = `${S.tool}${S.tool === 'pencil' || S.tool === 'eraser' || S.tool === 'line' || S.tool === 'rect' ? ' ' + S.size + 'px' : ''} · ${S.sel ? `selection ${S.sel.w}×${S.sel.h} at ${S.sel.x},${S.sel.y}` : 'no selection'} · ${S.dirty ? 'UNSAVED changes' : 'saved'}${approx ? ' · approximate decode' : ''}${extra ? ' · ' + extra : ''}`;
+      st.textContent = `${S.tool}${S.tool === 'pencil' || S.tool === 'eraser' || S.tool === 'line' || S.tool === 'rect' ? ' ' + S.size + 'px' : ''} · ${S.sel ? `selection ${S.sel.w}×${S.sel.h} at ${S.sel.x},${S.sel.y}` : 'no selection'} · ${S.dirty ? 'UNSAVED changes' : 'saved'}${approx ? ' · preview may be approximate' : ''}${extra ? ' · ' + extra : ''}`;
     }
     function setColour(c, remember) {
       S.col = [c[0], c[1], c[2], c[3]]; const h = toHex(S.col);
@@ -263,9 +263,9 @@
     }
     async function loadPng(u8, why) {
       const d = await decodeAny(u8); const b = begin(); bm = { w: d.w, h: d.h, data: new Uint8ClampedArray(d.data) }; S.hist.push(b); S.sel = null;
-      S.zoom = ZOOMS.filter(z => z * Math.max(bm.w, bm.h) <= 520).pop() || 1; refresh(); toast(`${why}: ${bm.w}×${bm.h}${d.approx ? ' (approximate decode)' : ''}`);
+      S.zoom = ZOOMS.filter(z => z * Math.max(bm.w, bm.h) <= 520).pop() || 1; refresh(); toast(`${why}: ${bm.w}×${bm.h}${d.approx ? ' (preview may be approximate)' : ''}`);
     }
-    async function save() { const png = await pngEncode(bm); await o.onSave(png); S.saved = clone(bm); S.dirty = false; status('saved ' + png.length + ' bytes'); return png; }
+    async function save() { const png = await pngEncode(bm); await o.onSave(png); S.saved = clone(bm); S.dirty = false; status('Saved'); return png; }
 
     // ----- pointer -----
     const pos = e => { const r = cv.getBoundingClientRect(); return [Math.floor((e.clientX - r.left) / S.zoom), Math.floor((e.clientY - r.top) / S.zoom)]; };

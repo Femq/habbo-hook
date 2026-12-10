@@ -146,16 +146,15 @@
     setLaunch('scripter');
     bootSummary(st);
     if (!res.fromCache) {
-      const fc = featureCounts(st.anchors);
       const msg = res.mode === 'patched'
-        ? `New client build ${st.build} detected, patch adapted (${fc.ok}/${fc.total} features)` + (st.namesInfo && st.namesInfo.source === 'auto' ? `, ${st.namesInfo.mapped}/${st.namesInfo.total} packet names auto-mapped.` : '.')
-        : `New client build ${st.build} detected. The packet hooks could not be patched, so the runtime fallback is used (${fc.optOk}/${fc.opt} other features patched). See Mod Tools > Settings > Hook status.`;
+        ? `Habbo client version ${st.build} detected. Some packet names may be approximate; verify unfamiliar names.`
+        : `Habbo client version ${st.build} detected. Some tools may be unavailable. Check Mod Tools > Settings > Hook status.`;
       const hk = H();
       const viaHabbo = res.mode === 'patched' && hk && typeof hk.notify === 'function' && st.anchors.some(a => a.name === 'notifier' && a.ok) &&
-        hk.notify('New client build', `${st.build}: patch adapted (${fc.ok}/${fc.total})` + (st.namesInfo && st.namesInfo.source === 'auto' ? `, ${st.namesInfo.mapped}/${st.namesInfo.total} names auto-mapped` : ''), null, { kind: 'info', key: 'adapt:' + st.build, expect: true, fallback: () => notice(msg) });
+        hk.notify('New client version', 'Some packet names may be approximate; verify unfamiliar names.', null, { kind: 'info', key: 'adapt:' + st.build, expect: true, fallback: () => notice(msg) });
       if (!viaHabbo) notice(msg);
     }
-    if (res.mode === 'fallback') showPatchError('This client build could not be patched for packets, so the runtime fallback hook is used. Inject to client is off. Details: Mod Tools > Settings > Hook status.');
+    if (res.mode === 'fallback') showPatchError('Some tools are unavailable for this client version. Check Mod Tools > Settings > Hook status.');
   }
 
   async function launchNormal(tag, why) {
