@@ -11,7 +11,7 @@
     }
     return ui.__pluginHost;
   };
-  const API_VERSION = 6, MAX_SIZE = 512 * 1024, MAX_KV = 4 * 1024 * 1024;
+  const API_VERSION = 7, MAX_SIZE = 512 * 1024, MAX_KV = 4 * 1024 * 1024;
   const ID_RE = /^[a-z0-9][a-z0-9._-]{1,62}$/;
   const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
@@ -35,7 +35,7 @@
     const truthy = v => /^(1|true|yes|on)$/i.test(String(v || '').trim());
     return { meta: { id: meta.id, name: meta.name.slice(0, 60), version: meta.version.slice(0, 20), author: (meta.author || 'unknown').slice(0, 60), description: (meta.description || '').slice(0, 300), api: Number(meta.api || 1),
       permissions: list(meta.permissions).map(x => x.toLowerCase()), sends: list(meta.sends), injects: list(meta.injects),
-      background: truthy(meta.background) }, body, source: text };
+      background: truthy(meta.background), icon: safeIcon(meta.icon) || undefined }, body, source: text };
   }
   const isBackground = rec => !!(rec && rec.meta && rec.meta.background);
 
@@ -63,6 +63,23 @@
     const text = typeof input === 'string' ? input.replace(/^\uFEFF/, '') : new TextDecoder().decode(input);
     if (isHook(text)) { const d = await decodeHook(text); return { source: d.source, container: d.meta }; }
     return { source: text, container: null };
+  }
+  function u8ToB64(u8) {
+    let s = '';
+    for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000));
+    return btoa(s).replace(/.{1,76}/g, '$&\n').trim();
+  }
+  async function deflateRaw(u8) {
+    const cs = new CompressionStream('deflate-raw');
+    const buf = await new Response(new Blob([u8]).stream().pipeThrough(cs)).arrayBuffer();
+    return new Uint8Array(buf);
+  }
+  async function packHook(source) {
+    const p = parsePlugin(source);
+    const hdr = { id: p.meta.id, version: p.meta.version, api: p.meta.api };
+    if (p.meta.icon) hdr.icon = p.meta.icon;
+    const raw = await deflateRaw(new TextEncoder().encode(p.source));
+    return { id: p.meta.id, filename: safeDownloadName(p.meta.id) + '.hook', text: 'HOOK/1 ' + JSON.stringify(hdr) + '\n' + u8ToB64(raw) + '\n' };
   }
 
   // ---------- IndexedDB ----------
@@ -124,7 +141,8 @@
     console.warn(`[habbo-hook] plugin "${rec.meta.name}" error in ${where}: ${msg}`);
     const now = Date.now(); rec._burst = (rec._burst || []).filter(t => now - t < 5000); rec._burst.push(now);
     if (rec._burst.length >= 25 && rec.status === 'running') stop(rec, 'stopped after repeated errors (25 in 5 s)', 'error');
-    hostNotice('error', rec.meta.name, `error in ${where}: ${msg}`.slice(0, 110), 'perr:' + rec.id + ':' + Math.floor(now / 30000));
+    if (rec._onLog) { try { rec._onLog('error', `[${where}] ${msg}`); } catch {} }
+    if (!rec.preview) hostNotice('error', rec.meta.name, `error in ${where}: ${msg}`.slice(0, 110), 'perr:' + rec.id + ':' + Math.floor(now / 30000));
     renderSoon();
   }
   const guard = (rec, where, fn) => function (...a) { if (rec.status !== 'running') return; try { return fn.apply(this, a); } catch (e) { fail(rec, where, e); } };
@@ -149,7 +167,8 @@
     const parent = document.head || document.documentElement;
     if (parent) {
       const s = document.createElement('script');
-      s.textContent = `globalThis.__habboPlugins._def(${JSON.stringify(token)}, function (api) { "use strict";\n${rec.body}\n});\n//# sourceURL=${url}`;
+      const sig = rec.preview ? 'function (api, console)' : 'function (api)';
+      s.textContent = `globalThis.__habboPlugins._def(${JSON.stringify(token)}, ${sig} { "use strict";\n${rec.body}\n});\n//# sourceURL=${url}`;
       addEventListener('error', onErr, true);
       try { parent.appendChild(s); }
       catch (e) { synErr = e; }
@@ -158,7 +177,7 @@
     pending.delete(token);
     if (fn) { rec.loadedVia = rec.builtin ? 'built-in (.hook)' : 'inline <script>'; return fn; }
     if (synErr) { const msg = String(synErr && synErr.message || synErr).replace(/^Failed to execute 'appendChild' on 'Node': /, ''); throw new SyntaxError(msg); }
-    try { fn = new Function('api', '"use strict";\n' + rec.body + '\n//# sourceURL=' + url); rec.loadedVia = rec.builtin ? 'built-in (.hook, new Function)' : 'new Function (inline scripts blocked)'; return fn; }
+    try { fn = rec.preview ? new Function('api', 'console', '"use strict";\n' + rec.body + '\n//# sourceURL=' + url) : new Function('api', '"use strict";\n' + rec.body + '\n//# sourceURL=' + url); rec.loadedVia = rec.builtin ? 'built-in (.hook, new Function)' : 'new Function (inline scripts blocked)'; return fn; }
     catch (e) { if (e instanceof SyntaxError) throw e; throw new Error('the page blocks both inline scripts and eval (CSP), so plugins cannot load here: ' + e.message); }
   }
 
@@ -219,7 +238,7 @@
     }
   });
 
-  // ---------- sending ----------
+  // ---------- sending (v1.6.0) ----------
   // Plugins may send packets when the user allows it per plugin ("Can send" on the Plugins row; asked on first use).
   // Safety: header @sends allow-list, extra confirm for sensitive packets, per-plugin + global rate limits,
   // global Stop (chip, :hookstop, :stop) and automatic abort of running jobs on room change / disconnect.
@@ -447,7 +466,7 @@
   async function hookAllow() {
     allowAll = true; idb.setFlag('sendAllowAll', true).catch(() => {});
     let n = 0;
-    for (const r of reg.values()) if ((r.meta.permissions || []).includes('send') && !(grants[r.id] && grants[r.id].send)) { grants[r.id] = { send: true, at: Date.now(), ok: (grants[r.id] && grants[r.id].ok) || [] }; n++; }
+    for (const r of reg.values()) if (!r.preview && (r.meta.permissions || []).includes('send') && !(grants[r.id] && grants[r.id].send)) { grants[r.id] = { send: true, at: Date.now(), ok: (grants[r.id] && grants[r.id].ok) || [] }; n++; }
     await saveGrants(); resume();
     notice(null, `Sending allowed for all plugins${n ? ' (' + n + ' new)' : ''}. :hookstop to stop.`);
   }
@@ -733,17 +752,401 @@
   }
   try { if (H) (H._statusSubs = H._statusSubs || []).push(() => setTimeout(refreshAllNeeds, 0)); } catch {}
 
+  // ---------- client UI layer (plugin API 7) ----------
+  // Finds the game's own UI parts (component registry + window tree) and lets plugins hide, restyle or
+  // replace them. Every change is owned by one plugin and undone on restore, stop, unload or error.
+  const CUI = (() => {
+    const hk = () => globalThis.__habboHook || null;
+    const safe = (f, d = null) => { try { const v = f(); return v === undefined ? d : v; } catch { return d; } };
+    const wm = () => safe(() => hk().wm);
+    const isWin = o => !!o && typeof o === 'object' && typeof o.findChildByName === 'function' && typeof o.getGlobalRectangle === 'function';
+    const ICONS = ['navigator', 'catalogue', 'inventory', 'memenu', 'games', 'help', 'achievements', 'progression', 'stories', 'reception', 'home', 'guide', 'builder', 'camera', 'wired_menu', 'roominfo', 'zoom'];
+    const CHAT = { talk: 0, whisper: 1, shout: 2 };
+    // id -> how to find it. comp = component class name(s); path = known readable route; scan = look through the component's fields.
+    const DESC = [
+      { id: 'toolbar', label: 'Toolbar', comp: ['HabboToolbar'], path: c => [safe(() => c._view.window), safe(() => c._view._window)], forward: ['click'] },
+      { id: 'friendbar', label: 'Friend bar', comp: ['HabboFriendBarView'], scan: true },
+      { id: 'chatinput', label: 'Chat input', tag: 'room_widget_chatinput', forward: ['send'] },
+      { id: 'infostand', label: 'Info stand', tag: 'room_widget_infostand' },
+      { id: 'roomtools', label: 'Room tools', name: 'room_tools' },
+      { id: 'purse', label: 'Purse', name: 'purse' },
+      { id: 'navigator', label: 'Navigator', comp: ['HabboNewNavigator', 'HabboNavigator'], scan: true, onDemand: true },
+      { id: 'catalog', label: 'Catalogue', comp: ['HabboCatalog'], scan: true, onDemand: true },
+      { id: 'inventory', label: 'Inventory', comp: ['HabboInventory'], scan: true, onDemand: true },
+      { id: 'friendlist', label: 'Friend list', comp: ['HabboFriendList'], scan: true, onDemand: true },
+      { id: 'messenger', label: 'Messenger', comp: ['HabboMessenger'], scan: true, onDemand: true },
+    ];
+    const byId = new Map(DESC.map(d => [d.id, d]));
+    const finds = new Map(); let findSeq = 0;           // 'find:N' -> { win, label }
+    const entries = new Map();                            // id -> active change { id, rec, hidden, style, repl, wins: Map(win -> st) }
+    const listeners = new Set();                          // { rec, id, type, fn }
+    const watch = new Map();                              // id -> { wins: Set, rects: Map }
+    const winId = new WeakMap();                          // window -> id
+    let quiet = 0, timer = 0, raf = 0, queued = false;
+
+    // ----- discovery -----
+    let compCache = null, compAt = 0;
+    function components(force) {
+      const now = Date.now();
+      if (!force && compCache && now - compAt < 1500) return compCache;
+      const out = new Set(), seen = new Set(), w = wm();
+      const visit = (ctx, depth) => {
+        if (!ctx || depth > 4 || seen.has(ctx)) return; seen.add(ctx);
+        const list = safe(() => ctx._components);
+        if (!Array.isArray(list)) return;
+        for (const c of list) { if (c && typeof c === 'object' && !out.has(c)) { out.add(c); visit(c, depth + 1); } }
+      };
+      if (w) for (const c of [safe(() => w.context), safe(() => w._context)]) { visit(c, 0); visit(safe(() => c.root), 0); }
+      compCache = out; compAt = now; return out;
+    }
+    function component(names) {
+      for (const pass of [false, true]) {
+        for (const c of components(pass)) { const n = safe(() => c.constructor.name, ''); if (names.includes(n) && !safe(() => c.disposed, false)) return c; }
+      }
+      return null;
+    }
+    function desktops() {
+      const out = [], w = wm(); if (!w) return out;
+      for (let i = 0; i < 8; i++) { const d = safe(() => w.getDesktop(i)); if (d && !out.includes(d)) out.push(d); }
+      return out;
+    }
+    const rectOf = w => { const r = { x: 0, y: 0, width: 0, height: 0 }; try { w.getGlobalRectangle(r); } catch {} return r; };
+    function scanWins(comp, ds) {
+      const comps = components(), found = new Set(), look = new Set();
+      const skip = /^(_?context|_?windowManager|_?assets|_?events|_?localization|_?config|_?connection)$/i;
+      const add = o => { if (isWin(o) && !ds.includes(o)) found.add(o); };
+      for (const k of Object.keys(comp)) {
+        if (skip.test(k)) continue;
+        const v = safe(() => comp[k]); if (!v || typeof v !== 'object' || comps.has(v)) continue;
+        if (isWin(v)) { add(v); continue; }
+        if (Array.isArray(v)) { v.slice(0, 20).forEach(add); continue; }
+        look.add(v);
+      }
+      for (const o of look) for (const k of Object.keys(o).slice(0, 80)) {
+        if (skip.test(k)) continue;
+        const v = safe(() => o[k]); if (v && typeof v === 'object' && !comps.has(v)) add(v);
+      }
+      // top-level only, and never something the size of the whole screen (that would hide the room)
+      const d0 = ds[0] ? rectOf(ds[0]) : null, big = d0 ? d0.width * d0.height * 0.9 : Infinity;
+      return [...found].filter(w => { const p = safe(() => w.parent); if (p && !ds.includes(p)) return false; const r = rectOf(w); return r.width * r.height < big; });
+    }
+    function resolve(id) {
+      if (finds.has(id)) { const f = finds.get(id); return f.win && !safe(() => f.win.disposed, false) ? [f.win] : []; }
+      const d = byId.get(id); if (!d || !wm()) return [];
+      const ds = desktops(); let wins = [];
+      if (d.comp) {
+        const c = component(d.comp);
+        if (c) {
+          if (d.path) wins = d.path(c).filter(isWin);
+          if (!wins.length && d.scan) wins = scanWins(c, ds);
+        }
+      }
+      if (!wins.length && (d.tag || d.name)) {
+        for (const desk of ds) {
+          const w = d.tag ? safe(() => desk.findChildByTag(d.tag)) : safe(() => desk.findChildByName(d.name));
+          if (isWin(w)) { wins.push(w); break; }
+        }
+      }
+      return [...new Set(wins)].filter(w => !safe(() => w.disposed, false));
+    }
+
+    // ----- low-level window changes -----
+    function protoDesc(o, k) { let p = Object.getPrototypeOf(o); while (p) { const x = Object.getOwnPropertyDescriptor(p, k); if (x) return x; p = Object.getPrototypeOf(p); } return null; }
+    const canHide = w => { const x = protoDesc(w, 'visible'); return !!(x && x.get && x.set); };
+    function lock(w, st) {
+      if (st.locked) return true;
+      const x = protoDesc(w, 'visible'); if (!x || !x.get || !x.set) return false;
+      st.wanted = !!x.get.call(w); st.vdesc = x;
+      quiet++; try { x.set.call(w, false); } finally { quiet--; }
+      Object.defineProperty(w, 'visible', { configurable: true, enumerable: false, get() { return false; }, set(v) { st.wanted = !!v; if (v) emitWin('shown', w, { suppressed: true }); } });
+      st.locked = true; return true;
+    }
+    function unlock(w, st) {
+      if (!st.locked) return;
+      st.locked = false;
+      try { delete w.visible; } catch {}
+      quiet++; try { st.vdesc.set.call(w, st.wanted); } catch {} finally { quiet--; }
+    }
+    const pixiOf = w => { const px = safe(() => hk().pixi); const g = safe(() => w._graphics); return px && g ? safe(() => px.display(g)) : null; };
+    const tintNum = t => { if (t == null) return null; if (typeof t === 'number') return t & 0xffffff; const m = /^#?([0-9a-f]{6})$/i.exec(String(t)); if (!m) throw new Error('style: tint must be a number or "#rrggbb"'); return parseInt(m[1], 16); };
+    function applyStyle(w, st, s) {
+      if (s.alpha != null) {
+        if (protoDesc(w, 'blend')) { if (!('blend0' in st)) st.blend0 = safe(() => w.blend, 1); if (safe(() => w.blend) !== s.alpha) try { w.blend = s.alpha; } catch {} }
+      }
+      const c = (s.tint != null || s.filter !== undefined || (s.alpha != null && !protoDesc(w, 'blend'))) ? pixiOf(w) : null;
+      if (c && st.pixi !== c) { if (st.pixi) unstylePixi(st); st.pixi = c; st.p0 = { tint: safe(() => c.tint), filters: safe(() => c.filters), alpha: safe(() => c.alpha) }; }
+      if (c) {
+        if (s.tint != null && c.tint !== s.tint) try { c.tint = s.tint; } catch {}
+        if (s.filter !== undefined && st.fset !== s.filter) { try { c.filters = s.filter == null ? null : (Array.isArray(s.filter) ? s.filter : [s.filter]); st.fset = s.filter; } catch {} }
+        if (s.alpha != null && !protoDesc(w, 'blend') && c.alpha !== s.alpha) try { c.alpha = s.alpha; } catch {}
+      }
+    }
+    function unstylePixi(st) { const c = st.pixi, o = st.p0 || {}; if (c) { try { c.tint = o.tint == null ? 0xffffff : o.tint; } catch {} try { c.filters = o.filters || null; } catch {} try { if (o.alpha != null) c.alpha = o.alpha; } catch {} } st.pixi = null; st.p0 = null; st.fset = undefined; }
+    function unstyle(w, st) { if ('blend0' in st) { try { w.blend = st.blend0; } catch {} delete st.blend0; } unstylePixi(st); }
+
+    // ----- canvas mapping for overlays -----
+    function mapping() {
+      let cv = null, area = 0;
+      for (const c of document.querySelectorAll('canvas')) { const r = c.getBoundingClientRect(), a = r.width * r.height; if (a > area) { area = a; cv = c; } }
+      if (!cv) return null;
+      const cr = cv.getBoundingClientRect(), d = desktops()[0], dr = d ? rectOf(d) : null;
+      const sw = dr && dr.width ? dr.width : cr.width, sh = dr && dr.height ? dr.height : cr.height;
+      return { left: cr.left, top: cr.top, sx: cr.width / sw, sy: cr.height / sh };
+    }
+    function pageRect(wins) {
+      const m = mapping(); if (!m || !wins.length) return null;
+      let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+      for (const w of wins) { const r = rectOf(w); if (!r.width || !r.height) continue; x0 = Math.min(x0, r.x); y0 = Math.min(y0, r.y); x1 = Math.max(x1, r.x + r.width); y1 = Math.max(y1, r.y + r.height); }
+      if (x0 === Infinity) return null;
+      return Object.freeze({ x: Math.round(m.left + x0 * m.sx), y: Math.round(m.top + y0 * m.sy), width: Math.round((x1 - x0) * m.sx), height: Math.round((y1 - y0) * m.sy), stage: Object.freeze({ x: x0, y: y0, width: x1 - x0, height: y1 - y0 }) });
+    }
+
+    // ----- capabilities -----
+    const supported = () => !!wm();
+    function forwards(id) {
+      const d = byId.get(id), out = []; if (!d || !d.forward) return out;
+      const h = hk();
+      if (d.forward.includes('send') && safe(() => typeof h.chatWidget.sendChat === 'function')) out.push('send');
+      if (d.forward.includes('click') && safe(() => typeof h.toolbarClick === 'function')) out.push('click');
+      return out;
+    }
+    function caps(id) {
+      const d = byId.get(id), f = finds.get(id);
+      if (!d && !f) throw new Error(`client UI: unknown id "${id}" (see api.ui.client.list())`);
+      const sup = supported(), wins = sup ? resolve(id) : [], px = !!safe(() => hk().pixi);
+      const hide = sup && (wins.length ? wins.every(canHide) : true);
+      const e = entries.get(id);
+      return Object.freeze({
+        id, label: d ? d.label : f.label, supported: sup, present: wins.length > 0, onDemand: !!(d && d.onDemand), experimental: !!f || !!(d && d.name),
+        hide, show: hide, style: Object.freeze({ alpha: sup, tint: sup && px, filter: sup && px }), replace: hide, forward: Object.freeze(sup ? forwards(id) : []),
+        owner: e ? e.rec.id : null,
+      });
+    }
+
+    // ----- sync loop: re-apply on recreate, emit created / moved / disposed -----
+    function emit(id, type, extra) {
+      for (const l of [...listeners]) if (l.id === id && l.type === type) { try { l.fn(Object.freeze({ id, type, ...extra })); } catch (e) { fail(l.rec, 'client UI ' + type, e); } }
+    }
+    function emitWin(type, w, extra) { if (quiet) return; const id = winId.get(w); if (id) emit(id, type, { rect: pageRect([w]), ...(extra || {}) }); }
+    const hasListen = id => { for (const l of listeners) if (l.id === id) return true; return false; };
+    function syncId(id) {
+      const e = entries.get(id), listen = hasListen(id);
+      if (!e && !listen) { watch.delete(id); return; }
+      let wv = watch.get(id); if (!wv) { wv = { wins: new Set(), rect: null, init: false }; watch.set(id, wv); }
+      const now = supported() ? resolve(id) : [];
+      const fresh = now.filter(w => !wv.wins.has(w)), gone = [...wv.wins].filter(w => !now.includes(w));
+      for (const w of fresh) winId.set(w, id);
+      wv.wins = new Set(now);
+      if (e) {
+        try {
+          for (const w of gone) e.wins.delete(w);
+          for (const w of now) {
+            let st = e.wins.get(w); if (!st) { st = {}; e.wins.set(w, st); }
+            if (e.hidden || e.repl) { if (!lock(w, st)) throw new Error('this part cannot be hidden on this client version'); }
+            if (e.style) applyStyle(w, st, e.style);
+          }
+        } catch (err) { fail(e.rec, 'client UI ' + id, err); undo(id); }
+      }
+      if (listen) {
+        if (wv.init) { if (fresh.length) emit(id, 'created', { rect: pageRect(fresh) }); if (gone.length) emit(id, 'disposed', {}); }
+        const r = pageRect(now), key = r ? `${r.x},${r.y},${r.width},${r.height}` : '';
+        if (wv.init && key && key !== wv.rect) emit(id, 'moved', { rect: r });
+        wv.rect = key; wv.init = true;
+      }
+    }
+    function syncAll() { queued = false; for (const id of new Set([...entries.keys(), ...[...listeners].map(l => l.id)])) syncId(id); place(); ensureTimer(); }
+    function soon() { if (!queued) { queued = true; queueMicrotask(syncAll); } }
+    function ensureTimer() {
+      const need = entries.size > 0 || listeners.size > 0;
+      if (need && !timer) timer = setInterval(syncAll, 400);
+      else if (!need && timer) { clearInterval(timer); timer = 0; }
+      const needRaf = [...entries.values()].some(e => e.repl);
+      if (needRaf && !raf) { const loop = () => { place(); raf = requestAnimationFrame(loop); }; raf = requestAnimationFrame(loop); }
+      else if (!needRaf && raf) { cancelAnimationFrame(raf); raf = 0; }
+    }
+    function place() {
+      for (const e of entries.values()) {
+        const r = e.repl; if (!r || !r.box) continue;
+        const pr = pageRect(e.wins.size ? [...e.wins.keys()] : []);
+        if (!pr) { r.box.style.display = 'none'; continue; }
+        const s = r.box.style; s.display = 'block'; s.left = pr.x + 'px'; s.top = pr.y + 'px'; s.width = pr.width + 'px'; s.height = pr.height + 'px';
+        r.rect = pr;
+      }
+    }
+    // events from the patched client (window added / built / shown / hidden)
+    function onWin(type, w, parent) {
+      if (type === 'added' || type === 'built') { if ((entries.size || listeners.size) && (type === 'built' || !safe(() => parent.parent))) soon(); return; }
+      if (type === 'shown' || type === 'hidden') emitWin(type, w);
+    }
+    function install() {
+      const h = hk(); if (!h || (h.uiWin && h.uiWin.__cui)) return;
+      const prev = typeof h.uiWin === 'function' ? h.uiWin : null;
+      const fn = function (type, w, x) { if (prev) { try { prev(type, w, x); } catch {} } try { onWin(type, w, x); } catch {} };
+      Object.defineProperty(fn, '__cui', { value: true });
+      try { h.uiWin = fn; } catch {}
+    }
+    install();
+    addEventListener('resize', () => { if (entries.size || listeners.size) soon(); });
+
+    // ----- undo -----
+    function undo(id) {
+      const e = entries.get(id); if (!e) return false;
+      entries.delete(id);
+      for (const [w, st] of e.wins) { try { unstyle(w, st); } catch {} try { unlock(w, st); } catch {} }
+      if (e.repl) { const r = e.repl; try { r.unmount && r.unmount(); } catch (err) { fail(e.rec, 'client UI unmount', err); } try { r.overlay && r.overlay.destroy(); } catch {} }
+      ensureTimer(); return true;
+    }
+    function undoPart(id, part) {
+      const e = entries.get(id); if (!e) return;
+      if (part === 'hide') { e.hidden = false; if (!e.repl) for (const [w, st] of e.wins) unlock(w, st); }
+      if (part === 'style') { e.style = null; for (const [w, st] of e.wins) unstyle(w, st); }
+      if (!e.hidden && !e.style && !e.repl) undo(id);
+    }
+    function restoreOwner(rec) { let n = 0; for (const [id, e] of [...entries]) if (e.rec === rec) { undo(id); n++; } return n; }
+    function restoreEverything() { let n = 0; for (const id of [...entries.keys()]) { undo(id); n++; } return n; }
+    function dropListeners(rec) { for (const l of [...listeners]) if (l.rec === rec) listeners.delete(l); ensureTimer(); }
+
+    // ----- per-plugin API -----
+    function make(rec, G, ctx) {
+      install();
+      const keyOf = x => {
+        const id = x && typeof x === 'object' && x.__cuiId ? x.__cuiId : String(x || '');
+        if (!byId.has(id) && !finds.has(id)) throw new Error(`client UI: unknown id "${id}" (see api.ui.client.list())`);
+        return id;
+      };
+      const no = (id, reason) => Object.freeze({ ok: false, id, supported: supported(), reason });
+      const yes = id => Object.freeze({ ok: true, id, supported: true });
+      function take(id) {
+        const e = entries.get(id);
+        if (e && e.rec !== rec) throw new Error(`client UI "${id}" is already changed by plugin "${e.rec.meta.name}". Restore it there first.`);
+        if (e) return e;
+        const n = { id, rec, hidden: false, style: null, repl: null, wins: new Map() };
+        entries.set(id, n); return n;
+      }
+      const live = () => { if (rec.status !== 'running' || rec.ctx !== ctx) throw new Error('client UI: plugin is not running'); };
+      const api = {
+        get available() { return supported(); },
+        list() { return DESC.map(d => caps(d.id)); },
+        capabilities: x => caps(keyOf(x)),
+        hide(x) {
+          live(); const id = keyOf(x);
+          if (!supported()) return no(id, 'unsupported client');
+          const wins = resolve(id); if (wins.length && !wins.every(canHide)) return no(id, 'cannot be hidden on this client version');
+          const e = take(id); e.hidden = true; syncId(id); ensureTimer();
+          return entries.has(id) ? yes(id) : no(id, 'could not hide');
+        },
+        show(x) { live(); const id = keyOf(x); const e = entries.get(id); if (e && e.rec !== rec) take(id); if (e) undoPart(id, 'hide'); return yes(id); },
+        style(x, s = {}) {
+          live(); const id = keyOf(x);
+          if (!supported()) return no(id, 'unsupported client');
+          if (s == null || typeof s !== 'object') throw new Error('style: pass { alpha, tint, filter }');
+          const st = {};
+          if (s.alpha != null) { const a = Number(s.alpha); if (!(a >= 0 && a <= 1)) throw new Error('style: alpha must be 0 to 1'); st.alpha = a; }
+          if (s.tint != null) st.tint = tintNum(s.tint);
+          if ('filter' in s) st.filter = s.filter == null ? null : s.filter;
+          if ((st.tint != null || 'filter' in st) && !safe(() => hk().pixi)) return no(id, 'tint and filter need the Pixi hook, which is unavailable on this client version');
+          const e = take(id);
+          if (e.style) for (const [w, ws] of e.wins) unstyle(w, ws);
+          e.style = Object.keys(st).length ? st : null;
+          if (!e.style && !e.hidden && !e.repl) { undo(id); return yes(id); }
+          syncId(id); ensureTimer(); return entries.has(id) ? yes(id) : no(id, 'could not style');
+        },
+        replace(x, r = {}) {
+          live(); const id = keyOf(x);
+          if (!r || typeof r.mount !== 'function') throw new Error('replace: pass { mount(el, ctx), unmount() }');
+          if (!supported()) return no(id, 'unsupported client');
+          const h = host(); if (!h || typeof h.makeOverlay !== 'function') return no(id, 'overlay support is not available on this page');
+          const wins = resolve(id); if (wins.length && !wins.every(canHide)) return no(id, 'cannot be hidden on this client version');
+          const e = take(id);
+          if (e.repl) throw new Error(`replace: "${id}" is already replaced; restore it first`);
+          const overlay = h.makeOverlay(rec.id + '-' + id);
+          const box = document.createElement('div');
+          box.style.cssText = 'position:fixed;display:none;pointer-events:auto;overflow:hidden;box-sizing:border-box;';
+          box.dataset.clientUi = id;
+          overlay.element.appendChild(box);
+          const can = forwards(id);
+          const rp = e.repl = { overlay, box, unmount: typeof r.unmount === 'function' ? r.unmount : null, rect: null };
+          syncId(id); ensureTimer(); place();
+          const c = Object.freeze({
+            id, get rect() { return rp.rect || pageRect([...e.wins.keys()]); }, forwards: Object.freeze(can.slice()),
+            forward: (action, ...a) => forward(rec, id, action, a),
+          });
+          try { r.mount(box, c); }
+          catch (err) { fail(rec, 'client UI mount ' + id, err); undo(id); return no(id, 'mount failed: ' + String(err && err.message || err)); }
+          return yes(id);
+        },
+        restore(x) { const id = keyOf(x); const e = entries.get(id); if (e && e.rec !== rec) throw new Error(`client UI "${id}" is owned by plugin "${e.rec.meta.name}"`); return undo(id); },
+        restoreAll: () => restoreOwner(rec),
+        on(x, type, fn) {
+          live(); const id = keyOf(x);
+          if (!['created', 'shown', 'hidden', 'disposed', 'moved'].includes(type)) throw new Error('client UI on: event must be created, shown, hidden, disposed or moved');
+          if (typeof fn !== 'function') throw new Error('client UI on: handler must be a function');
+          const l = { rec, id, type, fn: G('client UI ' + type, fn) }; listeners.add(l); syncId(id); ensureTimer();
+          return () => { listeners.delete(l); ensureTimer(); };
+        },
+        find(q = {}) {
+          if (!supported()) return null;
+          const name = q && q.name != null ? String(q.name) : null, tag = q && q.tag != null ? String(q.tag) : null;
+          if (!name && !tag) throw new Error('find: pass { name } or { tag }');
+          for (const d of desktops()) {
+            const w = name ? safe(() => d.findChildByName(name)) : safe(() => d.findChildByTag(tag));
+            if (!isWin(w)) continue;
+            for (const [k, f] of finds) if (f.win === w) return handle(k);
+            const k = 'find:' + (++findSeq); finds.set(k, { win: w, label: name || tag });
+            if (finds.size > 200) { for (const [kk] of finds) { if (!entries.has(kk)) { finds.delete(kk); break; } } }
+            return handle(k);
+          }
+          return null;
+        },
+        pixi() { const p = safe(() => hk().pixi); return p ? Object.freeze({ app: p.app, stage: p.stage }) : null; },
+      };
+      function handle(k) {
+        const f = finds.get(k), w = f.win;
+        return Object.freeze({ __cuiId: k, id: k, experimental: true, get name() { return safe(() => w.name, ''); }, get tags() { return safe(() => (w.tags || []).slice(0, 20), []); }, get visible() { return safe(() => w.visible, null); }, get rect() { return pageRect([w]); }, get window() { return w; } });
+      }
+      return Object.freeze(api);
+    }
+    function forward(rec, id, action, a) {
+      if (rec.status !== 'running') throw new Error('plugin is not running');
+      const ua = globalThis.navigator && navigator.userActivation;
+      if (ua && !ua.isActive) throw new Error('forward: call it from a click or key press');
+      const h = hk();
+      if (action === 'send' && id === 'chatinput') {
+        const w = safe(() => h.chatWidget); if (!w || typeof w.sendChat !== 'function') throw new Error('forward: chat is not available (enter a room first)');
+        const text = String(a[0] == null ? '' : a[0]).replace(/[\r\n]+/g, ' ').slice(0, 500), o = a[1] || {};
+        if (!text.trim()) return false;
+        const mode = CHAT[o.mode || 'talk']; if (mode == null) throw new Error('forward send: mode must be talk, shout or whisper');
+        w.sendChat(text, mode, mode === 1 ? String(o.to || '') : '', 0); return true;
+      }
+      if (action === 'click' && id === 'toolbar') {
+        const icon = String(a[0] || '').toLowerCase(); if (!ICONS.includes(icon)) throw new Error('forward click: icon must be one of ' + ICONS.join(', '));
+        const tb = component(['HabboToolbar']); if (!tb || typeof h.toolbarClick !== 'function') throw new Error('forward: toolbar is not available');
+        return !!h.toolbarClick(tb, 'HTIE_ICON_' + icon.toUpperCase());
+      }
+      throw new Error(`forward: "${action}" is not available for "${id}"`);
+    }
+    return { make, restoreOwner, restoreEverything, dropListeners, get count() { return entries.size; } };
+  })();
+
   // ---------- the API ----------
   function makeApi(rec) {
-    const ctx = rec.ctx = { needs: { in: new Set(), out: new Set(), both: new Set() }, chips: new Set(), subs: new Set(), stateSubs: new Set(), windows: new Set(), overlays: new Set(), shortcuts: new Set(), styles: new Set(), timers: new Set(), unload: [], open: null, jobs: new Set(), waits: new Set(), captures: new Set(), cmds: new Set(), blocks: new Set(), intercepts: new Set(), hl: new Map(), areas: new Map(), injectT: [], tileWatch: new Set() };
+    const ctx = rec.ctx = { needs: { in: new Set(), out: new Set(), both: new Set() }, chips: new Set(), subs: new Set(), stateSubs: new Set(), windows: new Set(), overlays: new Set(), shortcuts: new Set(), styles: new Set(), timers: new Set(), intervals: new Set(), unload: [], open: null, jobs: new Set(), waits: new Set(), captures: new Set(), cmds: new Set(), blocks: new Set(), intercepts: new Set(), hl: new Map(), areas: new Map(), injectT: [], tileWatch: new Set() };
     if (rec.meta && rec.meta.sends && rec.meta.sends.length) noteNeeds(rec, 'out', rec.meta.sends);
     const G = (where, fn) => guard(rec, where, fn);
     const kvKey = k => rec.id + '\u0001' + String(k);
     const fmt = t => { const h = host(); if (h) return h.fmtTime(t); const d = new Date(t), hh = d.getHours(); return `${hh % 12 || 12}:${String(d.getMinutes()).padStart(2, '0')}${hh < 12 ? 'am' : 'pm'}`; };
     const ui = Object.freeze({
+      client: CUI.make(rec, G, ctx),
       window(title, opts = {}) {
         const h = host(); if (!h) throw new Error('UI is not available on this page');
         const w = h.makeWindow({ title, key: 'plugin:' + rec.id + ':' + (opts.id || title), width: opts.width, height: opts.height, minWidth: opts.minWidth, minHeight: opts.minHeight, cls: 'plug-' + rec.id.replace(/[^a-z0-9_-]/g, '_'), parent: opts.parent, onDock: opts.onDock });
+        if (rec.preview && rec._restoreGeom) {
+          const rg = rec._restoreGeom; rec._restoreGeom = null;
+          if (rg.width >= 200) w.el.style.width = rg.width + 'px';
+          if (rg.height >= 120) w.el.style.height = rg.height + 'px';
+          if (Number.isFinite(rg.left)) w.el.style.left = rg.left + 'px';
+          if (Number.isFinite(rg.top)) w.el.style.top = rg.top + 'px';
+        }
         ctx.windows.add(w);
         // Session plugins (default): closing the last open window stops the plugin so intercepts/jobs cannot keep firing.
         w.onClose(() => {
@@ -873,10 +1276,12 @@
         async keys() { return (await idb.kvKeys(rec.id + '\u0001')).map(k => String(k).slice(rec.id.length + 1)); },
       }),
       download(filename, text, mime = 'text/plain') { const h = host(); if (!h) throw new Error('UI is not available'); const data = text instanceof Blob || text instanceof ArrayBuffer || ArrayBuffer.isView(text) ? text : String(text); h.download(safeDownloadName(filename), data, mime); },
-      log(...a) { const line = a.map(x => typeof x === 'string' ? x : (() => { try { return JSON.stringify(x); } catch { return String(x); } })()).join(' '); rec.log.push({ t: Date.now(), line: line.slice(0, 500) }); if (rec.log.length > 50) rec.log.shift(); console.debug(`[plugin ${rec.id}]`, ...a); renderSoon(); },
+      log(...a) { const line = a.map(x => typeof x === 'string' ? x : (() => { try { return JSON.stringify(x); } catch { return String(x); } })()).join(' '); rec.log.push({ t: Date.now(), line: line.slice(0, 500) }); if (rec.log.length > 50) rec.log.shift(); if (rec._onLog) { try { rec._onLog('log', line); } catch {} } console.debug(`[plugin ${rec.id}]`, ...a); renderSoon(); },
       formatTime: fmt,
       setTimeout(fn, ms) { const id = setTimeout(() => { ctx.timers.delete(id); G('timer', fn)(); }, ms); ctx.timers.add(id); return id; },
       clearTimeout(id) { clearTimeout(id); ctx.timers.delete(id); },
+      setInterval(fn, ms) { const id = setInterval(G('interval', fn), Math.max(10, +ms || 0)); ctx.intervals.add(id); return id; },
+      clearInterval(id) { clearInterval(id); ctx.intervals.delete(id); },
       onOpen(fn) { ctx.open = G('open', fn); rec.hasOpen = true; renderSoon(); },
       onUnload(fn) { ctx.unload.push(fn); },
       needs(spec) { if (spec) for (const d of ['in', 'out', 'both']) if (spec[d]) noteNeeds(rec, d, spec[d]); return missingNeeds(rec); },
@@ -1145,7 +1550,7 @@
     try { fn = compile(rec); } catch (e) { rec.status = 'error'; fail(rec, 'load', e); rec.status = 'error'; renderSoon(); return false; }
     const api = makeApi(rec);
     rec.status = 'running';
-    try { const r = fn(api); if (r && typeof r.then === 'function') r.catch(e => fail(rec, 'start (async)', e)); }
+    try { const r = rec.preview && rec._console ? fn(api, rec._console) : fn(api); if (r && typeof r.then === 'function') r.catch(e => fail(rec, 'start (async)', e)); }
     catch (e) { fail(rec, 'start', e); stop(rec, 'crashed while starting', 'error'); return false; }
     renderSoon(); return true;
   }
@@ -1153,11 +1558,13 @@
     const ctx = rec.ctx; rec.status = status; rec.stoppedReason = reason || '';
     if (ctx) {
       for (const f of ctx.unload) { try { f(); } catch (e) { rec.errors.push({ t: Date.now(), where: 'unload', msg: String(e && e.message || e) }); } }
+      try { CUI.dropListeners(rec); CUI.restoreOwner(rec); } catch {}
       for (const w of ctx.windows) { try { w.destroy(); } catch {} }
       for (const o of ctx.overlays) { try { o.destroy(); } catch {} }
       for (const off of ctx.shortcuts) { try { off(); } catch {} }
       for (const st of ctx.styles) st.remove();
       for (const id of ctx.timers) clearTimeout(id);
+      if (ctx.intervals) for (const id of ctx.intervals) clearInterval(id);
       for (const j of [...ctx.jobs]) j.abort('plugin ' + (reason || 'stopped'));
       for (const w of [...ctx.waits]) { try { w.cancel('plugin stopped'); } catch {} }
       try { hlClear(rec, null, true); } catch {} try { pickStop(rec, "unload", true); } catch {}
@@ -1166,6 +1573,7 @@
       ctx.subs.clear(); ctx.stateSubs.clear(); ctx.windows.clear(); ctx.overlays.clear(); ctx.shortcuts.clear(); ctx.unload = []; ctx.open = null;
     }
     rec.ctx = null; rec.hasOpen = false;
+    if (rec.preview && rec._onStatus) { try { rec._onStatus({ running: false, status, reason: rec.stoppedReason }); } catch {} }
     renderSoon();
   }
   async function setEnabled(id, on) {
@@ -1186,6 +1594,7 @@
     const old = reg.get(p.meta.id);
     if (old && old.builtin) throw new Error(`"${p.meta.id}" is the id of a built-in plugin; give your plugin another @id`);
     if (old) stop(old, 'replaced');
+    if (container && container.icon && !p.meta.icon) p.meta.icon = safeIcon(container.icon) || undefined;
     const rec = newRec(p.meta, { source: p.source, body: p.body, installedAt: Date.now(), file: filename || null, enabled: true });
     reg.set(rec.id, rec);
     await idb.put(storedOf(rec));
@@ -1242,6 +1651,13 @@
     try { for (const k of await idb.kvKeys(id + '\u0001')) await idb.kvDel(k); } catch {}
     toast(`${rec.meta.name} removed`); renderSoon(); return true;
   }
+  // A plugin has a window when it registered onOpen, owns a window, or its code creates one / registers onOpen.
+  function canOpen(rec) {
+    if (!rec) return false;
+    if (rec.hasOpen || (rec.ctx && rec.ctx.windows && rec.ctx.windows.size)) return true;
+    const src = String(rec.body || rec.source || '');
+    return /\bonOpen\s*\(/.test(src) || /\bui\s*\.\s*window\s*\(/.test(src);
+  }
   function invokeOpen(rec) {
     if (rec.ctx && typeof rec.ctx.open === 'function') { rec.ctx.open(); return true; }
     if (rec.ctx && rec.ctx.windows && rec.ctx.windows.size) {
@@ -1281,10 +1697,94 @@
     if (activated) startAll();
   })();
   let activated = false, started = false;
+  const PREVIEW_ID = '__studio_preview__';
+  function fmtPreviewArgs(args) {
+    return args.map(x => {
+      if (typeof x === 'string') return x;
+      if (x instanceof Error) return x.stack || x.message || String(x);
+      try { return JSON.stringify(x); } catch { return String(x); }
+    }).join(' ');
+  }
+  function capturePreviewGeom(rec) {
+    if (!rec || !rec.ctx || !rec.ctx.windows || !rec.ctx.windows.size) return null;
+    for (const w of rec.ctx.windows) {
+      try {
+        if (!w.isOpen || !w.el || w.poppedOut) continue;
+        const r = w.el.getBoundingClientRect();
+        const width = Math.round((r && r.width) || parseInt(w.el.style.width, 10) || 0);
+        const height = Math.round((r && r.height) || parseInt(w.el.style.height, 10) || 0);
+        const left = (r && r.width > 0) ? Math.round(r.left) : parseInt(w.el.style.left, 10);
+        const top = (r && r.height > 0) ? Math.round(r.top) : parseInt(w.el.style.top, 10);
+        if (width >= 200 && height >= 120) return { left, top, width, height };
+      } catch {}
+    }
+    return null;
+  }
+  function stopPreview() {
+    const rec = reg.get(PREVIEW_ID);
+    if (!rec) return false;
+    stop(rec, 'stopped');
+    reg.delete(PREVIEW_ID);
+    return true;
+  }
+  function previewStatus() {
+    const rec = reg.get(PREVIEW_ID);
+    return rec
+      ? { running: rec.status === 'running', status: rec.status, name: rec.meta.name, id: rec._origId || rec.id }
+      : { running: false, status: 'off', name: null, id: null };
+  }
+  function runPreview(source, opts = {}) {
+    const onLog = typeof opts.onLog === 'function' ? opts.onLog : null;
+    const onStatus = typeof opts.onStatus === 'function' ? opts.onStatus : null;
+    let srcText = String(source || '').replace(/^\uFEFF/, '');
+    if (!/^[ \t]*\/\/[ \t]*==HabboPlugin==[ \t]*\r?\n/m.test(srcText)) {
+      srcText = '// ==HabboPlugin==\n// @id studio-preview\n// @name Studio Preview\n// @version 0.1.0\n// @api ' + API_VERSION + '\n// ==/HabboPlugin==\n' + srcText;
+    }
+    let p;
+    try { p = parsePlugin(srcText); }
+    catch (e) {
+      const msg = e && e.message ? e.message : String(e);
+      if (onLog) { try { onLog('error', msg); } catch {} }
+      if (onStatus) { try { onStatus({ running: false, status: 'error', error: msg }); } catch {} }
+      return { ok: false, error: msg };
+    }
+    const prev = reg.get(PREVIEW_ID);
+    const savedGeom = capturePreviewGeom(prev);
+    if (prev) {
+      prev._onStatus = null;
+      stop(prev, 'reloaded');
+      reg.delete(PREVIEW_ID);
+    }
+    const pConsole = Object.freeze({
+      log: (...a) => { if (onLog) { try { onLog('log', fmtPreviewArgs(a)); } catch {} } console.debug('[studio]', ...a); },
+      info: (...a) => { if (onLog) { try { onLog('log', fmtPreviewArgs(a)); } catch {} } console.debug('[studio]', ...a); },
+      warn: (...a) => { if (onLog) { try { onLog('warn', fmtPreviewArgs(a)); } catch {} } console.warn('[studio]', ...a); },
+      error: (...a) => { if (onLog) { try { onLog('error', fmtPreviewArgs(a)); } catch {} } console.error('[studio]', ...a); },
+    });
+    const rec = newRec({ ...p.meta, id: PREVIEW_ID }, {
+      source: p.source, body: p.body, enabled: true, preview: true,
+      _onLog: onLog, _onStatus: onStatus, _console: pConsole, _restoreGeom: savedGeom, _origId: p.meta.id,
+    });
+    reg.set(PREVIEW_ID, rec);
+    activate();
+    const ok = start(rec);
+    if (!ok) {
+      const err = rec.errors.length ? rec.errors[rec.errors.length - 1].msg : 'Failed to start';
+      if (onStatus) { try { onStatus({ running: false, status: 'error', error: err }); } catch {} }
+      return { ok: false, error: err };
+    }
+    if (rec.ctx && typeof rec.ctx.open === 'function') {
+      try { rec.ctx.open(); } catch (e) { fail(rec, 'open', e); }
+    }
+    const running = rec.status === 'running';
+    if (onStatus) { try { onStatus({ running, status: rec.status, name: rec.meta.name, id: p.meta.id }); } catch {} }
+    return { ok: running, id: p.meta.id, name: rec.meta.name, status: rec.status };
+  }
+
   function startAll() {
     if (started || !ready.done) return; started = true;
     // Only background plugins auto-start when enabled. Session plugins start on Open.
-    const go = () => { for (const rec of reg.values()) if (rec.enabled && rec.status !== 'running' && isBackground(rec)) start(rec); renderSoon(); };
+    const go = () => { for (const rec of reg.values()) if (!rec.preview && rec.enabled && rec.status !== 'running' && isBackground(rec)) start(rec); renderSoon(); };
     if (document.documentElement) go(); else document.addEventListener('DOMContentLoaded', go, { once: true });
   }
   function activate() { if (activated) return; activated = true; startAll(); }
@@ -1324,24 +1824,138 @@
 .plw .plempty{color:var(--mut);padding:12px 4px}
 .plw .pldrop{position:absolute;inset:4px;border:2px dashed var(--acc);background:rgba(255,255,255,.85);display:none;align-items:center;justify-content:center;font-weight:700;color:var(--ink);z-index:2;text-align:center;padding:8px}
 .plw.dragging .pldrop{display:flex}.plw.dragging{outline:2px dashed var(--acc);outline-offset:-3px}
+.plw .plsend[hidden]{display:none!important}
 .plw .plsend{gap:4px 8px;padding:6px 8px;border-bottom:0;border-top:1px solid var(--line2);flex-shrink:0;overflow:visible;align-items:center}.plw .plsend .st{color:var(--mut);font-size:11px}.plw .plsend .sp{flex:1;min-width:0}.plw .plsend details{font-size:11px}.plw .plsend summary{cursor:pointer;color:var(--mut)}
 .plw .plsend details[open]{flex-basis:100%;order:9}.plw .plsend details label{display:inline-flex;gap:4px;align-items:center;margin:2px 8px 0 0}.plw .plsend input[type=number]{width:52px;flex-shrink:0}
 .plw .plupd{margin-left:4px;padding:0 4px;font-size:10px;color:#fff;background:var(--bad);border-radius:6px}
 .plw.store .pldrop{display:none!important}
+/* Installed: Habbicons-style banner + master / detail */
+.plw .plban{display:flex;align-items:center;gap:8px;flex:none;padding:6px 10px;background:#276484;border-bottom:2px solid #1b4a63;color:#fff}
+.plw .plban .plbico{flex:none;display:flex}
+.plw .plbtxt{display:flex;flex-direction:column;min-width:0;line-height:1.2}
+.plw .plbtxt b{font-size:13px;color:#fff}.plw .plbtxt span{font-size:10px;color:#d4e6f0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.plw .plban .sp{flex:1}
+.plw .plpill{display:flex;flex-direction:column;align-items:center;min-width:58px;padding:2px 8px;border:1px solid #173f55;border-radius:6px;background:#2f7597;color:#fff;line-height:1.15}
+.plw .plpill i{font-style:normal;font-size:9px;color:#d4e6f0}.plw .plpill b{font-size:12px}
+.plw .plsearch{width:110px;min-width:60px;height:20px;margin:0 4px 3px 0;align-self:center;flex:0 1 110px}
+.plw .pllist.plmd-on{padding:0;overflow:hidden;display:flex;flex-direction:column}
+.plw .plmd{display:flex;flex:1;min-height:0;gap:6px;padding:6px}
+.plw .plmd-empty{flex-direction:column;align-items:center;justify-content:center;gap:6px}
+.plw .plside{flex:0 0 185px;min-width:120px;overflow:auto;padding:4px;border:1px solid #b9b9b0;border-radius:6px;background:#c9c9c9;display:flex;flex-direction:column;gap:4px}
+.plw .plc{display:flex;align-items:center;gap:6px;padding:4px 6px;border:1px solid #bdb8aa;border-radius:6px;background:#f4efe3;cursor:pointer;min-width:0;flex:none}
+.plw .plc:hover{background:#faf6ec}
+.plw .plc.sel{background:#efd18b;border-color:#a88438}
+.plw .plc.off .plc-i{opacity:.55}
+.plw .plc-i,.pld-i{flex:none;display:flex}.plw .plc-i svg,.plw .pld-i svg{display:block}
+.plw .plc-t{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
+.plw .plc-n{display:flex;align-items:baseline;gap:4px;min-width:0}
+.plw .plc-name{font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;color:#1b1d1f}
+.plw .plc-v{font-size:9px;color:#5f5a4e;flex:none}
+.plw .plbar{display:block;height:7px;border:1px solid #2c3a26;border-radius:4px;background:#52626c;position:relative;overflow:hidden}
+.plw .plbar.on{background:#5ab846}
+.plw .plbar.err{background:#c0503a;border-color:#5a1e12}
+.plw .plbar.big{height:12px;flex:1;background:#52626c}
+.plw .plbar.big i{display:block;height:100%;background:#5ab846}
+.plw .pldetail{flex:1;min-width:0;overflow:auto;padding:6px;border:1px solid #d8cfb8;border-radius:6px;background:#f3ecdc;display:flex;flex-direction:column;gap:6px}
+.plw .pld{display:flex;flex-direction:column;gap:6px;min-width:0}
+.plw .pld-h{display:flex;align-items:center;gap:8px;padding:6px 8px;border:1px solid #cdbf9f;border-radius:6px;background:#e8dcc6;min-width:0}
+.plw .pld-i svg{width:36px;height:36px}
+.plw .pld-ht{flex:1;min-width:0}
+.plw .pld-t{display:flex;align-items:baseline;gap:6px;flex-wrap:wrap;min-width:0}
+.plw .pld-t .plname{font-size:13px;color:#1b1d1f}
+.plw .pld-b{display:flex;gap:4px;flex-wrap:wrap;margin-top:2px}
+.plw .pld-h .plbdg{background:rgba(255,255,255,.5);border-radius:3px}
+.plw .plpill2{flex:none;padding:1px 8px;border-radius:8px;border:1px solid #2c3a26;background:#5ab846;color:#fff;font-weight:700;font-size:10px}
+.plw .plpill2.off{background:#52626c;border-color:#2b363d}
+.plw .plpill2.err{background:#c0503a;border-color:#5a1e12}
+.plw .plpill2.run{background:#3fbf2c;border-color:#1f6a14}
+.plw .plpill2.idle{background:#4f8f86;border-color:#2c5f58}
+.plw .plpill2.upd{background:#d99a1e;border-color:#7a5312}
+.plw .pld-desc{padding:0 2px;overflow-wrap:anywhere;color:#2b2b28}
+.plw .pld-prog{display:flex;align-items:center;gap:8px;padding:0 2px}
+.plw .pld-ps{font-size:10px;color:#5f5a4e;flex:none}
+.plw .pld-a{padding:6px 8px;border:1px solid #cdbf9f;border-radius:6px;background:#e8dcc6}
+.plw .pld-a .placts{margin:0}
+.plw .pld-a .sp{flex:1}
+.plw button.plopen{background:linear-gradient(#4aa63a,#3d8c30);border:1px solid #1f4d18;color:#fff;font-weight:700;padding:1px 14px;min-height:22px;text-shadow:0 1px 0 rgba(0,0,0,.35)}
+.plw button.plopen:hover{filter:brightness(1.08)}
+.plw button.plopen:disabled{opacity:.5;filter:none}
+.plw .plsrc{font-size:11px;align-self:center}
+.plw .pld-info{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;padding:4px 8px;border:1px solid #d8cfb8;border-radius:6px;background:#faf6ec;font-size:11px}
+.plw .pld-k{color:#5f5a4e}.plw .pld-v{overflow-wrap:anywhere;min-width:0;color:#1b1d1f}
+.plw .pld .plerr{padding:4px 8px;border:1px solid #c0503a;border-radius:6px;background:#fbe9e4}
+/* Dark window style */
+.plw[data-win-style="dark"] .plban{background:#23272e;border-bottom-color:#101216}
+.plw[data-win-style="dark"] .plpill{background:#2f343c;border-color:#101216}
+.plw[data-win-style="dark"] .plside{background:#1c1f24;border-color:#3a3f47}
+.plw[data-win-style="dark"] .plc{background:#2a2e35;border-color:#3f454e}
+.plw[data-win-style="dark"] .plc:hover{background:#32373f}
+.plw[data-win-style="dark"] .plc.sel{background:#4a4430;border-color:#c9a24a}
+.plw[data-win-style="dark"] .plc-name{color:#ece9df}.plw[data-win-style="dark"] .plc-v{color:#a9a59b}
+.plw[data-win-style="dark"] .pldetail{background:#23211d;border-color:#3f3a30}
+.plw[data-win-style="dark"] .pld-h,.plw[data-win-style="dark"] .pld-a{background:#2a2e35;border-color:#43403a}
+.plw[data-win-style="dark"] .pld-t .plname,.plw[data-win-style="dark"] .pld-desc,.plw[data-win-style="dark"] .pld-v{color:#ece9df}
+.plw[data-win-style="dark"] .pld-h .plbdg{background:rgba(0,0,0,.3)}
+.plw[data-win-style="dark"] .pld-info{background:#1f2227;border-color:#3f3a30}
+.plw[data-win-style="dark"] .pld-k,.plw[data-win-style="dark"] .pld-ps{color:#a9a59b}
+.plw[data-win-style="dark"] .pld .plerr{background:#3a2420}
+/* v2: scrolling, buttons, status bars, icons */
+.plw .pllist.plmd-on > #plRows{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;overflow:hidden}
+.plw .pllist.plmd-on .plmd{flex:1 1 auto;min-height:0;overflow:hidden}
+.plw .plside,.plw .pldetail{min-height:0;overflow-y:auto;overflow-x:hidden}
+.plw.store .pllist{overflow-y:auto;overflow-x:hidden}
+.plw.store #plRows{min-height:0}
+.plw .plstat{display:block;box-sizing:border-box;height:8px;padding:0;border:1px solid #2c3a26;border-radius:4px;background:#52626c;position:relative;overflow:hidden;flex:none}
+.plw .plstat.on{background:#5ab846}
+.plw .plstat.err{background:#c0503a;border-color:#5a1e12}
+.plw .plstat.big{height:12px;flex:1 1 auto}
+.plw button.plopen,.plw button.plopen:hover,.plw button.plopen:active,.plw button.plopen:disabled{border-image:none!important;border-style:solid!important;border-width:1px!important;border-color:#1f4d18!important;border-radius:4px!important;background:#3d8c30!important;background-image:linear-gradient(#4aa63a,#3d8c30)!important;color:#fff!important;font-weight:700;padding:1px 14px;min-height:22px;text-shadow:0 1px 0 rgba(0,0,0,.45);box-shadow:inset 0 1px 0 rgba(255,255,255,.35),inset 0 -2px 0 rgba(0,0,0,.18)}
+.plw button.plopen:hover{filter:brightness(1.08)}
+.plw button.plopen:disabled{opacity:.55;filter:grayscale(.4);color:#eef5ea!important}
+.plw .plpill2{color:#fff}
+.plw .plic{position:relative;display:inline-flex;align-items:center;justify-content:center;width:var(--s,32px);height:var(--s,32px);flex:none}
+.plw .plic .plic-img,.sto .plic .plic-img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;image-rendering:pixelated;image-rendering:crisp-edges}
+.plw .plic-l,.sto .plic-l{display:flex;align-items:center;justify-content:center;width:100%;height:100%;box-sizing:border-box;border:1px solid #1d1d1d;border-radius:4px;background:var(--t,#4f86a8);background-image:linear-gradient(rgba(255,255,255,.38),rgba(255,255,255,.06) 48%,rgba(0,0,0,.12) 52%,rgba(0,0,0,.22));box-shadow:inset 1px 1px 0 rgba(255,255,255,.55),inset -1px -1px 0 rgba(0,0,0,.3);color:#fff;font-weight:700;line-height:1;text-shadow:0 1px 0 rgba(0,0,0,.55),1px 0 0 rgba(0,0,0,.25);font-family:HabboVolter,Ubuntu,Verdana,sans-serif;-webkit-font-smoothing:none}
+.plw[data-win-style="dark"] .plic-l{border-color:#0b0b0b;filter:brightness(.9)}
+/* v3: sharp icons (native 1:1 when it fits, smooth downscale only when larger than the box) + compact status tags */
+.plw .plic .plic-img,.sto .plic .plic-img{position:static;inset:auto;width:auto;height:auto;max-width:100%;max-height:100%;object-fit:contain;image-rendering:pixelated;image-rendering:crisp-edges;flex:none}
+.plw .plic .plic-img.plic-down,.sto .plic .plic-img.plic-down{image-rendering:auto}
+.plw .plic:has(> img.plic-img) > .plic-l{display:none}
+.sto .plic:has(> img.plic-img) > .plic-l{display:none}
+.plw .plc-i .plic{--s:40px!important}
+.plw .pld-i .plic{--s:52px!important}
+.plw .pltag{display:inline-flex;align-items:center;gap:4px;align-self:flex-start;height:13px;padding:0 6px 0 4px;border:1px solid #2f6b24;border-radius:7px;background:#e3f2dc;color:#2a5a1f;font-size:9px;font-weight:700;line-height:11px;white-space:nowrap}
+.plw .pltag i{width:6px;height:6px;border-radius:50%;background:#5ab846;border:1px solid #2c6b20;box-sizing:border-box}
+.plw .pltag.run i{background:#3fd12a;border-color:#1f7a14;box-shadow:0 0 0 2px rgba(63,209,42,.35)}
+.plw .pltag.idle{border-color:#4f8f86;background:#e2f1ef;color:#2c5f58}
+.plw .pltag.idle i{background:transparent;border:2px solid #3f9a8c}
+.plw .pltag.off{border-color:#8c979d;background:#e6e8e8;color:#4d5960}
+.plw .pltag.off i{background:#8c979d;border-color:#5b666c}
+.plw .pltag.err{border-color:#8a3322;background:#f8dfd9;color:#8a2f1d}
+.plw .pltag.err i{background:#c0503a;border-color:#7a2a1a}
+.plw[data-win-style="dark"] .pltag{background:#23301f;border-color:#4f8f3f;color:#a9e29a}
+.plw[data-win-style="dark"] .pltag.off{background:#2a2d31;border-color:#5b636b;color:#b3b8bd}
+.plw[data-win-style="dark"] .pltag.err{background:#3a2420;border-color:#b0553f;color:#f0a08e}
+.plw[data-win-style="dark"] .pltag.run i{background:#5cf04a;border-color:#2a9a1c;box-shadow:0 0 0 2px rgba(92,240,74,.3)}
+.plw[data-win-style="dark"] .pltag.idle{background:#1f2d2c;border-color:#4f8f86;color:#9fd6cd}
+.plw[data-win-style="dark"] .pltag.idle i{background:transparent;border-color:#5fb8aa}
 `;
   function ensureWin() {
     if (win) return win;
     const h = host(); if (!h) return null;
     if (!h.root.getElementById('hkPlugCss')) { const st = document.createElement('style'); st.id = 'hkPlugCss'; st.textContent = CSS; h.root.appendChild(st); }
-    win = h.makeWindow({ title: 'Plugins', key: 'plugins', width: 440, height: 420, minWidth: 260, minHeight: 200, cls: 'plw', popOut: false });
+    win = h.makeWindow({ title: 'Plugins', key: 'plugins', width: 640, height: 460, minWidth: 420, minHeight: 260, cls: 'plw', popOut: false });
     win.el.id = 'plwin';
-    win.body.innerHTML = `<div class="pltabs"><span class="pltab sel" data-tab="installed">Installed</span><span class="pltab" data-tab="store">Store<b class="plupd" hidden></b></span><span class="sp"></span><button type="button" id="plImport" class="go" title="Choose a .js, .habplugin or .hook file, or drop one on this window">Import plugin</button><input type="file" id="plFile" accept=".js,.habplugin,.hook,text/javascript" hidden></div>
+    win.body.innerHTML = `<div class="plban"><span class="plbico plic" style="--s:48px" data-hab="habbo-window-manager-com/icons_toolbar_inventory_normal">${BANNER_ICON}</span><div class="plbtxt"><b>Plugins</b><span>Installed tools &amp; add-ons</span></div><span class="sp"></span><span class="plpill"><i>Installed</i><b id="plNInst">0</b></span><span class="plpill"><i>Enabled</i><b id="plNAct">0</b></span></div>
+      <div class="pltabs"><span class="pltab sel" data-tab="installed">Installed</span><span class="pltab" data-tab="store">Store<b class="plupd" hidden></b></span><span class="sp"></span><input type="search" id="plSearch" class="plsearch" placeholder="Search"><button type="button" id="plImport" class="go" title="Choose a .js, .habplugin or .hook file, or drop one on this window">+ Import</button><input type="file" id="plFile" accept=".js,.habplugin,.hook,text/javascript" hidden></div>
       <div class="plmsg" id="plMsg" hidden></div>
       <div class="pllist" id="plList"><div class="pldrop">Drop to install the plugin</div><div id="plRows"></div></div>
       <div class="plbar plsend" id="plSend"><span class="st"></span><span class="sp"></span><details><summary title="Rate limits for plugin sending">Limits</summary><label>Per plugin/s <input type="number" min="1" max="50" data-l="perPlugin"></label><label>Burst <input type="number" min="1" max="50" data-l="burst"></label><label>All plugins/s <input type="number" min="1" max="50" data-l="global"></label><label>Min gap ms <input type="number" min="0" max="2000" data-l="floorMs"></label></details><button type="button" class="danger" data-a="stop" title="Stop all plugin sending (:hookstop)">Stop all</button><button type="button" data-a="resume" hidden>Resume</button></div>`;
+    fillIcons(win.body);
     renderMsg();
     const $ = sel => win.body.querySelector(sel);
     $('#plImport').onclick = () => $('#plFile').click();
+    $('#plSearch').oninput = ev => { plQuery = ev.target.value; render(); };
     $('#plSend').addEventListener('click', ev => { const b = ev.target.closest('button[data-a]'); if (!b) return; if (b.dataset.a === 'stop') { abortAll('stopped by you', true); hostNotice('warn', 'Plugins', 'Sending stopped (Resume on the Stop chip)', 'stop:' + Date.now()); } else resume(); render(); });
     $('#plSend').addEventListener('change', ev => { const i = ev.target.closest('input[data-l]'); if (i) setLimits({ [i.dataset.l]: i.value }); });
     $('#plFile').onchange = async ev => { const f = ev.target.files[0]; ev.target.value = ''; try { await importFile(f); } catch {} render(); };
@@ -1358,9 +1972,14 @@
       render();
     });
     $('#plRows').addEventListener('click', async ev => {
-      const b = ev.target.closest('[data-act]'); if (!b || b.dataset.act === 'toggle') return;
-      const id = b.closest('[data-id]').dataset.id, act = b.dataset.act;
-      if (act === 'open') { if (!open(id)) toast('This plugin has no window to open'); }
+      const b = ev.target.closest('[data-act]');
+      if (!b) { const c = ev.target.closest('[data-sel]'); if (c) { selId = c.dataset.sel; render(); } return; }
+      if (b.dataset.act === 'toggle') return;
+      const row = b.closest('[data-id]'), id = row ? row.dataset.id : null, act = b.dataset.act;
+      if (act === 'src') return;
+      if (act === 'gostore') { tab = 'store'; render(); }
+      else if (act === 'update') { const se = storeEntry(id); if (se) Promise.resolve(globalThis.__habboStore.install(se.e)).catch(() => {}).then(() => render()); }
+      else if (act === 'open') { if (!open(id)) toast('This plugin has no window to open'); }
       else if (act === 'remove') { try { await remove(id); } catch (e) { toast(e.message); } }
       else if (act === 'retry') { await setEnabled(id, true); const r = reg.get(id); if (r && !isBackground(r)) open(id); }
       render();
@@ -1374,19 +1993,220 @@
     win.onResize = null;
     return win;
   }
+  // ---------- plugin icons: custom icon > mapped Habbo bitmap (cut from the client's .hab bundles at runtime) > letter button ----------
+  const ICON_MAX = 64 * 1024;
+  function safeIcon(v) {
+    v = String(v || '').trim(); if (!v) return null;
+    const d = /^data:image\/(png|jpeg|jpg|webp|gif|svg\+xml)[;,]/i.exec(v);
+    if (d) { const b64 = /;base64,/i.test(v); const n = b64 ? Math.floor((v.length - v.indexOf(',') - 1) * 3 / 4) : v.length; return n <= ICON_MAX && v.length <= ICON_MAX * 1.4 + 64 ? v : null; }
+    if (/^https:\/\/[^\s"'<>\\]+$/i.test(v) && v.length <= 2048) return v;
+    return null;
+  }
+  const HAB_ICONS = {
+    buildtools: ['habbo-window-manager-com', 'icons_toolbar_builder_normal'],
+    chatlog: ['habbo-friend-bar-com', 'icon_messenger_png'],
+    floortools: ['habbo-window-manager-com', 'floor_plan_editor_logo'],
+    presets: ['habbo-window-manager-com', 'bottom_bar_wired_menu'],
+    'click-tool': ['habbo-window-manager-com', 'habbo_cursor_link_png'],
+    clicktool: ['habbo-window-manager-com', 'habbo_cursor_link_png'],
+    'plant-manager': ['habbo-window-manager-com', 'reward_track_tasks_habboween2026_plant_mnstr'],
+    plantmanager: ['habbo-window-manager-com', 'reward_track_tasks_habboween2026_plant_mnstr'],
+    'visited-room-tracker': ['habbo-room-object-visualization-lib', 'variablefx_icon_eye'],
+    visitedroomtracker: ['habbo-room-object-visualization-lib', 'variablefx_icon_eye'],
+    'visited-rooms': ['habbo-room-object-visualization-lib', 'variablefx_icon_eye'],
+    'event-sender': ['habbo-friend-list-com', 'room_invite_png'],
+    eventsender: ['habbo-friend-list-com', 'room_invite_png'],
+    'user-adder': ['habbo-window-manager-com', 'friend_bar_all_friends'],
+    useradder: ['habbo-window-manager-com', 'friend_bar_all_friends'],
+    'furni-search': ['habbo-window-manager-com', 'bottom_bar_shop'],
+    furnisearch: ['habbo-window-manager-com', 'bottom_bar_shop'],
+    'furni-finder': ['habbo-window-manager-com', 'bottom_bar_shop'],
+    furnifinder: ['habbo-window-manager-com', 'bottom_bar_shop'],
+  };
+  // Furni icons straight from Habbo's furni image server (loaded at runtime, kept in memory only).
+  const FURNI_ICONS = { 'stack-dropper': 'tile_stackmagic', stackdropper: 'tile_stackmagic' };
+  const furniImgs = new Map();
+  function furniIcon(cls) {
+    if (furniImgs.has(cls)) return furniImgs.get(cls);
+    const p = (async () => {
+      let rev = 70084;
+      try { const A = globalThis.__habboHabAssets; if (A && A.ensureFurnidata) { await A.ensureFurnidata(); const pk = A.furniPack ? await A.furniPack(cls) : null; if (pk && pk.revision) rev = pk.revision; } } catch {}
+      const res = await fetch('https://images.habbo.com/dcr/hof_furni/' + rev + '/' + cls + '_icon.png', { cache: 'force-cache', credentials: 'omit' }); if (!res.ok) throw new Error('HTTP ' + res.status);
+      const bmp = await createImageBitmap(await res.blob());
+      const c = document.createElement('canvas'); c.width = bmp.width; c.height = bmp.height;
+      c.getContext('2d').drawImage(bmp, 0, 0);
+      return c.toDataURL('image/png');
+    })().catch(() => null);
+    furniImgs.set(cls, p);
+    return p;
+  }
+  const habBundles = new Map(), habImgs = new Map();
+  function habBundleUrl(bundle) {
+    const H = globalThis.__habboHook || {};
+    const base = H.themeHabUrl || (H.launcherUrl ? new URL('../generated/habbo-window-manager-com.hab', H.launcherUrl).toString() : null);
+    return base ? base.replace(/[^\/]*$/, bundle + '.hab') : null;
+  }
+  function habBitmap(bundle, sym) {
+    const key = bundle + '/' + sym;
+    if (habImgs.has(key)) return habImgs.get(key);
+    const p = (async () => {
+      const HAB = globalThis.__habboHab; if (!HAB) throw new Error('no hab reader');
+      if (!habBundles.has(bundle)) habBundles.set(bundle, (async () => {
+        const url = habBundleUrl(bundle); if (!url) throw new Error('client asset address unknown');
+        const res = await fetch(url, { cache: 'force-cache', credentials: 'omit' }); if (!res.ok) throw new Error('HTTP ' + res.status);
+        return HAB.read(new Uint8Array(await res.arrayBuffer()));
+      })().catch(e => { habBundles.delete(bundle); throw e; }));
+      const hab = await habBundles.get(bundle);
+      const f = hab.files.get(sym); if (!f) throw new Error('missing ' + key);
+      const bytes = await HAB.ensure(f);
+      const bmp = await createImageBitmap(new Blob([bytes], { type: 'image/png' }));
+      const c = document.createElement('canvas'); c.width = bmp.width; c.height = bmp.height;
+      c.getContext('2d').drawImage(bmp, 0, 0);
+      return c.toDataURL('image/png');
+    })().catch(() => null);
+    habImgs.set(key, p);
+    return p;
+  }
+  const LETTER_TINTS = ['#4f86a8', '#5a9a45', '#c08a2e', '#a8574a', '#7a6aa8', '#3f8f8a', '#b0668a', '#6f7f3f'];
+  function letterIcon(name, size) {
+    const ch = (String(name || '?').trim().match(/[\p{L}\p{N}]/u) || ['?'])[0].toUpperCase();
+    const tint = LETTER_TINTS[(ch.codePointAt(0) || 0) % LETTER_TINTS.length];
+    return '<span class="plic-l" style="--t:' + tint + ';font-size:' + Math.round(size * 0.56) + 'px">' + esc(ch) + '</span>';
+  }
+  // opts: { id, name, icon (custom), size }
+  function iconHtml(o) {
+    const size = o.size || 32, id = String(o.id || '').toLowerCase();
+    const custom = safeIcon(o.icon);
+    let inner = letterIcon(o.name || id, size), attr = '';
+    if (custom) inner += '<img class="plic-img" src="' + esc(custom) + '" alt="" draggable="false">';
+    else if (FURNI_ICONS[id]) { const k = FURNI_ICONS[id]; const got = furniImgs.get(k); attr = ' data-furni="' + k + '"'; if (got && got.url) inner += '<img class="plic-img" src="' + got.url + '" alt="" draggable="false">'; }
+    else if (HAB_ICONS[id]) { const [b, s] = HAB_ICONS[id]; const k = b + '/' + s; const got = habImgs.get(k); attr = ' data-hab="' + k + '"'; if (got && got.url) inner += '<img class="plic-img" src="' + got.url + '" alt="" draggable="false">'; }
+    return '<span class="plic" style="--s:' + size + 'px"' + attr + '>' + inner + '</span>';
+  }
+  function fitIcon(img) { const box = img.parentElement; if (!box) return; const bw = box.clientWidth || 40, bh = box.clientHeight || 40; img.classList.toggle('plic-down', img.naturalWidth > bw || img.naturalHeight > bh); }
+  function watchIcon(im) { const fit = () => fitIcon(im); if (im.complete && im.naturalWidth) fit(); else im.addEventListener('load', fit); }
+  function putIcon(y, url) { const im = document.createElement('img'); im.className = 'plic-img'; im.alt = ''; im.draggable = false; im.dataset.w = '1'; im.addEventListener('error', () => im.remove()); watchIcon(im); im.src = url; y.appendChild(im); }
+  // Swap in Habbo bitmaps once loaded (non-blocking); re-renders use the cached data URL directly.
+  function fillIcons(scope) {
+    if (!scope) return;
+    for (const img of scope.querySelectorAll('img.plic-img:not([data-w])')) { img.dataset.w = '1'; watchIcon(img); const drop = () => img.remove(); img.addEventListener('error', drop); }
+    for (const el of scope.querySelectorAll('.plic[data-hab]')) {
+      if (el.querySelector('img.plic-img')) continue;
+      const k = el.dataset.hab, [b, s] = k.split('/');
+      const p = habBitmap(b, s);
+      if (el.dataset.habAlt) { const [b2, s2] = el.dataset.habAlt.split('/'); p.then(u => u || habBitmap(b2, s2)).then(u => { if (u && el.isConnected && !el.querySelector('img.plic-img')) putIcon(el, u); }); }
+      p.then(url => { p.url = url || ''; if (!url) return;
+        for (const y of (scope.getRootNode ? scope.getRootNode() : scope).querySelectorAll('.plic[data-hab="' + k + '"]')) if (!y.querySelector('img.plic-img')) { const im = document.createElement('img'); im.className = 'plic-img'; im.alt = ''; im.draggable = false; im.dataset.w = '1'; im.addEventListener('error', () => im.remove()); watchIcon(im); im.src = url; y.appendChild(im); }
+      });
+    }
+    for (const el of scope.querySelectorAll('.plic[data-furni]')) {
+      if (el.querySelector('img.plic-img')) continue;
+      const k = el.dataset.furni, p = furniIcon(k);
+      p.then(url => { p.url = url || ''; if (!url) return;
+        for (const y of (scope.getRootNode ? scope.getRootNode() : scope).querySelectorAll('.plic[data-furni="' + k + '"]')) if (!y.querySelector('img.plic-img')) putIcon(y, url);
+      });
+    }
+  }
+  globalThis.__habboPluginIcons = { iconHtml, fillIcons, safeIcon, habBitmap, furniIcon, map: HAB_ICONS };
+
+  // ---------- Installed: Habbicons-style master / detail ----------
+  let selId = null, plQuery = '';
+  const plSvg = (inner, fill) => '<svg viewBox="0 0 16 16" width="28" height="28" shape-rendering="crispEdges" aria-hidden="true">' + inner.replace(/F/g, fill) + '</svg>';
+  const PL_ICONS = {
+    tools: '<path d="M10 1h3l2 2v3l-2-1-2 2 5 5-2 2-5-5-2 2 1 2H5L3 11V8l4-4-1-2z" fill="F"/><path d="M2 14l3-3 1 1-3 3z" fill="F"/>',
+    camera: '<path d="M1 4h4l1-2h4l1 2h4v10H1z" fill="F"/><rect x="5" y="6" width="6" height="6" fill="#fff"/><rect x="6" y="7" width="4" height="4" fill="F"/>',
+    eye: '<path d="M1 8c2-4 5-5 7-5s5 1 7 5c-2 4-5 5-7 5s-5-1-7-5z" fill="F"/><rect x="6" y="6" width="4" height="4" fill="#fff"/><rect x="7" y="7" width="2" height="2" fill="F"/>',
+    tv: '<rect x="1" y="3" width="14" height="10" fill="F"/><rect x="3" y="5" width="7" height="6" fill="#fff"/><rect x="11" y="5" width="2" height="2" fill="#fff"/><rect x="11" y="9" width="2" height="2" fill="#fff"/>',
+    palette: '<path d="M8 1a7 7 0 1 0 0 14c2 0 1-2 2-3s4 1 5-2A7 7 0 0 0 8 1z" fill="F"/><rect x="4" y="4" width="2" height="2" fill="#fff"/><rect x="8" y="3" width="2" height="2" fill="#fff"/><rect x="3" y="8" width="2" height="2" fill="#fff"/>',
+    box: '<path d="M8 1l7 3v8l-7 3-7-3V4z" fill="F"/><path d="M8 1l7 3-7 3-7-3z" fill="#fff" fill-opacity=".45"/><path d="M7 7h2v8H7z" fill="#fff" fill-opacity=".3"/>',
+    chat: '<path d="M1 2h14v9H7l-4 3v-3H1z" fill="F"/><rect x="4" y="5" width="8" height="1" fill="#fff"/><rect x="4" y="7" width="6" height="1" fill="#fff"/>',
+    user: '<rect x="5" y="1" width="6" height="6" fill="F"/><path d="M2 15v-3c0-2 3-3 6-3s6 1 6 3v3z" fill="F"/>',
+    room: '<path d="M2 6l6-4 6 4v8H2z" fill="F"/><rect x="6" y="9" width="4" height="5" fill="#fff"/>',
+    send: '<path d="M1 8l14-6-4 13-3-5z" fill="F"/>',
+    puzzle: '<path d="M2 3h4a2 2 0 1 1 4 0h4v4a2 2 0 1 0 0 4v4H2v-4a2 2 0 1 0 0-4z" fill="F"/>',
+  };
+  const PL_ICON_COLORS = { tools: '#6b7a86', camera: '#3f7fa6', eye: '#4a8f3c', tv: '#7a4fa3', palette: '#c0642c', box: '#a8752c', chat: '#2f7f8f', user: '#b0557a', room: '#5b6fb0', send: '#3d8c30', puzzle: '#6f6a5e' };
+  function pluginIcon(r) {
+    const s = (r.id + ' ' + (r.meta.name || '')).toLowerCase();
+    const k = /tool|build|floor|annot|hook-tools/.test(s) ? 'tools' : /camera|shot|screen|photo/.test(s) ? 'camera' : /radar|track|visit|eye|watch/.test(s) ? 'eye'
+      : /doom|tv|game|ception/.test(s) ? 'tv' : /kit|theme|style|preset|palette|colou?r/.test(s) ? 'palette' : /furni|plant|stack|package|inventory|box/.test(s) ? 'box'
+      : /chat|log/.test(s) ? 'chat' : /user|friend|adder/.test(s) ? 'user' : /room|click/.test(s) ? 'room' : /send|sender|event|packet/.test(s) ? 'send' : 'puzzle';
+    return plSvg(PL_ICONS[k], PL_ICON_COLORS[k]);
+  }
+  const BANNER_ICON = '<svg viewBox="0 0 32 32" width="34" height="34" shape-rendering="crispEdges" aria-hidden="true"><path d="M16 2l13 6v16l-13 6-13-6V8z" fill="#f2c14e" stroke="#7a5312" stroke-width="1.5"/><path d="M16 2l13 6-13 6-13-6z" fill="#ffe08a"/><path d="M16 14v16" stroke="#7a5312"/><path d="M12 5l13 6v4l-13-6z" fill="#ffffff" fill-opacity=".35"/></svg>';
+  function storeEntry(id) {
+    try { const S = globalThis.__habboStore, reg = S && S.state && S.state.reg; const e = reg && reg.plugins.find(p => p.id === id); return e ? { e, kind: S.stateOf(e).kind } : null; } catch { return null; }
+  }
+  const isActive = r => r.enabled && r.status === 'running';
+  function iconOf(r) {
+    if (r.meta && r.meta.icon) return r.meta.icon;
+    try { const S = globalThis.__habboStore, reg = S && S.state && S.state.reg; const e = reg && reg.plugins.find(p => p.id === r.id); return e && e.icon || null; } catch { return null; }
+  }
+  function installedHtml() {
+    const all = [...reg.values()].filter(r => !r.preview).sort((a, b) => (b.builtin - a.builtin) || a.meta.name.localeCompare(b.meta.name));
+    const q = plQuery.trim().toLowerCase();
+    const recs = q ? all.filter(r => (r.meta.name + ' ' + r.id + ' ' + (r.meta.author || '') + ' ' + (r.meta.description || '')).toLowerCase().includes(q)) : all;
+    if (!all.length) return '<div class="plmd plmd-empty"><div class="plempty">No plugins installed.</div><button type="button" data-act="gostore" class="go">Store</button></div>';
+    if (!recs.some(r => r.id === selId)) selId = (recs[0] || all[0]).id;
+    const fmt = t => { const h = host(); return h ? h.fmtTime(t) : new Date(t).toLocaleTimeString(); };
+    const cards = recs.map(r => '<div class="plc' + (r.id === selId ? ' sel' : '') + (r.enabled ? '' : ' off') + '" data-id="' + esc(r.id) + '" data-sel="' + esc(r.id) + '" title="' + esc(r.meta.name) + '">' +
+      '<span class="plc-i">' + iconHtml({ id: r.id, name: r.meta.name, icon: iconOf(r), size: 40 }) + '</span><span class="plc-t"><span class="plc-n"><span class="plc-name">' + esc(r.meta.name) + '</span><span class="plc-v">v' + esc(r.meta.version) + '</span></span>' +
+      (st => '<span class="pltag ' + st[1] + '"><i></i>' + st[0] + '</span>')(r.status === 'error' && r.enabled ? ['Error', 'err'] : !r.enabled ? ['Off', 'off'] : r.status === 'running' ? ['Running', 'run'] : ['Enabled', 'idle']) + '</span></div>').join('') || '<div class="plempty">No matches.</div>';
+    const r = reg.get(selId);
+    let detail = '';
+    if (r) {
+      const se = r.builtin ? null : storeEntry(r.id);
+      const upd = se && se.kind === 'update';
+      const state = r.status === 'error' && r.enabled ? ['Error', 'err'] : !r.enabled ? ['Disabled', 'off'] : upd ? ['Update available', 'upd'] : r.status === 'running' ? ['Running', 'run'] : ['Enabled', 'idle'];
+      const last = r.errors[r.errors.length - 1];
+      const openTip = isBackground(r) ? "Open this plugin's window" : 'Open and start this plugin (closes = stops)';
+      const perms = (r.meta.permissions || []).slice();
+      const info = [['ID', r.id], ['File', r.file || (r.builtin ? 'Built-in' : '—')], ['Runs', isBackground(r) ? 'Background' : 'While open'], ['Permissions', perms.length ? perms.join(', ') : 'None']];
+      if (r.meta.sends && r.meta.sends.length) info.push(['Sends', r.meta.sends.join(', ')]);
+      if (r.installedAt && !r.builtin) info.push(['Installed', new Date(r.installedAt).toLocaleDateString()]);
+      detail = '<div class="pld" data-id="' + esc(r.id) + '">' +
+        '<div class="pld-h"><span class="pld-i">' + iconHtml({ id: r.id, name: r.meta.name, icon: iconOf(r), size: 52 }) + '</span><div class="pld-ht"><div class="pld-t"><span class="plname">' + esc(r.meta.name) + '</span><span class="plver">v' + esc(r.meta.version) + '</span><span class="plauth">by ' + esc(r.meta.author) + '</span></div>' +
+        '<div class="pld-b"><span class="plbdg">API ' + esc(r.meta.api || 1) + '</span>' + (r.builtin ? '<span class="plbdg">built-in</span>' : '') + (r.meta.background ? '<span class="plbdg" title="Runs while Enabled, even with its window closed">background</span>' : '') + '</div></div>' +
+        '<span class="plpill2 ' + state[1] + '">' + state[0] + '</span></div>' +
+        (r.meta.description ? '<div class="pld-desc">' + esc(r.meta.description) + '</div>' : '') +
+        '<div class="pld-a"><div class="placts">' +
+          (canOpen(r) ? '<button type="button" class="plopen" data-act="open"' + (r.enabled ? '' : ' disabled') + ' title="' + esc(r.enabled ? openTip : 'Enable the plugin to open it') + '">Open</button>' : '') +
+          '<span class="sp"></span><label class="mtd"><input type="checkbox" data-act="toggle"' + (r.enabled ? ' checked' : '') + '>Enabled</label>' +
+          (wantsSend(r) ? '<label class="mtd" title="' + esc(sendTitle(r)) + '"><input type="checkbox" data-act="send"' + (grants[r.id] && grants[r.id].send ? ' checked' : '') + '>Can send</label>' + (r.sent ? '<span class="plver" title="Packets sent this session">' + r.sent + ' sent</span>' : '') : '') +
+          (r.status === 'error' && r.enabled ? '<button type="button" data-act="retry">Retry</button>' : '') +
+          (upd ? '<button type="button" class="go" data-act="update" title="' + esc('Update to ' + se.e.version) + '">Update</button>' : '') +
+          (se && se.e.source ? '<a class="plsrc" href="' + esc(se.e.source) + '" target="_blank" rel="noopener noreferrer" data-act="src" title="' + esc(se.e.source) + '">Source</a>' : '') +
+          (r.builtin ? '' : '<button type="button" data-act="remove" class="danger">Remove</button>') +
+        '</div></div>' +
+        (last ? '<div class="plerr" title="' + esc(last.stack || '') + '">' + r.errorCount + ' error' + (r.errorCount === 1 ? '' : 's') + ' · last at ' + esc(fmt(last.t)) + ' in ' + esc(last.where) + ': ' + esc(last.msg) + (r.stoppedReason && r.status === 'error' ? ' (' + esc(r.stoppedReason) + ')' : '') + '</div>' : '') +
+        '<div class="pld-info">' + info.map(([k, v]) => '<span class="pld-k">' + esc(k) + '</span><span class="pld-v">' + esc(v) + '</span>').join('') + '</div>' +
+        (r.log.length ? '<details class="pllog"><summary>Log (' + r.log.length + ')</summary><div>' + r.log.slice(-20).map(l => esc(fmt(l.t) + '  ' + l.line)).join('\n') + '</div></details>' : '') +
+      '</div>';
+    }
+    return '<div class="plmd"><div class="plside">' + cards + '</div><div class="pldetail">' + detail + '</div></div>';
+  }
+
   const wantsSend = r => (r.meta.permissions || []).includes('send') || !!grants[r.id];
   const sendTitle = r => 'Lets this plugin send packets to the hotel' + (r.meta.sends && r.meta.sends.length ? ': ' + r.meta.sends.join(', ') : ' (any packet)');
   function render() {
     if (!win) return;
     const sb = win.body.querySelector('#plSend');
-    if (sb) { sb.querySelector('[data-a=stop]').hidden = stopped || !jobs.size; sb.querySelector('[data-a=resume]').hidden = !stopped; sb.querySelector('.st').textContent = stopped ? 'Sending stopped' : jobs.size ? jobs.size + ' running' : ''; for (const i of sb.querySelectorAll('input[data-l]')) if (document.activeElement !== i) i.value = limits[i.dataset.l]; }
+    if (sb) { sb.querySelector('[data-a=stop]').hidden = stopped || !jobs.size; sb.querySelector('[data-a=resume]').hidden = !stopped; sb.hidden = !(stopped || jobs.size); sb.querySelector('.st').textContent = stopped ? 'Sending stopped' : jobs.size ? jobs.size + ' running' : ''; for (const i of sb.querySelectorAll('input[data-l]')) if (document.activeElement !== i) i.value = limits[i.dataset.l]; }
     for (const t of win.body.querySelectorAll('.pltab')) t.classList.toggle('sel', t.dataset.tab === tab);
     const rows = win.body.querySelector('#plRows');
     win.el.classList.toggle('store', tab === 'store');
     const upd = win.body.querySelector('.plupd'), n = storeView && storeView.updates ? storeView.updates() : 0;
     if (upd) { upd.hidden = !n; upd.textContent = n ? String(n) : ''; }
-    if (tab === 'store') { if (storeView) storeView(rows); else rows.innerHTML = '<div class="plempty">Store unavailable.</div>'; return; }
-    const recs = [...reg.values()].sort((a, b) => (b.builtin - a.builtin) || a.meta.name.localeCompare(b.meta.name));
+    const allRecs = [...reg.values()].filter(r => !r.preview);
+    const ni = win.body.querySelector('#plNInst'), na = win.body.querySelector('#plNAct');
+    if (ni) ni.textContent = String(allRecs.length);
+    if (na) na.textContent = String(allRecs.filter(r => r.enabled).length);
+    const qs = win.body.querySelector('#plSearch'); if (qs) qs.hidden = tab === 'store';
+    try { win.el.dataset.winStyle = (JSON.parse(localStorage.getItem('habboHook.settings') || '{}') || {}).windowStyle || 'default'; } catch { win.el.dataset.winStyle = 'default'; }
+    const listEl = win.body.querySelector('#plList'); if (listEl) listEl.classList.toggle('plmd-on', tab !== 'store');
+    if (tab === 'store') { if (storeView) storeView(rows); else rows.innerHTML = '<div class="plempty">Store unavailable.</div>'; fillIcons(rows); return; }
+    rows.innerHTML = installedHtml(); fillIcons(rows); return;
+    const recs = [...reg.values()].filter(r => !r.preview).sort((a, b) => (b.builtin - a.builtin) || a.meta.name.localeCompare(b.meta.name));
     if (!recs.length) { rows.innerHTML = '<div class="plempty">No plugins yet.</div>'; return; }
     const fmt = t => { const h = host(); return h ? h.fmtTime(t) : new Date(t).toLocaleTimeString(); };
     rows.innerHTML = recs.map(r => {
@@ -1400,7 +2220,7 @@
         ${r.log.length ? `<details class="pllog"><summary>Log (${r.log.length})</summary><div>${r.log.slice(-20).map(l => esc(fmt(l.t) + '  ' + l.line)).join('\n')}</div></details>` : ''}
         <div class="placts"><label class="mtd"><input type="checkbox" data-act="toggle"${r.enabled ? ' checked' : ''}>Enabled</label>${wantsSend(r) ? `<label class="mtd" title="${esc(sendTitle(r))}"><input type="checkbox" data-act="send"${grants[r.id] && grants[r.id].send ? ' checked' : ''}>Can send</label>${r.sent ? `<span class="plver" title="Packets sent this session">${r.sent} sent</span>` : ''}` : ''}<span class="sp"></span>
           ${r.status === 'error' && r.enabled ? '<button type="button" data-act="retry">Retry</button>' : ''}
-          <button type="button" data-act="open"${r.enabled ? '' : ' disabled'} title="${esc(openTip)}">Open</button>
+          ${canOpen(r) ? `<button type="button" data-act="open"${r.enabled ? '' : ' disabled'} title="${esc(r.enabled ? openTip : 'Enable the plugin to open it')}">Open</button>` : ''}
           ${r.builtin ? '' : '<button type="button" data-act="remove" class="danger">Remove</button>'}</div>
       </div>`;
     }).join('');
@@ -1415,8 +2235,8 @@
     stopAll: () => abortAll('stopped by you', true), resume, get stopped() { return stopped; }, get jobs() { return [...jobs].map(j => ({ plugin: j.rec.id, label: j.label, progress: j.progress })); },
     limits: () => ({ ...limits }), setLimits,
     commandsAvailable: cmdsAvailable,
-    openWindow, ready: whenReady, parsePlugin, toSource, importText, importFile, installText, grantSend, setEnabled, remove, open, registerBuiltin, _def,
-    list: () => [...reg.values()].map(r => ({ id: r.id, name: r.meta.name, version: r.meta.version, author: r.meta.author, description: r.meta.description, builtin: r.builtin, enabled: r.enabled, status: r.status, loadedVia: r.loadedVia, errorCount: r.errorCount, errors: r.errors.map(e => ({ ...e })), log: r.log.map(l => ({ ...l })), hasOpen: r.hasOpen, background: isBackground(r), stoppedReason: r.stoppedReason, permissions: (r.meta.permissions || []).slice(), sends: (r.meta.sends || []).slice(), canSend: !!(grants[r.id] && grants[r.id].send), sent: r.sent || 0 })),
+    openWindow, ready: whenReady, parsePlugin, toSource, packHook, runPreview, stopPreview, previewStatus, importText, importFile, installText, grantSend, setEnabled, remove, open, registerBuiltin, _def,
+    list: () => [...reg.values()].filter(r => !r.preview).map(r => ({ id: r.id, name: r.meta.name, version: r.meta.version, author: r.meta.author, description: r.meta.description, builtin: r.builtin, enabled: r.enabled, status: r.status, loadedVia: r.loadedVia, errorCount: r.errorCount, errors: r.errors.map(e => ({ ...e })), log: r.log.map(l => ({ ...l })), hasOpen: r.hasOpen, background: isBackground(r), canOpen: canOpen(r), icon: (r.meta && r.meta.icon) || null, stoppedReason: r.stoppedReason, permissions: (r.meta.permissions || []).slice(), sends: (r.meta.sends || []).slice(), canSend: !!(grants[r.id] && grants[r.id].send), sent: r.sent || 0 })),
     get window() { return win; },
     setStoreView(fn) { storeView = typeof fn === 'function' ? fn : null; renderSoon(); },
     rerender: () => renderSoon(),
@@ -1425,6 +2245,7 @@
     get active() { return activated; },
     activate,
     API_VERSION,
+    clientUI: Object.freeze({ restoreAll: () => CUI.restoreEverything(), get active() { return CUI.count; } }),
   };
   Object.defineProperty(api, '_def', { value: _def, enumerable: false });
   globalThis.__habboPlugins = Object.freeze(api);

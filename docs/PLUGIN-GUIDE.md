@@ -9,6 +9,7 @@ A plugin is one plain JavaScript file: a metadata header, then code that gets an
 - [Keys, alerts and intercepted chat](#keys-alerts-and-intercepted-chat-api-3)
 - [Rewriting incoming packets](#rewriting-incoming-packets-api-4)
 - [Windows and UI](#windows-and-ui)
+- [Changing the game's UI](#changing-the-games-ui-api-7)
 - [Saving data](#saving-data)
 - [Sending packets](#sending-packets)
 - [Chat commands](#chat-commands)
@@ -27,7 +28,7 @@ An illustrative header and a one-line handler:
 // @name        My Plugin
 // @version     1.0.0
 // @description What it does.
-// @api         5
+// @api         7
 // ==/HabboPlugin==
 
 api.onPacket('in', 'Chat', p => api.log(p.chat.userName, p.chat.text));
@@ -45,7 +46,7 @@ The block between `// ==HabboPlugin==` and `// ==/HabboPlugin==` is read before 
 | `@version` | yes | Semantic version, e.g. `1.2.0`. Bump it for every change; the Store compares versions |
 | `@author` | no | Shown in the install dialog |
 | `@description` | no | One line |
-| `@api` | no | Plugin API version the code needs (current: `5`). Older extensions refuse newer plugins |
+| `@api` | no | Plugin API version the code needs (current: `7`). Older extensions refuse newer plugins |
 | `@background` | no | `true` = run while Enabled even with the window closed. Default = session (Open starts, close stops) |
 | `@permissions` | no | `send` asks for permission to send packets. Without it the plugin can only read |
 | `@sends` | no | Comma-separated packet names the plugin may send. Anything else is refused. Empty means "any", with a warning in the dialog |
@@ -130,6 +131,32 @@ api.onOpen(() => win.show());          // Open starts the plugin (session) and s
 **Lifecycle:** Enabled = available. **Open** runs your script and should show the window. Closing the last window stops a session plugin (handlers and jobs go away). Use `@background true` only if it must keep working with the window closed (e.g. Floor Tools).
 
 Also: `win.setStatus(text, on)` (a chip in the title bar), `win.setTitle`, `win.hide()`, `win.onClose(fn)`, `win.popOut()`, `api.ui.toast(text)`, `await api.ui.confirm(title, text, okLabel)` and `api.ui.contextMenu(event, [{ label, action }, '-', …])`.
+
+## Changing the game's UI (API 7)
+`api.ui.client` hides, restyles or replaces parts of the game's own UI (toolbar, friend bar, chat input and more). Check `available` first: on a client build Hook does not know, every call returns `{ ok: false, supported: false }` and changes nothing.
+
+```js
+const c = api.ui.client;
+if (!c.available) return api.ui.toast('Not supported on this client version');
+c.hide('toolbar');                         // hidden and click-through until restored
+c.style('friendbar', { alpha: 0.4 });      // also tint: '#ff8800', filter: <Pixi filter>
+c.on('catalog', 'created', () => api.log('catalogue opened'));
+```
+
+Replace a part with your own element. Hook hides the original and keeps `el` over its place:
+
+```js
+c.replace('chatinput', {
+  mount(el, ctx) {
+    const box = api.ui.el('input', { style: { width: '100%', height: '100%' } });
+    box.addEventListener('keydown', e => { if (e.key === 'Enter') { ctx.forward('send', box.value); box.value = ''; } });
+    el.append(box);
+  },
+  unmount() {},
+});
+```
+
+`ctx.forward` exists only where it is verified (`capabilities(id).forward`) and must run from a click or key press. One plugin owns a part at a time; the others get an error until it restores. Everything comes back when the plugin stops, and **Settings → Advanced → Restore client UI** resets all plugins at once. See [PLUGINS.md](../PLUGINS.md) for the full list.
 
 ## Saving data
 - `await api.storage.get(key, default)`, `.set(key, value)`, `.remove(key)`, `.keys()`: per plugin, JSON values, kept in this browser. Removing the plugin deletes them.

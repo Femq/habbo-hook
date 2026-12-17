@@ -314,6 +314,10 @@ pre{margin:2px 0 6px;padding:5px;background:var(--bg);border:1px solid var(--lin
 .hab .pks-nm{font-size:11px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .hab .pks-sub{font-size:10px;color:var(--mut);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-top:2px}
 .hab .pks-empty{padding:18px 12px;color:var(--mut);text-align:center}
+.hab .pkhit{display:flex;align-items:center;gap:6px;padding:3px 8px}
+.hab .pkhit .pks-ico,.hab .pkhit .pks-ph{width:32px;height:32px;margin:0;flex:none;font-size:9px}
+.hab .pkhit .pkhit-t{font-weight:700;overflow:hidden;text-overflow:ellipsis}
+.hab .pkhit .legend{flex:none}
 .hab .ed2{flex:1 1 220px;display:flex;flex-direction:column;min-width:0;min-height:0;padding:6px 8px;gap:6px;overflow:auto}
 .hab .ed2>#hPrevSlot{flex:none}.hab .ed2>#hCeHost{flex:1;min-height:0}
 .hab .ed2 textarea{flex:1;width:100%;resize:none;font-family:"IBM Plex Mono","Ubuntu Mono",ui-monospace,monospace;font-size:11px;white-space:pre}
@@ -400,6 +404,19 @@ button.prom{font-weight:700;outline:2px solid var(--acc);outline-offset:-2px}but
 .dbgbar{position:fixed;display:none;left:50%;top:6px;transform:translateX(-50%);pointer-events:none;z-index:6;background:#ff2fbf;color:#fff;padding:3px 10px;font:bold 11px/15px Verdana,sans-serif;border:1px solid #000}
 .insp{padding:6px 8px;overflow:auto;flex:1;min-height:0;min-width:0}.insp table{border-collapse:collapse;margin:4px 0;max-width:100%}.insp td{padding:1px 8px 1px 0;vertical-align:top;overflow-wrap:anywhere}.insp td:first-child{color:var(--mut)}
 .insp .path span{cursor:pointer;text-decoration:underline dotted}.insp .acts{display:flex;flex-wrap:wrap;gap:4px;margin:6px 0}
+.insp-edit{display:flex;flex-direction:column;gap:5px;padding:6px 8px;margin:4px 0 6px;background:var(--bg2);border:1px solid var(--line2)}
+.insp-edit-row{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.insp-edit label{display:inline-flex;align-items:center;gap:4px;font-size:11px;color:var(--mut)}
+.insp-edit input[type=number]{width:62px;padding:1px 4px;font-size:11px}
+.insp-edit label.insp-cap{flex:1;min-width:160px}
+.insp-edit label.insp-cap input[type=text]{flex:1;min-width:0;padding:1px 5px;font-size:11px}
+.insp-lay{padding:5px 7px;margin:4px 0;background:var(--bg3);border:1px solid var(--line2);display:flex;flex-direction:column;gap:4px}
+.insp-lay-top{display:flex;flex-wrap:wrap;align-items:center;gap:5px}
+.insp-lay-acts{display:flex;flex-wrap:wrap;align-items:center;gap:5px}
+.insp-tag{font-size:10px;padding:0 5px;border:1px solid var(--line2);background:var(--bg2);color:var(--ink);font-weight:700}
+.insp-tag.best{border-color:var(--acc);color:var(--acc)}
+.insp-tag.anc{cursor:pointer;text-decoration:underline dotted}
+.insp-sub{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:var(--mut);margin:7px 0 2px}
 .files .grp{position:sticky;top:0;background:var(--bg2);padding:1px 6px;font-weight:700;border-bottom:1px solid var(--line2);z-index:1}
 .files .fi .snip{color:var(--mut);margin-left:6px;font-size:10px}.files .fi .bn{color:var(--mut);font-size:10px}
 .files:focus{outline:1px solid var(--acc);outline-offset:-1px}
@@ -424,8 +441,8 @@ button.prom{font-weight:700;outline:2px solid var(--acc);outline-offset:-2px}but
 .setgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:6px 10px;margin:4px 0;min-width:0}
 .setgrid label{display:flex;align-items:flex-start;justify-content:space-between;gap:8px;color:var(--ink);min-width:0;white-space:normal;overflow-wrap:anywhere}
 .setgrid input[type=color]{width:42px;height:22px;padding:0;border:1px solid var(--line);background:transparent;cursor:pointer;flex:none}
-#setPresets button{min-width:0}
-#setPresets button.on{outline:2px solid var(--acc);outline-offset:-2px}
+#setPresets button,#setWinStyles button,.wsp-list button{min-width:0}
+#setPresets button.on,#setWinStyles button.on,.wsp-list button.on{outline:2px solid var(--acc);outline-offset:-2px}
 .panel.pop{z-index:3;min-width:min(280px,100vw);min-height:min(180px,100vh);width:640px;height:480px;max-width:100vw;max-height:100vh}
 .panel.pop .body{padding:0;overflow:hidden;min-width:0;min-height:0}
 .panel.pw{z-index:6;min-width:min(240px,100vw);min-height:min(140px,100vh)}.panel.pw .pwbody{display:flex;flex-direction:column;overflow:hidden;min-width:0;min-height:0;flex:1}
@@ -451,7 +468,32 @@ button.prom{font-weight:700;outline:2px solid var(--acc);outline-offset:-2px}but
 .welc-scroll{flex:1;min-height:0;overflow:auto;line-height:1.45;user-select:text;-webkit-user-select:text}
 .welc-scroll h1{margin:0 0 8px;font-size:14px}.welc-scroll h2{margin:12px 0 4px;font-size:12px}
 .welc-scroll p{margin:0 0 8px}.welc-scroll .bullet{margin:0 0 3px}
-.welc-acts{display:flex;justify-content:flex-end;flex:none;gap:6px;flex-wrap:wrap}
+.welc-acts{display:flex;justify-content:flex-end;align-items:center;flex:none;gap:6px;flex-wrap:wrap}
+.pn-pos{font-size:10px;color:var(--mut);margin-right:auto}.pn-new{color:var(--acc);font-weight:700}
+.wsp-list{display:flex;flex-wrap:wrap;gap:4px;margin:6px 0 8px}
+.panel.wsx .pwbody{padding:8px;gap:6px;overflow:auto}
+.wsx-pane{display:flex;flex-direction:column;gap:6px;padding:6px 2px 2px}
+.wsx-row{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.wsx table{width:100%;border-collapse:collapse}.wsx td{padding:3px 6px;border-bottom:1px solid var(--line2)}.wsx tr.on td{background:var(--sel)}
+.wsx label{display:flex;gap:6px;align-items:center}
+.wsx .wsx-act{text-align:right;white-space:nowrap}.wsx .setsec{margin:4px 6px}
+#p-studio{gap:0;overflow:hidden}
+.st-bar{gap:6px}
+.st-stat{display:inline-flex;align-items:center;gap:4px;font-size:11px;color:var(--mut);padding:0 2px}
+.st-ind{width:7px;height:7px;border-radius:50%;background:var(--mut);opacity:.55;display:inline-block}
+.st-stat.on{color:var(--ok);font-weight:700}.st-stat.on .st-ind{background:var(--ok);opacity:1;box-shadow:0 0 0 2px rgba(44,110,44,.22)}
+.st-stat.err{color:var(--bad);font-weight:700}.st-stat.err .st-ind{background:var(--bad);opacity:1}
+.st-dot{display:none;width:6px;height:6px;border-radius:50%;background:var(--ok);margin-left:5px;vertical-align:middle}.st-dot.on{display:inline-block}
+.st-ed{flex:1;min-height:0;display:flex;background:var(--field);overflow:hidden;border-bottom:1px solid var(--line)}
+.st-gut{flex:none;margin:0;padding:6px 6px 6px 4px;border-right:1px solid var(--line2);background:var(--bg2);color:var(--mut);text-align:right;overflow:hidden;min-width:34px;user-select:none;white-space:pre;font:11px/16px "IBM Plex Mono","Ubuntu Mono",ui-monospace,Menlo,Consolas,monospace}
+.st-ta{flex:1;min-width:0;width:100%;height:100%;margin:0;padding:6px 8px;border:0;outline:0;resize:none;background:var(--field);color:var(--ink);caret-color:var(--ink);font:11px/16px "IBM Plex Mono","Ubuntu Mono",ui-monospace,Menlo,Consolas,monospace;white-space:pre;overflow:auto;tab-size:2}
+.st-con{flex:none;height:106px;min-height:76px;display:flex;flex-direction:column;background:var(--bg3)}
+.st-con-hd{flex:none;display:flex;align-items:center;gap:6px;padding:2px 8px;border-bottom:1px solid var(--line2);background:var(--bg2);font-size:11px;color:var(--mut)}
+.st-con-hd button{padding:1px 6px;font-size:10px}
+.st-log{flex:1;min-height:0;overflow:auto;padding:4px 8px;font:11px/15px "IBM Plex Mono","Ubuntu Mono",ui-monospace,Menlo,Consolas,monospace;user-select:text;-webkit-user-select:text}
+.st-log *{user-select:text;-webkit-user-select:text}
+.st-row{white-space:pre-wrap;word-break:break-word;margin:0 0 2px}.st-tm{color:var(--mut);margin-right:6px}
+.st-row.log{color:var(--ink)}.st-row.warn{color:var(--out)}.st-row.error{color:var(--bad)}.st-row.sys{color:var(--ok)}
 </style>
 <div class="panel mt" id="mt">
   <div class="hd" id="mthd"><span class="t"><span>Mod Tools</span></span><span class="sp"></span><span class="mn cpb" id="mtcpt" title="Compact: shrink to a short pill (click the pill or this button to restore)"><i class="cpi"></i></span><span class="x" id="mtx" title="Close">x</span></div>
@@ -479,7 +521,6 @@ button.prom{font-weight:700;outline:2px solid var(--acc);outline-offset:-2px}but
       <div class="setsec-body">
         <label class="mtd" title="Ask once each time the page loads"><input type="radio" name="setLaunch" value="ask">Ask each time</label>
         <label class="mtd" title="Always start the patched client with tools"><input type="radio" name="setLaunch" value="scripter">Always Scripter</label>
-        <div class="setrow"><button type="button" class="setreset" data-reset="launch" title="Set launch to Ask each time">Reset section</button></div>
       </div>
     </details>
     <details class="setsec" data-sec="keys">
@@ -487,12 +528,12 @@ button.prom{font-weight:700;outline:2px solid var(--acc);outline-offset:-2px}but
       <div class="setsec-body">
         <div class="setrow"><span>Mod Tools</span><button class="keyb" id="kMt" title="Click, then press the new key combination (Esc cancels)"></button></div>
         <div class="setrow"><span>Explorer</span><button class="keyb" id="kEx" title="Click, then press the new key combination (Esc cancels)"></button></div>
-        <div class="setrow"><button type="button" class="setreset" data-reset="keys" title="Restore Ctrl+Shift+M and Ctrl+Shift+H">Reset section</button></div>
       </div>
     </details>
     <details class="setsec" data-sec="appearance">
       <summary class="setsum">Appearance</summary>
       <div class="setsec-body">
+        <div class="setrow wrap" id="setWinStyles"></div>
         <div class="setrow wrap" id="setPresets" title="Recolours title bars, tabs and buttons. Greys and borders stay as they are."></div>
         <div class="setgrid">
           <label title="Title bars and buttons">Title bars <input type="color" id="setColFrame"></label>
@@ -512,6 +553,7 @@ button.prom{font-weight:700;outline:2px solid var(--acc);outline-offset:-2px}but
         <label class="mtd"><input type="checkbox" id="setToolDbg">Show Debug mode</label>
         <label class="mtd" title="When Mod Tools is closed, show a small Habbo-style dock (top-left) to reopen it without the keybind."><input type="checkbox" id="setMtDock">Show reopen dock</label>
         <label class="mtd" title="Show the Floor Tools panel beside the Floor Plan Editor when :floor opens. Off: the editor stays as Habbo shipped it."><input type="checkbox" id="setFloorPanel">Floor Tools panel</label>
+        <label class="mtd" title="Extra ids and positions in the info panels"><input type="checkbox" id="setAdminMode">Admin mode</label>
         <div class="setrow"><button type="button" class="setreset" data-reset="tools" title="Show Explorer, Plugins and Debug mode in Mod Tools, turn the reopen dock back on, and turn Floor editor buttons back on">Reset section</button></div>
       </div>
     </details>
@@ -520,7 +562,7 @@ button.prom{font-weight:700;outline:2px solid var(--acc);outline-offset:-2px}but
       <div class="setsec-body">
         <label class="mtd" title="11:22pm"><input type="radio" name="setTime" value="12">12-hour</label>
         <label class="mtd" title="23:22"><input type="radio" name="setTime" value="24">24-hour</label>
-        <div class="setrow"><button type="button" class="setreset" data-reset="advanced" title="Set the clock to 12-hour">Reset section</button><button type="button" class="setreset" data-reset="all" title="Restore Mod Tools preferences to their defaults.">Reset all settings</button></div>
+        <div class="setrow"><button type="button" class="setreset" data-reset="all" title="Restore Mod Tools preferences to their defaults.">Reset all settings</button><button type="button" class="setreset" data-reset="clientui" title="Undo plugin UI changes">Restore client UI</button></div>
       </div>
     </details>
   </div>
@@ -528,7 +570,7 @@ button.prom{font-weight:700;outline:2px solid var(--acc);outline-offset:-2px}but
 <div class="panel" id="panel">
   <div class="hd" id="hd"><span class="t"><span id="title">Explorer</span></span><span class="pill" id="bpill">build ?</span><span class="sp"></span><span class="mn cpb" id="cptb" title="Compact: shrink to a short pill (click the pill or this button to restore)"><i class="cpi"></i></span><span class="x" id="close" title="Hide">x</span></div>
   <div class="body">
-  <div class="tabs" id="tabs"><span class="tab sel" data-tab="log">Packets</span><span class="tab" data-tab="comp">Composer<span class="bdg rulebdg" id="ruleBdg"></span></span><span class="tab" data-tab="hab">.hab editor<span class="bdg" id="habBdg"></span></span><span class="tab" data-tab="insp">Inspector</span><span class="sp"></span></div>
+  <div class="tabs" id="tabs"><span class="tab sel" data-tab="log">Packets</span><span class="tab" data-tab="comp">Composer<span class="bdg rulebdg" id="ruleBdg"></span></span><span class="tab" data-tab="hab">.hab editor<span class="bdg" id="habBdg"></span></span><span class="tab" data-tab="insp">Inspector</span><span class="tab" data-tab="studio">Studio<span class="st-dot" id="stTabDot"></span></span><span class="sp"></span></div>
   <div class="warn" id="warn"></div>
   <div class="pane show" id="p-log">
     <div class="bar">
@@ -609,8 +651,10 @@ button.prom{font-weight:700;outline:2px solid var(--acc);outline-offset:-2px}but
       <select id="hKind" title="Filter by file kind"><option value="">all kinds</option><option value="layout">layouts</option><option value="xml">xml</option><option value="img">images</option><option value="text">texts</option></select>
       <label class="c" title="Search all UI bundles for this build"><input type="checkbox" id="hAll">all UI</label>
       <label class="c" title="Also search inside XML / text files"><input type="checkbox" id="hCont">in text</label>
+      <label class="c" title="Also find packs (furni, clothing, pets, UI) in this search"><input type="checkbox" id="hPacks">packs</label>
       <span class="sp"></span>
       <button id="hSprites" title="Edit a pet or furni sprite sheet by part">Sprites</button><button id="hTheme" title="Change the colors of Habbo windows">Theme</button>
+      <button id="hExpAll" title="Export every file in the open pack as a zip">Export all</button>
       <button id="hExp" title="Export your .hab edits as JSON">Export</button>
       <button id="hImp" title="Import a .hab edits JSON">Import</button>
       <input type="file" id="hFile" accept="application/json,.json" style="display:none">
@@ -624,6 +668,26 @@ button.prom{font-weight:700;outline:2px solid var(--acc);outline-offset:-2px}but
     </div>
   </div>
   <div class="pane" id="p-insp"><div class="insp" id="insp"><div class="empty" title="Turn on Debug mode in Mod Tools, hover the game, then click a window or room object.">Turn on Debug mode, then click a window or room object.</div></div></div>
+  <div class="pane" id="p-studio">
+    <div class="bar st-bar">
+      <button type="button" class="go" id="stRun" title="Run preview (Ctrl+Enter)">Run</button>
+      <button type="button" id="stStop" disabled title="Stop preview">Stop</button>
+      <span class="st-stat" id="stStat"><span class="st-ind"></span><span id="stStatTxt">Idle</span></span>
+      <label class="c" title="Auto-reload on edit"><input type="checkbox" id="stLive">Live</label>
+      <select id="stTpl" title="Starter templates"><option value="">Templates…</option><option value="minimal">Minimal</option><option value="window">Window</option><option value="logger">Packet logger</option><option value="pulse">Room Pulse</option></select>
+      <span class="sp"></span>
+      <button type="button" id="stInstall" title="Save to Installed plugins">Install</button>
+      <button type="button" id="stExport" title="Download .hook file">Export .hook</button>
+    </div>
+    <div class="st-ed">
+      <pre class="st-gut" id="stGut" aria-hidden="true">1</pre>
+      <textarea class="st-ta" id="stCode" spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="off" placeholder="// Write or paste plugin JS, then Run (Ctrl+Enter)"></textarea>
+    </div>
+    <div class="st-con">
+      <div class="st-con-hd"><span>Console</span><span class="sp"></span><button type="button" id="stClear">Clear</button></div>
+      <div class="st-log" id="stLog"></div>
+    </div>
+  </div>
   <div class="ft"><span id="stat"></span><span class="sp"></span><span class="toast" id="toast"></span></div>
   </div>
 </div>`;
@@ -1419,8 +1483,8 @@ button.prom{font-weight:700;outline:2px solid var(--acc);outline-offset:-2px}but
 
   // ---------- tabs / more ----------
   let curTab = 'log';
-  const POP_TABS = ['log', 'comp', 'hab', 'insp'];
-  const POP_TITLE = { log: 'Packets', comp: 'Composer', hab: '.hab editor', insp: 'Inspector' };
+  const POP_TABS = ['log', 'comp', 'hab', 'insp', 'studio'];
+  const POP_TITLE = { log: 'Packets', comp: 'Composer', hab: '.hab editor', insp: 'Inspector', studio: 'Studio' };
   let popGeom = lsGet('habboHook.pop', {}) || {};
   const popWin = {};
   let zTop = 5;
@@ -1770,14 +1834,16 @@ button.prom{font-weight:700;outline:2px solid var(--acc);outline-offset:-2px}but
     const launch = (raw.launch === 'scripter' || raw.launch === 'ask') ? raw.launch : 'ask';
     const tools = { explorer: !(raw.tools && raw.tools.explorer === false), plugins: !(raw.tools && raw.tools.plugins === false), debug: !(raw.tools && raw.tools.debug === false) };
     const hud = Object.assign(defaultHud(), raw.hud || {});
-    return { launch, tools, hud, h24: raw.h24 != null ? !!raw.h24 : h24, syncToolsToTheme: !!raw.syncToolsToTheme, gameTheme: raw.gameTheme || null, floorPanel: raw.floorPanel !== false, mtDock: raw.mtDock !== false };
+    return { launch, tools, hud, h24: raw.h24 != null ? !!raw.h24 : h24, syncToolsToTheme: !!raw.syncToolsToTheme, gameTheme: raw.gameTheme || null, floorPanel: raw.floorPanel !== false, mtDock: raw.mtDock !== false, adminMode: raw.adminMode === true, windowStyle: typeof raw.windowStyle === 'string' ? raw.windowStyle : 'default' };
   }
   let SETTINGS = loadSettings();
   mtDockPref = SETTINGS.mtDock !== false;
   if (SETTINGS.h24 !== h24) { h24 = SETTINGS.h24; $('h24').checked = h24; }
   function applyFloorPanel() { try { if (H) { H.floorPanelOn = SETTINGS.floorPanel !== false; } } catch {} }
   applyFloorPanel();
-  function saveSettings() { lsSet('habboHook.settings', SETTINGS); applyFloorPanel(); mtDockPref = SETTINGS.mtDock !== false; }
+  function applyAdminMode() { try { const A = globalThis.__habboAdmin; if (A) A.set(SETTINGS.adminMode === true); } catch {} }
+  applyAdminMode();
+  function saveSettings() { lsSet('habboHook.settings', SETTINGS); applyFloorPanel(); applyAdminMode(); mtDockPref = SETTINGS.mtDock !== false; }
   function tintHex(hex, light) {
     const m = /^#?([0-9a-f]{6})$/i.exec(hex || ''); if (!m) return light ? '#e8e8e8' : '#418db0';
     const n = parseInt(m[1], 16), r = n >> 16, g = (n >> 8) & 255, b = n & 255;
@@ -1816,6 +1882,43 @@ button.prom{font-weight:700;outline:2px solid var(--acc);outline-offset:-2px}but
       el.style.setProperty('--ink', ink);
     }
     const ctx = root.querySelector('.ctx'); if (ctx) { ctx.style.setProperty('--frame', frame); ctx.style.setProperty('--acc', accent); }
+    applyWinStyle();
+  }
+  // ---------- window style (Settings > Appearance; built from the client's own window art) ----------
+  const WS = globalThis.__habboWinStyle || null;
+  const WS_LIST = WS ? WS.styles : [['default', 'Default']];
+  const wsState = { seq: 0, key: '', failed: '' };
+  function winStyleId() { const id = SETTINGS.windowStyle; return WS && WS.has(id) ? id : 'default'; }
+  async function applyWinStyle() {
+    const id = winStyleId(), n = ++wsState.seq;
+    let st = root.getElementById('habWinStyle');
+    if (id === 'default') { if (st) st.textContent = ''; wsState.key = ''; return; }
+    if (!WS.ready()) return;                                     // client address not known yet; applyHud runs again later
+    const hud = SETTINGS.hud || defaultHud();
+    const synced = SETTINGS.syncToolsToTheme && SETTINGS.gameTheme;
+    const tinted = !!((synced && SETTINGS.gameTheme) || (hud.preset !== 'default' && hud.frame));
+    const key = id + '|' + (tinted ? JSON.stringify([hud, synced ? SETTINGS.gameTheme : null]) : '');
+    if (key === wsState.key && st) return;
+    try {
+      const b = await WS.build(id);
+      let css = b.css;
+      if (tinted && b.native && TH && typeof TH.recolour === 'function') {
+        const frame = pickerHex(synced ? SETTINGS.gameTheme : hud.frame, HABBO_BLUE);
+        css = await TH.recolour(css, Object.assign({}, hud, { frame }), { frame: b.native, header: b.native });
+      }
+      if (n !== wsState.seq) return;
+      st = root.getElementById('habWinStyle'); if (!st) { st = document.createElement('style'); st.id = 'habWinStyle'; root.appendChild(st); }
+      st.textContent = css; wsState.key = key; wsState.failed = '';
+    } catch (e) {
+      if (n !== wsState.seq) return;
+      console.debug('[habbo-hook] window style failed', e);
+      if (st) st.textContent = ''; wsState.key = '';
+      if (wsState.failed !== id) { wsState.failed = id; toast('Window style unavailable here'); }
+    }
+  }
+  function pickWinStyle(id) {
+    SETTINGS.windowStyle = WS && WS.has(id) ? id : 'default';
+    saveSettings(); fillSettings(); applyWinStyle();
   }
   function fillSettings() {
     for (const el of root.querySelectorAll('input[name=setLaunch]')) el.checked = el.value === SETTINGS.launch;
@@ -1824,6 +1927,7 @@ button.prom{font-weight:700;outline:2px solid var(--acc);outline-offset:-2px}but
     $('setToolPlug').checked = SETTINGS.tools.plugins;
     if ($('setMtDock')) $('setMtDock').checked = SETTINGS.mtDock !== false;
     if ($('setFloorPanel')) $('setFloorPanel').checked = SETTINGS.floorPanel !== false;
+    if ($('setAdminMode')) $('setAdminMode').checked = SETTINGS.adminMode === true;
     for (const el of root.querySelectorAll('input[name=setTime]')) el.checked = el.value === (h24 ? '24' : '12');
     const hud = SETTINGS.hud || defaultHud();
     const synced = SETTINGS.syncToolsToTheme && SETTINGS.gameTheme;
@@ -1839,6 +1943,16 @@ button.prom{font-weight:700;outline:2px solid var(--acc);outline-offset:-2px}but
       b.className = id === (hud.preset || 'default') ? 'on' : '';
       b.onclick = () => pickPreset(id);
       box.appendChild(b);
+    }
+    const wsb = $('setWinStyles');
+    if (wsb) {
+      wsb.innerHTML = '<span>Window style</span>'; wsb.style.display = WS ? '' : 'none';
+      for (const [id, label] of WS_LIST) {
+        const b = document.createElement('button'); b.type = 'button'; b.dataset.ws = id; b.textContent = label;
+        b.className = id === winStyleId() ? 'on' : '';
+        b.onclick = () => pickWinStyle(id);
+        wsb.appendChild(b);
+      }
     }
   }
   function pickPreset(id) {
@@ -1986,6 +2100,7 @@ button.prom{font-weight:700;outline:2px solid var(--acc);outline-offset:-2px}but
     toast(e.target.checked ? 'Reopen dock on' : 'Reopen dock off');
   };
   if ($('setFloorPanel')) $('setFloorPanel').onchange = e => { SETTINGS.floorPanel = e.target.checked; saveSettings(); toast(e.target.checked ? 'Floor Tools panel on' : 'Floor Tools panel off'); };
+  if ($('setAdminMode')) $('setAdminMode').onchange = e => { SETTINGS.adminMode = e.target.checked; saveSettings(); toast(e.target.checked ? 'Admin mode on' : 'Admin mode off'); };
   $('mtPlug').onclick = () => { const P = globalThis.__habboPlugins; if (P && P.openWindow) P.openWindow(); else toast('Plugins are not available on this page'); };
   for (const el of root.querySelectorAll('input[name=setTime]')) el.onchange = () => { if (!el.checked) return; h24 = el.value === '24'; SETTINGS.h24 = h24; $('h24').checked = h24; saveSettings(); persist(); renderList(); };
   const hudFromPickers = () => ({ preset: 'custom', frame: $('setColFrame').value, accent: $('setColAcc').value, sel: $('setColSel').value, ink: $('setColInk').value });
@@ -1997,12 +2112,12 @@ button.prom{font-weight:700;outline:2px solid var(--acc);outline-offset:-2px}but
   };
   function resetLaunch() { SETTINGS.launch = 'ask'; saveSettings(); if (H.setLaunchPref) H.setLaunchPref('ask'); fillSettings(); toast('Launch reset to Ask each time'); }
   function resetKeys() { keys.mt = KEYDEF.mt; keys.ex = KEYDEF.ex; lsSet('habboHook.keys', keys); showKeys(); toast('Keys reset to ' + keyLabel(keys.mt) + ' / ' + keyLabel(keys.ex)); }
-  function resetAppearance() { SETTINGS.syncToolsToTheme = false; pickPreset('default'); toast('Appearance reset to default'); }
-  function resetTools() { SETTINGS.tools = { explorer: true, plugins: true, debug: true }; SETTINGS.floorPanel = true; SETTINGS.mtDock = true; saveSettings(); fillSettings(); applyToolVis(); syncMtDock(); toast('Mod Tools items reset'); }
+  function resetAppearance() { SETTINGS.syncToolsToTheme = false; SETTINGS.windowStyle = 'default'; pickPreset('default'); toast('Appearance reset to default'); }
+  function resetTools() { SETTINGS.tools = { explorer: true, plugins: true, debug: true }; SETTINGS.floorPanel = true; SETTINGS.mtDock = true; SETTINGS.adminMode = false; saveSettings(); fillSettings(); applyToolVis(); syncMtDock(); toast('Mod Tools items reset'); }
   function resetAdvanced() { h24 = false; SETTINGS.h24 = false; $('h24').checked = false; saveSettings(); persist(); fillSettings(); renderList(); toast('Time format reset to 12-hour'); }
   function resetAllSettings() {
     resetLaunch(); resetKeys();
-    SETTINGS.syncToolsToTheme = false; SETTINGS.tools = { explorer: true, plugins: true, debug: true }; SETTINGS.floorPanel = true; SETTINGS.mtDock = true;
+    SETTINGS.syncToolsToTheme = false; SETTINGS.windowStyle = 'default'; SETTINGS.tools = { explorer: true, plugins: true, debug: true }; SETTINGS.floorPanel = true; SETTINGS.mtDock = true; SETTINGS.adminMode = false;
     h24 = false; SETTINGS.h24 = false; $('h24').checked = false; saveSettings(); persist();
     pickPreset('default'); applyToolVis(); syncMtDock(); fillSettings(); renderList();
     toast('All settings reset');
@@ -2015,6 +2130,7 @@ button.prom{font-weight:700;outline:2px solid var(--acc);outline-offset:-2px}but
     else if (id === 'tools') resetTools();
     else if (id === 'advanced') resetAdvanced();
     else if (id === 'all') resetAllSettings();
+    else if (id === 'clientui') { const cu = globalThis.__habboPlugins && globalThis.__habboPlugins.clientUI; const n = cu ? cu.restoreAll() : 0; toast(n ? 'Client UI restored' : 'Nothing to restore'); }
   };
   function syncHudFromGame(css) {
     const hex = pickerHex(css, HABBO_BLUE);
@@ -2408,13 +2524,13 @@ button.prom{font-weight:700;outline:2px solid var(--acc);outline-offset:-2px}but
     if (!HE) { $('hFiles').innerHTML = '<div class="empty">hab editor module missing</div>'; return; }
     if (!habS.inited) {
       habS.inited = true;
-      const hs = lsGet('habboHook.habSearch', {}); $('hAll').checked = hs.all !== false; $('hCont').checked = !!hs.content;
+      const hs = lsGet('habboHook.habSearch', {}); $('hAll').checked = hs.all !== false; $('hCont').checked = !!hs.content; $('hPacks').checked = !!hs.packs;
       if (HE.onRecent) HE.onRecent(() => { if (habS.mode === 'recent') habRecentList(); else if (habS.inited) habFillBundles($('hBundle').value); });
     }
     habFillBundles($('hBundle').value || habS.bundle || 'habbo-window-manager-com');
     if (!habS.hab && habS.mode !== 'recent') habList();
   }
-  const habPrefs = () => lsSet('habboHook.habSearch', { all: $('hAll').checked, content: $('hCont').checked });
+  const habPrefs = () => lsSet('habboHook.habSearch', { all: $('hAll').checked, content: $('hCont').checked, packs: $('hPacks').checked });
   const kindOf = f => {
     if (/^habbo_window_layout|_layout_xml$|_xml$/.test(f.name) && /layout/.test(f.name)) return 'layout';
     if (/png|jpe?g|gif/.test(f.mimeType || '')) return 'img';
@@ -2423,8 +2539,16 @@ button.prom{font-weight:700;outline:2px solid var(--acc);outline-offset:-2px}but
     if (looksLikePalette(f.name, HB.fileLen ? HB.fileLen(f) : f.length)) return 'bin'; // palette - still binary, but viewer knows
     return 'bin';
   };
+  // Leave the Search packs view (its full-width layout hides the editor pane).
+  function habExitPackSearch() {
+    if (habS.mode !== 'search' && !habBox().classList.contains('searching')) return false;
+    habBox().classList.remove('searching');
+    clearTimeout(habPackSearchT); habPackSearchTok++;
+    if (habS.mode === 'search') habS.mode = 'files';
+    return true;
+  }
   async function habOpen() {
-    if (!await habLeave()) return; habEdClose(); habS.file = null;
+    if (!await habLeave()) return; habEdClose(); habS.file = null; habExitPackSearch();
     habS.previewZoom = 1;
     const b = $('hBundle').value; habS.mode = 'files'; $('hFiles').innerHTML = '<div class="empty">Loading ' + esc(packLabel(b)) + '…</div>';
     try {
@@ -2511,7 +2635,7 @@ button.prom{font-weight:700;outline:2px solid var(--acc);outline-offset:-2px}but
     box.innerHTML = h;
   }
   async function habRecent() {
-    if (!await habLeave()) return; habEdClose(); habS.file = null; habRecentList();
+    if (!await habLeave()) return; habEdClose(); habS.file = null; habExitPackSearch(); habRecentList();
   }
   async function habAskUrl() {
     const url = prompt('Paste a .hab URL (gordon / hof_furni / generated)');
@@ -2592,9 +2716,36 @@ button.prom{font-weight:700;outline:2px solid var(--acc);outline-offset:-2px}but
     }
     if (q0.trim()) await habRunPackSearch(q0);
   }
+  let habMainPackTok = 0, habMainPackT = 0;
+  function habPackHitHtml(p) {
+    const kind = packKindLabel(p.kind === 'gordon' && p.race ? 'pet' : p.kind);
+    const title = p.furniName || p.name;
+    const sub = p.kind === 'furni' ? p.name + (p.typeId != null ? ' · #' + p.typeId : '') : kind + (p.revision ? ' · r' + p.revision : '');
+    const ico = p.icon
+      ? '<img class="pks-ico" loading="lazy" decoding="async" alt="" src="' + esc(p.icon) + '" onerror="this.hidden=true;if(this.nextElementSibling)this.nextElementSibling.hidden=false">'
+        + '<div class="pks-ph" hidden>' + esc((p.name || '?').slice(0, 2)) + '</div>'
+      : '<div class="pks-ph">' + esc((kind || '?').slice(0, 2)) + '</div>';
+    return '<div class="fi pkhit" data-pack="' + esc(p.id) + '" data-url="' + esc(p.url || '') + '" title="' + esc(p.url || p.id) + '">' + ico + '<span class="pkhit-t">' + esc(title) + '</span><span class="legend">' + esc(sub) + '</span></div>';
+  }
+  function habMainPacks(q) {
+    const tok = ++habMainPackTok; clearTimeout(habMainPackT);
+    const on = $('hPacks') && $('hPacks').checked;
+    if (!on || !q || (q.length < 2 && !/^\d+$/.test(q)) || !HA || !HA.searchPacks || habS.mode === 'search') return;
+    habMainPackT = setTimeout(async () => {
+      let list;
+      try { list = await HA.searchPacks(q, { limit: 40 }); } catch { return; }
+      if (tok !== habMainPackTok || habS.mode === 'search' || !$('hPacks').checked) return;
+      if ($('hQ').value.trim().toLowerCase() !== q || !list || !list.length) return;
+      const box = $('hFiles');
+      const empty = box.querySelector(':scope > .empty'); if (empty) empty.remove();
+      let h = '<div class="grp">Packs <span class="legend">(' + list.length + ')</span></div>';
+      for (const p of list) { habS.items.push({ b: p.id, n: '', pack: true, url: p.url }); h += habPackHitHtml(p); }
+      box.insertAdjacentHTML('beforeend', h);
+    }, 180);
+  }
   let habIdxRun = 0;
   function habList() {
-    if (habS.mode === 'recent') return habRecentList();
+    if (habS.mode === 'recent') { habMainPackTok++; return habRecentList(); }
     if (habS.mode === 'search') return; // pack search UI owns the left pane
     const q = $('hQ').value.trim().toLowerCase(), k = $('hKind').value, all = $('hAll').checked, cont = $('hCont').checked, box = $('hFiles');
     const row = (b, f, extra = '') => `<div class="fi${habS.bundle === b && habS.edits.files[f.n] ? ' ed' : ''}${habS.bundle === b && habS.file === f.n ? ' sel' : ''}" data-b="${esc(b)}" data-n="${esc(f.n)}"${f.line ? ` data-l="${f.line}"` : ''} title="${esc(b + ' · ' + (f.m || ''))}">${esc(f.n)}${extra}</div>`;
@@ -2616,12 +2767,14 @@ button.prom{font-weight:700;outline:2px solid var(--acc);outline-offset:-2px}but
         for (const f of g.hits) { habS.items.push({ b: g.bundle, n: f.n, line: f.line || 0 }); h += row(g.bundle, f, f.snip ? `<span class="snip">l.${f.line}: ${esc(f.snip)}</span>` : ''); }
       }
       box.innerHTML = r.total ? h : '<div class="empty">No matches.</div>';
+      habMainPacks(q);
       markSel(); return;
     }
     if (!habS.hab) {
       habS.items = [];
       habMeta('No pack open', all ? 'Type to search UI bundles, or Open a pack' : 'Open a pack above');
       box.innerHTML = `<div class="empty">${all ? 'Type to search UI bundles.' : 'Open a pack.'}</div>`;
+      habMainPacks(q);
       return;
     }
     const items = habS.hab.order.map(n => habS.hab.files.get(n)).filter(f => (!q || f.name.toLowerCase().includes(q)) && (!k || kindOf(f) === k || (k === 'xml' && kindOf(f) === 'layout'))).slice(0, 3000);
@@ -2630,6 +2783,7 @@ button.prom{font-weight:700;outline:2px solid var(--acc);outline-offset:-2px}but
     const kind = HE.kindOfId ? HE.kindOfId(habS.bundle) : 'ui';
     habMeta(HE.displayName ? HE.displayName(habS.bundle) : habS.bundle, `${packKindLabel(kind)} · showing ${items.length}/${habS.hab.files.size}${edited ? ` · ${edited} edited` : ''}${q ? ` · “${q}”` : ''}`);
     box.innerHTML = items.map(f => row(habS.bundle, { n: f.name, m: f.mimeType })).join('') || '<div class="empty">No files match.</div>';
+    habMainPacks(q);
     markSel();
   }
   function markSel() {
@@ -2647,7 +2801,8 @@ button.prom{font-weight:700;outline:2px solid var(--acc);outline-offset:-2px}but
     else await habOpenFile(it.b, it.n, it.line);
     if (keepFocus && tok === habNavTok) $('hFiles').focus({ preventScroll: true });
   }
-  async function habOpenFile(b, n, line) {
+  async function habOpenFile(b, n, line, needle) {
+    habExitPackSearch();
     if (habS.ed && habS.ed.isSprites && habS.bundle === b && habS.hab && habS.hab.files.has(n)) {
       const pf = habS.hab.files.get(n);
       if (looksLikePalette(n, HB.fileLen ? HB.fileLen(pf) : pf.length)) {
@@ -2659,7 +2814,10 @@ button.prom{font-weight:700;outline:2px solid var(--acc);outline-offset:-2px}but
     if (habS.bundle !== b || !habS.hab) { if (!await habLeave()) return false; habEdClose(); try { await habLoad(b); } catch (err) { toast(`Could not open ${b}: ${err.message}`); return false; } }
     if (!habS.hab.files.has(n)) { toast(`${n} is not in ${b}`); return false; }
     const ok = await habShow(n, false); if (ok === false) return false;
-    if (line && habS.ce) { habS.ce.goto(line); }
+    if (habS.ce) {
+      if (needle && habS.ce.gotoMatch) { const ln = habS.ce.gotoMatch(needle, line); return ln || true; }
+      if (line) { habS.ce.goto(line); return line; }
+    }
     return true;
   }
   $('hFiles').addEventListener('keydown', e => {
@@ -3172,7 +3330,8 @@ button.prom{font-weight:700;outline:2px solid var(--acc);outline-offset:-2px}but
   $('hSearchPack').onclick = () => habSearchPacks().catch(e => toast(e.message));
   $('hRecent').onclick = () => habRecent().catch(e => toast(e.message));
   $('hUrl').onclick = () => habAskUrl().catch(e => toast(e.message));
-  $('hQ').oninput = habList; $('hKind').onchange = habList;
+  $('hQ').oninput = () => { habExitPackSearch(); habList(); }; $('hKind').onchange = () => { if (habS.mode === 'search') return; habList(); };
+  $('hPacks').onchange = () => { habPrefs(); if (habS.mode !== 'search') habList(); };
   $('hAll').onchange = () => { habPrefs(); habList(); }; $('hCont').onchange = () => { habPrefs(); habList(); };
   $('hFiles').addEventListener('click', ev => {
     const card = ev.target.closest('.pks-card');
@@ -3197,6 +3356,65 @@ button.prom{font-weight:700;outline:2px solid var(--acc);outline-offset:-2px}but
     try { const L = globalThis.__habboThemeLive; if (L && L.importState) L.importState(th); } catch {}
     saveSettings(); fillSettings(); applyHud();
   }
+  function expAllName(name, f, data, kind) {
+    const base = name.slice(name.lastIndexOf('/') + 1);
+    if (/\.(xml|png|jpe?g|gif|json|txt|css|js|bin|dat|swf|mp3|ogg|wav)$/i.test(base)) return name;
+    const mime = String(f.mimeType || ''), b = data instanceof Uint8Array ? data : new Uint8Array(data || 0);
+    const head = new TextDecoder().decode(b.subarray(0, 64)).replace(/^\uFEFF/, '').trimStart();
+    let ext = '';
+    if (b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4e && b[3] === 0x47) ext = 'png';
+    else if (b[0] === 0xff && b[1] === 0xd8) ext = 'jpg';
+    else if (b[0] === 0x47 && b[1] === 0x49 && b[2] === 0x46) ext = 'gif';
+    else if (kind === 'xml' || kind === 'layout' || /xml/.test(mime) || /^<(\?xml|!--|[A-Za-z_])/.test(head)) ext = 'xml';
+    else if (/json/.test(mime) || /_json$/.test(base) || /^[\[{]/.test(head)) ext = 'json';
+    else if (/css/.test(mime) || /_css$/.test(base)) ext = 'css';
+    else if (/javascript/.test(mime)) ext = 'js';
+    else if (kind === 'text' || /text/.test(mime) || /_txt$/.test(base)) ext = 'txt';
+    else if (/png/.test(mime) || /_png$/.test(base)) ext = 'png';
+    else if (/jpe?g/.test(mime)) ext = 'jpg';
+    else if (/gif/.test(mime)) ext = 'gif';
+    return ext ? name + '.' + ext : name;
+  }
+  function zipStore(entries) {
+    const enc = new TextEncoder(), parts = [], cd = []; let off = 0;
+    const crcTable = zipStore.t || (zipStore.t = Array.from({ length: 256 }, (_, n) => { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; return c >>> 0; }));
+    const crc32 = u8 => { let c = 0xffffffff; for (let i = 0; i < u8.length; i++) c = crcTable[(c ^ u8[i]) & 0xff] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; };
+    const d = new Date(), dt = ((d.getHours() << 11) | (d.getMinutes() << 5) | (d.getSeconds() >> 1)) & 0xffff, dd = (((d.getFullYear() - 1980) << 9) | ((d.getMonth() + 1) << 5) | d.getDate()) & 0xffff;
+    for (const e of entries) {
+      const nm = enc.encode(e.name), data = e.data instanceof Uint8Array ? e.data : new Uint8Array(e.data), crc = crc32(data);
+      const lh = new Uint8Array(30 + nm.length), lv = new DataView(lh.buffer);
+      lv.setUint32(0, 0x04034b50, true); lv.setUint16(4, 20, true); lv.setUint16(6, 0x0800, true); lv.setUint16(8, 0, true); lv.setUint16(10, dt, true); lv.setUint16(12, dd, true);
+      lv.setUint32(14, crc, true); lv.setUint32(18, data.length, true); lv.setUint32(22, data.length, true); lv.setUint16(26, nm.length, true); lv.setUint16(28, 0, true); lh.set(nm, 30);
+      const ch = new Uint8Array(46 + nm.length), cv = new DataView(ch.buffer);
+      cv.setUint32(0, 0x02014b50, true); cv.setUint16(4, 20, true); cv.setUint16(6, 20, true); cv.setUint16(8, 0x0800, true); cv.setUint16(10, 0, true); cv.setUint16(12, dt, true); cv.setUint16(14, dd, true);
+      cv.setUint32(16, crc, true); cv.setUint32(20, data.length, true); cv.setUint32(24, data.length, true); cv.setUint16(28, nm.length, true); cv.setUint32(42, off, true); ch.set(nm, 46);
+      parts.push(lh, data); cd.push(ch); off += lh.length + data.length;
+    }
+    const cdSize = cd.reduce((a, c) => a + c.length, 0), end = new Uint8Array(22), ev = new DataView(end.buffer);
+    ev.setUint32(0, 0x06054b50, true); ev.setUint16(8, entries.length, true); ev.setUint16(10, entries.length, true); ev.setUint32(12, cdSize, true); ev.setUint32(16, off, true);
+    return new Blob([...parts, ...cd, end], { type: 'application/zip' });
+  }
+  $('hExpAll').onclick = async () => {
+    if (!habS.hab || !habS.bundle) return toast('Open a pack first');
+    const bundle = habS.bundle, hab = habS.hab;
+    try {
+      const edits = (await HE.getEdits(buildKey(), bundle)).files || {}, entries = [], used = new Set();
+      for (const n of hab.order) {
+        const f = hab.files.get(n); if (!f) continue;
+        let name = String(n).replace(/\\/g, '/').replace(/^\/+/, '').split('/').filter(p => p && p !== '.' && p !== '..').join('/');
+        if (!name) continue;
+        const data = edits[n] || await HB.ensure(f);
+        name = expAllName(name, f, data, kindOf(f));
+        const dot = name.lastIndexOf('.'), stem = dot > name.lastIndexOf('/') ? name.slice(0, dot) : name, ext = dot > name.lastIndexOf('/') ? name.slice(dot) : '';
+        for (let k = 2; used.has(name.toLowerCase()); k++) name = stem + '-' + k + ext;
+        used.add(name.toLowerCase());
+        entries.push({ name, data });
+      }
+      const base = String((HE.displayName && HE.displayName(bundle)) || bundle).replace(/[\\/:*?"<>|]+/g, '_');
+      download(base + '.zip', zipStore(entries), 'application/zip');
+      toast(`Exported ${entries.length} file(s) from ${base}`);
+    } catch (err) { toast('Export failed: ' + (err.message || err)); }
+  };
   $('hExp').onclick = async () => {
     const j = await HE.exportEdits(buildKey());
     j.theme = themeExport();
@@ -3232,7 +3450,7 @@ button.prom{font-weight:700;outline:2px solid var(--acc);outline-offset:-2px}but
   const fmtWhen = t => { if (!t) return '?'; const d = new Date(t), now = new Date(); const tm = fmtTime(t); return d.toDateString() === now.toDateString() ? tm : `${d.getDate()} ${d.toLocaleString('en-GB', { month: 'short' })} ${tm}`; };
   let mineUrls = [];
   async function habMine() {
-    if (!await habLeave()) return; habEdClose(); habS.file = null; markSel();
+    if (!await habLeave()) return; habEdClose(); habS.file = null; if (habExitPackSearch()) habList(); markSel();
     for (const u of mineUrls) URL.revokeObjectURL(u); mineUrls = [];
     refreshPending(); const l = await HE.listDetailed(buildKey()), by = new Map();
     for (const x of l) { if (!by.has(x.bundle)) by.set(x.bundle, []); by.get(x.bundle).push(x); }
@@ -3252,7 +3470,7 @@ button.prom{font-weight:700;outline:2px solid var(--acc);outline-offset:-2px}but
     $('hEd').classList.add('mine');
   }
   async function habTheme() {
-    if (!await habLeave()) return; habEdClose(); habS.file = null; markSel();
+    if (!await habLeave()) return; habEdClose(); habS.file = null; if (habExitPackSearch()) habList(); markSel();
     const TE = globalThis.__habboThemeEdit;
     if (!TE || typeof TE.mount !== 'function') { $('hEd').innerHTML = '<div class="empty">Theme editor module missing.</div>'; return; }
     await TE.mount($('hEd'), { build: buildKey(), toast, onEdited: () => { try { refreshPending(); } catch {} } });
@@ -3292,6 +3510,60 @@ button.prom{font-weight:700;outline:2px solid var(--acc);outline-offset:-2px}but
 
   // ---------- debug mode + inspector ----------
   let dbg = null, inspCur = null;
+  const inspOrig = new WeakMap();
+  function inspEnsureOrig(w) {
+    if (!w || (typeof w !== 'object' && typeof w !== 'function')) return null;
+    if (!inspOrig.has(w)) {
+      const g = (f, d) => { try { const v = f(); return v === undefined ? d : v; } catch { return d; } };
+      inspOrig.set(w, {
+        x: g(() => w.x, 0), y: g(() => w.y, 0),
+        width: g(() => w.width, 0), height: g(() => w.height, 0),
+        visible: g(() => !!w.visible, true),
+        hasCaption: g(() => typeof w.caption === 'string', false),
+        caption: g(() => (typeof w.caption === 'string' ? w.caption : ''), ''),
+      });
+    }
+    return inspOrig.get(w);
+  }
+  function inspInvalidate(w) {
+    try { if (typeof w.invalidate === 'function') w.invalidate(); } catch {}
+    try { if (typeof w.arrangeListItems === 'function') w.arrangeListItems(); } catch {}
+    try { const p = w.parent; if (p && typeof p.invalidate === 'function') p.invalidate(); } catch {}
+  }
+  function inspSyncLiveDom(w) {
+    if (!inspCur || !inspCur.d || inspCur.d.win !== w) return;
+    const d = DBG.describe(w);
+    inspCur.d = d;
+    const el = $('insp');
+    const bCell = el.querySelector('[data-ic="bounds"]');
+    if (bCell) bCell.textContent = `${Math.round(d.rect.x)}, ${Math.round(d.rect.y)} · ${Math.round(d.rect.width)}×${Math.round(d.rect.height)} px`;
+    const vCell = el.querySelector('[data-ic="visible"]');
+    if (vCell) vCell.textContent = String(d.visible);
+    const cCell = el.querySelector('[data-ic="caption"]');
+    if (cCell) cCell.textContent = d.caption || '';
+    const vBtn = el.querySelector('[data-i="vis"]');
+    if (vBtn) vBtn.textContent = d.visible ? 'Hide window' : 'Show window';
+    const rBtn = el.querySelector('[data-i="reset"]');
+    if (rBtn) rBtn.disabled = !inspOrig.has(w);
+    if (dbg && dbg.updatePin) dbg.updatePin(w);
+  }
+  function inspApplyProp(w, prop, val) {
+    inspEnsureOrig(w);
+    try { w[prop] = val; } catch (e) { toast('Edit failed: ' + e.message); return; }
+    inspInvalidate(w);
+    inspSyncLiveDom(w);
+  }
+  function inspResetWin(w) {
+    const o = inspOrig.get(w);
+    if (!o) return;
+    try { w.x = o.x; w.y = o.y; w.width = o.width; w.height = o.height; w.visible = o.visible; if (o.hasCaption) w.caption = o.caption; }
+    catch (e) { toast('Reset failed: ' + e.message); }
+    inspOrig.delete(w);
+    inspInvalidate(w);
+    inspCur.d = DBG.describe(w);
+    renderInsp();
+    if (dbg && dbg.updatePin) dbg.updatePin(w);
+  }
   const layoutGuess = d => { if (!HX || !HX.ready(buildKey())) return null; const g = HX.layoutFor(buildKey(), DBG.names(d)); return g.length ? g : []; };
   if (DBG) {
     dbg = DBG.mount(root, host, {
@@ -3439,15 +3711,33 @@ button.prom{font-weight:700;outline:2px solid var(--acc);outline-offset:-2px}but
     }
     if (c.d) {
       const d = c.d, w = d.win, vis = (() => { try { return w.visible; } catch { return null; } })();
-      h += `<div class="sec">Window</div><table>${tr('type', `${esc(d.type)} <span class="legend">(${esc(d.typeId)})</span>`)}${tr('name', d.name ? esc(d.name) : '<i>(no name)</i>')}${tr('id', d.id ? esc(d.id) : '')}${tr('caption', d.caption ? esc(d.caption) : '')}${tr('tags', d.tags && d.tags.length ? esc(d.tags.join(', ')) : '')}${tr('bounds', `${Math.round(d.rect.x)}, ${Math.round(d.rect.y)} · ${Math.round(d.rect.width)}×${Math.round(d.rect.height)} px`)}${tr('visible', String(vis))}${tr('children', String(d.children))}${tr('layer', c.h ? String(c.h.layer) : '')}</table>`;
-      h += `<div class="sec">Path</div><div class="path">${d.path.slice().reverse().map((p, i, a) => `<span data-up="${a.length - 1 - i}" title="Inspect this parent">${esc(p.name || p.type)}</span>`).join(' › ')} › <b>${esc(d.name || d.type)}</b></div>`;
+      const loc = d.local || { x: d.rect.x, y: d.rect.y, width: d.rect.width, height: d.rect.height };
+      const capRow = (d.hasCaption || d.caption) ? `<tr><td>caption</td><td data-ic="caption">${esc(d.caption || '')}</td></tr>` : '';
+      h += `<div class="sec">Window</div><table>${tr('type', `${esc(d.type)} <span class="legend">(${esc(d.typeId)})</span>`)}${tr('name', d.name ? esc(d.name) : '<i>(no name)</i>')}${tr('id', d.id ? esc(d.id) : '')}${capRow}${tr('tags', d.tags && d.tags.length ? esc(d.tags.join(', ')) : '')}<tr><td>bounds</td><td data-ic="bounds">${Math.round(d.rect.x)}, ${Math.round(d.rect.y)} · ${Math.round(d.rect.width)}×${Math.round(d.rect.height)} px</td></tr><tr><td>visible</td><td data-ic="visible">${esc(String(vis))}</td></tr>${tr('children', String(d.children))}${tr('layer', c.h ? String(c.h.layer) : '')}</table>`;
+      h += `<div class="sec">Live edit</div><div class="insp-edit"><div class="insp-edit-row"><label>X<input type="number" data-ie="x" value="${Math.round(loc.x)}"></label><label>Y<input type="number" data-ie="y" value="${Math.round(loc.y)}"></label><label>W<input type="number" min="0" data-ie="width" value="${Math.round(loc.width)}"></label><label>H<input type="number" min="0" data-ie="height" value="${Math.round(loc.height)}"></label><label><input type="checkbox" data-ie="visible"${vis ? ' checked' : ''}>Visible</label><button data-i="reset"${inspOrig.has(w) ? '' : ' disabled'}>Reset</button></div>${d.hasCaption ? `<div class="insp-edit-row"><label class="insp-cap">Caption<input type="text" data-ie="caption" value="${esc(d.caption || '')}"></label></div>` : ''}</div>`;
+      h += `<div class="sec">Path</div><div class="path">${d.path.slice().reverse().map((p, i, a) => `<span data-up="${a.length - 1 - i}" title="Inspect ancestor">${esc(p.name || p.type)}</span>`).join(' › ')} › <b>${esc(d.name || d.type)}</b></div>`;
       const lay = (globalThis.__habboHook && __habboHook.layoutXmlOf && __habboHook.layoutXmlOf(w)) || (DBG.layoutXmlOf && DBG.layoutXmlOf(w));
       h += `<div class="acts"><button data-i="cp" data-v="${esc(d.name)}"${d.name ? '' : ' disabled'}>Copy name</button><button data-i="cp" data-v="${esc(d.id)}"${d.id ? '' : ' disabled'}>Copy id</button><button data-i="vis">${vis ? 'Hide window' : 'Show window'}</button><button data-i="hl">Highlight</button>${d.path.length ? '<button data-up="0">Parent</button>' : ''}<button data-i="exp">Export</button><button data-i="expc">Copy</button>${lay && lay.xml ? '<button data-i="expxml">Export XML</button>' : ''}<button data-i="expall">Export all</button></div>`;
-      const g = HX ? (HX.ready(buildKey()) ? HX.layoutFor(buildKey(), DBG.names(d)) : null) : [];
+      const lt = HX ? (HX.ready(buildKey()) ? (HX.layoutTreeFor ? HX.layoutTreeFor(buildKey(), [d.name || ''].concat(d.path.map(p => p.name || ''))) : { selected: HX.layoutFor(buildKey(), DBG.names(d)), ancestors: [] }) : null) : { selected: [], ancestors: [] };
       h += '<div class="sec">Layout file</div>';
-      if (g == null) h += '<div class="note">Searching for matching layouts… <button data-i="idx">Refresh</button></div>';
-      else if (!g.length) h += `<div class="note">No matching layout file found for this window.</div>`;
-      else h += '<div class="note">Suggested layout match based on window names; it may not be exact.</div>' + g.map((x, i) => `<div>${i === 0 ? '<b>best</b> ' : ''}${esc(x.name)} <span class="legend">${esc(x.bundle)} · ${x.matched.length}/${x.of} names (${esc(x.matched.slice(0, 4).join(', '))})</span> <br><button data-i="lay" data-b="${esc(x.bundle)}" data-n="${esc(x.name)}" data-l="${x.line}">Open layout in .hab editor</button></div>`).join('');
+      if (lt == null) h += '<div class="note">Indexing layouts… <button data-i="idx">Refresh</button></div>';
+      else if (!lt.selected.length && !lt.ancestors.length) h += '<div class="note">No matching layout found.</div>';
+      else {
+        const layRow = (x, badgeHtml) => {
+          const needle = x.lineOf ? `name="${x.lineOf}"` : '';
+          return `<div class="insp-lay"><div class="insp-lay-top">${badgeHtml}<b>${esc(x.name)}</b> <span class="legend">${esc(x.bundle)} · ${esc((x.matched || []).slice(0, 4).join(', '))}</span></div><div class="insp-lay-acts"><button data-i="lay" data-b="${esc(x.bundle)}" data-n="${esc(x.name)}" data-l="${x.line}" data-m="${esc(needle)}">Open layout in .hab editor</button></div></div>`;
+        };
+        if (lt.selected.length) {
+          h += '<div class="insp-sub">Selected node</div>' + lt.selected.map((x, i) => layRow(x, i === 0 ? '<span class="insp-tag best">best</span>' : '')).join('');
+        }
+        if (lt.ancestors.length) {
+          h += '<div class="insp-sub">Parent containers</div>' + lt.ancestors.map(x => {
+            const pAttr = x.pathIndex != null && d.path[x.pathIndex] ? ` data-up="${x.pathIndex}" title="Inspect ${esc(x.lineOf)}"` : '';
+            const badge = `<span class="insp-tag${pAttr ? ' anc' : ''}"${pAttr}>${esc(x.lineOf || (x.via && x.via[0]) || 'parent')}</span>`;
+            return layRow(x, badge);
+          }).join('');
+        }
+      }
     }
     if (!h) h = '<div class="empty">Nothing inspected.</div>';
     el.innerHTML = h;
@@ -3457,14 +3747,260 @@ button.prom{font-weight:700;outline:2px solid var(--acc);outline-offset:-2px}but
     if (t.dataset.up != null && d) { const p = d.path[+t.dataset.up]; if (p) { inspCur = { d: DBG.describe(p.win), h: inspCur.h }; renderInsp(); dbg && dbg.flash(p.win); } return; }
     const a = t.dataset.i;
     if (a === 'cp') copy(t.dataset.v, 'value');
-    else if (a === 'vis' && d) { try { d.win.visible = !d.win.visible; } catch (e) { toast('Could not change visibility: ' + e.message); } inspCur.d = DBG.describe(d.win); renderInsp(); }
+    else if (a === 'vis' && d) { inspApplyProp(d.win, 'visible', !d.win.visible); const cb = $('insp').querySelector('[data-ie="visible"]'); if (cb) cb.checked = !!inspCur.d.visible; }
+    else if (a === 'reset' && d) { inspResetWin(d.win); }
     else if (a === 'hl' && d) dbg && dbg.flash(d.win, 4000);
     else if (a === 'idx') { if (HX) { await HX.ensure(buildKey()).catch(() => {}); renderInsp(); } }
-    else if (a === 'lay') { setTab('hab'); habInit(); const ok = await habOpenFile(t.dataset.b, t.dataset.n, +t.dataset.l || 0); if (ok) toast(`Opened ${t.dataset.n} at line ${t.dataset.l}`); }
+    else if (a === 'lay') { setTab('hab'); habInit(); const ok = await habOpenFile(t.dataset.b, t.dataset.n, +t.dataset.l || 0, t.dataset.m || ''); if (ok) toast(`Opened ${t.dataset.n}${typeof ok === 'number' ? ' at line ' + ok : (+t.dataset.l ? ' at line ' + t.dataset.l : '')}`); }
     else if (a === 'hab') { await habOpenPack(t.dataset.p, t.dataset.u || undefined); }
     else if (a === 'rpk') { S.q = 'int:' + t.dataset.v; $('q').value = S.q; persist(); refilter(); setTab('log'); }
     else if (a === 'exp' || a === 'expc' || a === 'expxml' || a === 'expall') inspExport(a);
   });
+  const onInspEdit = ev => {
+    const inp = ev.target && ev.target.closest ? ev.target.closest('[data-ie]') : null;
+    if (!inp || !inspCur || !inspCur.d) return;
+    const w = inspCur.d.win, prop = inp.dataset.ie;
+    if (prop === 'visible') { inspApplyProp(w, 'visible', !!inp.checked); return; }
+    if (prop === 'caption') { inspApplyProp(w, 'caption', inp.value); return; }
+    const num = Number(inp.value);
+    if (!Number.isFinite(num)) return;
+    inspApplyProp(w, prop, (prop === 'width' || prop === 'height') ? Math.max(0, num) : num);
+  };
+  $('insp').addEventListener('input', onInspEdit);
+  $('insp').addEventListener('change', onInspEdit);
+
+  // ---------- studio ----------
+  (() => {
+    const DRAFT_KEY = 'habboHook.studioDraft';
+    const LIVE_KEY = 'habboHook.studioLive';
+    const TPL = {
+      minimal: [
+        '// ==HabboPlugin==',
+        '// @id my-plugin',
+        '// @name My Plugin',
+        '// @version 1.0.0',
+        '// @author You',
+        '// @description Minimal plugin template',
+        '// @api 7',
+        '// ==/HabboPlugin==',
+        '',
+        'const room = api.room();',
+        "console.log('Loaded in:', room ? room.name : 'No room', '| users:', api.users().length);",
+      ].join('\n'),
+      window: [
+        '// ==HabboPlugin==',
+        '// @id my-window',
+        '// @name My Window',
+        '// @version 1.0.0',
+        '// @author You',
+        '// @description Basic window plugin',
+        '// @api 7',
+        '// ==/HabboPlugin==',
+        '',
+        "const win = api.ui.window('My Window', { id: 'main', width: 320, height: 220, minWidth: 220, minHeight: 160 });",
+        "win.body.innerHTML = '<div style=\"padding:10px\"><b>Hello from Studio!</b></div>';",
+        'api.onOpen(() => win.show());',
+      ].join('\n'),
+      logger: [
+        '// ==HabboPlugin==',
+        '// @id packet-logger',
+        '// @name Packet Logger',
+        '// @version 1.0.0',
+        '// @author You',
+        '// @description Logs incoming named packets',
+        '// @api 7',
+        '// ==/HabboPlugin==',
+        '',
+        "console.log('Listening for incoming packets…');",
+        "api.onPacket('in', '*', p => {",
+        "  if (p.name) console.log('[IN]', p.name, '#' + p.header, '(' + p.length + 'b)');",
+        '});',
+      ].join('\n'),
+      pulse: [
+        '// ==HabboPlugin==',
+        '// @id room-pulse',
+        '// @name Room Pulse',
+        '// @version 1.0.0',
+        '// @author Hook',
+        '// @description Live room activity & chat monitor',
+        '// @api 7',
+        '// ==/HabboPlugin==',
+        '',
+        "const esc = s => String(s == null ? '' : s).replace(/[&<>\"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '\"': '&quot;' }[c]));",
+        'api.ui.style(',
+        "  '.rp-wrap{display:flex;flex-direction:column;gap:6px;padding:8px;height:100%;box-sizing:border-box;color:var(--ink)}' +",
+        "  '.rp-top{display:flex;align-items:center;gap:6px;flex-wrap:wrap}' +",
+        "  '.rp-room{font-weight:700;font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1;min-width:80px}' +",
+        "  '.rp-bdg{padding:1px 6px;border:1px solid var(--line2);background:var(--bg2);font-size:10px;border-radius:3px;white-space:nowrap}' +",
+        "  '.rp-bdg.ok{color:var(--ok);border-color:var(--ok)}' +",
+        "  '.rp-bar{display:flex;gap:6px;align-items:center}' +",
+        "  '.rp-bar input{flex:1;min-width:0;padding:2px 6px;font:inherit;background:var(--field);color:var(--ink);border:1px solid var(--line)}' +",
+        "  '.rp-feed{flex:1;min-height:0;overflow:auto;border:1px solid var(--line2);background:var(--field);padding:4px 6px;font-size:11px;user-select:text}' +",
+        "  '.rp-row{padding:2px 4px;border-bottom:1px solid var(--line2);display:flex;gap:6px;align-items:baseline}' +",
+        "  '.rp-row:last-child{border-bottom:0}.rp-t{color:var(--mut);font-size:10px;flex:none}' +",
+        "  '.rp-tag{font-size:9px;padding:0 4px;border-radius:2px;text-transform:uppercase;background:var(--bg2);color:var(--mut);flex:none}' +",
+        "  '.rp-row.shout .rp-tag{color:var(--out)}.rp-row.whisper .rp-tag{color:var(--acc)}.rp-row.wired .rp-tag{color:var(--ok)}' +",
+        "  '.rp-msg{word-break:break-word}'",
+        ');',
+        "const win = api.ui.window('Room Pulse', { id: 'main', width: 360, height: 300, minWidth: 260, minHeight: 200 });",
+        "const feed = []; let filter = '';",
+        'win.body.innerHTML =',
+        "  '<div class=\"rp-wrap\">' +",
+        "  '<div class=\"rp-top\"><span class=\"rp-room\" id=\"rpRoom\">No room</span><span class=\"rp-bdg ok\" id=\"rpUsers\">0 users</span><span class=\"rp-bdg\" id=\"rpMsgs\">0 msgs</span></div>' +",
+        "  '<div class=\"rp-bar\"><input id=\"rpQ\" type=\"search\" placeholder=\"Filter chat…\"><button id=\"rpClr\">Clear</button></div>' +",
+        "  '<div class=\"rp-feed\" id=\"rpFeed\"></div></div>';",
+        "const $r = id => win.body.querySelector('#' + id);",
+        "$r('rpQ').addEventListener('input', e => { filter = e.target.value.trim().toLowerCase(); render(); });",
+        "$r('rpClr').addEventListener('click', () => { feed.length = 0; render(); });",
+        'function render() {',
+        '  const room = api.room(), users = api.users();',
+        "  $r('rpRoom').textContent = room && room.name ? room.name : 'No room';",
+        "  $r('rpUsers').textContent = users.length + (users.length === 1 ? ' user' : ' users');",
+        "  $r('rpMsgs').textContent = feed.length + (feed.length === 1 ? ' msg' : ' msgs');",
+        "  const list = filter ? feed.filter(m => (m.user + ' ' + m.text).toLowerCase().includes(filter)) : feed;",
+        "  $r('rpFeed').innerHTML = list.length",
+        "    ? list.map(m => '<div class=\"rp-row ' + esc(m.type) + '\"><span class=\"rp-t\">' + esc(m.time) + '</span><span class=\"rp-tag\">' + esc(m.type) + '</span><span class=\"rp-msg\"><b>' + esc(m.user) + ':</b> ' + esc(m.text) + '</span></div>').join('')",
+        "    : '<div style=\"color:var(--mut);padding:6px\">Waiting for chat…</div>';",
+        '}',
+        "api.on('room', render);",
+        "api.on('users', render);",
+        "api.onPacket('in', ['Chat', 'Shout', 'Whisper'], p => {",
+        '  const c = p.chat; if (!c) return;',
+        "  const item = { time: api.formatTime(Date.now()), type: c.type || 'normal', user: c.userName || '#' + c.index, text: c.text };",
+        '  feed.unshift(item); if (feed.length > 80) feed.pop();',
+        "  console.log('[' + item.type + '] ' + item.user + ': ' + item.text);",
+        '  render();',
+        '});',
+        'api.onOpen(() => { render(); win.show(); });',
+      ].join('\n'),
+    };
+
+    const codeEl = $('stCode'), gutEl = $('stGut'), logEl = $('stLog');
+    const runBtn = $('stRun'), stopBtn = $('stStop'), liveEl = $('stLive'), tplEl = $('stTpl');
+    const instBtn = $('stInstall'), expBtn = $('stExport'), clrBtn = $('stClear');
+    const statEl = $('stStat'), statTxt = $('stStatTxt'), tabDot = $('stTabDot');
+    if (!codeEl) return;
+
+    let liveT = 0;
+    const plug = () => globalThis.__habboPlugins;
+    const tsNow = () => { const d = new Date(); return [d.getHours(), d.getMinutes(), d.getSeconds()].map(n => String(n).padStart(2, '0')).join(':'); };
+
+    function logLine(level, text) {
+      const row = document.createElement('div');
+      row.className = 'st-row ' + (level || 'log');
+      const tm = document.createElement('span'); tm.className = 'st-tm'; tm.textContent = '[' + tsNow() + ']';
+      row.appendChild(tm);
+      row.appendChild(document.createTextNode(String(text == null ? '' : text)));
+      logEl.appendChild(row);
+      while (logEl.childNodes.length > 200) logEl.removeChild(logEl.firstChild);
+      logEl.scrollTop = logEl.scrollHeight;
+    }
+
+    function setState(st) {
+      const running = !!(st && st.running);
+      const err = st && st.status === 'error';
+      statEl.classList.toggle('on', running);
+      statEl.classList.toggle('err', !running && err);
+      statTxt.textContent = running ? 'Running' : (err ? 'Error' : 'Idle');
+      stopBtn.disabled = !running;
+      if (tabDot) tabDot.classList.toggle('on', running);
+    }
+
+    let lastLines = 0;
+    function syncGutter() {
+      const n = (codeEl.value.match(/\n/g) || []).length + 1;
+      if (n !== lastLines) {
+        lastLines = n;
+        let out = '';
+        for (let i = 1; i <= n; i++) out += (i > 1 ? '\n' : '') + i;
+        gutEl.textContent = out;
+      }
+      gutEl.scrollTop = codeEl.scrollTop;
+    }
+
+    function saveDraft() {
+      try { localStorage.setItem(DRAFT_KEY, codeEl.value); } catch {}
+    }
+
+    function runStudio(isLive) {
+      clearTimeout(liveT);
+      const P = plug();
+      if (!P || typeof P.runPreview !== 'function') { logLine('error', 'Plugin runtime unavailable'); return; }
+      const src = codeEl.value;
+      if (!src.trim()) { if (!isLive) logLine('warn', 'Editor is empty'); return; }
+      const res = P.runPreview(src, { onLog: logLine, onStatus: setState });
+      if (res && res.ok) logLine('sys', (isLive ? 'Reloaded: ' : 'Running: ') + (res.name || res.id));
+    }
+
+    function stopStudio() {
+      clearTimeout(liveT);
+      const P = plug();
+      if (P && typeof P.stopPreview === 'function' && P.stopPreview()) logLine('sys', 'Stopped');
+      setState({ running: false, status: 'off' });
+    }
+
+    // Restore saved draft & live toggle
+    try {
+      const saved = localStorage.getItem(DRAFT_KEY);
+      codeEl.value = saved != null ? saved : TPL.minimal;
+      liveEl.checked = localStorage.getItem(LIVE_KEY) === '1';
+    } catch { codeEl.value = TPL.minimal; }
+    syncGutter();
+
+    codeEl.addEventListener('scroll', () => { gutEl.scrollTop = codeEl.scrollTop; });
+    codeEl.addEventListener('input', () => {
+      syncGutter(); saveDraft();
+      if (liveEl.checked) { clearTimeout(liveT); liveT = setTimeout(() => runStudio(true), 450); }
+    });
+    codeEl.addEventListener('keydown', e => {
+      if (e.key === 'Tab') {
+        e.preventDefault();
+        const s = codeEl.selectionStart, en = codeEl.selectionEnd;
+        codeEl.value = codeEl.value.slice(0, s) + '  ' + codeEl.value.slice(en);
+        codeEl.selectionStart = codeEl.selectionEnd = s + 2;
+        syncGutter(); saveDraft();
+      } else if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+        e.preventDefault(); runStudio(false);
+      }
+    });
+
+    runBtn.addEventListener('click', () => runStudio(false));
+    stopBtn.addEventListener('click', stopStudio);
+    clrBtn.addEventListener('click', () => { logEl.textContent = ''; });
+    liveEl.addEventListener('change', () => { try { localStorage.setItem(LIVE_KEY, liveEl.checked ? '1' : '0'); } catch {} });
+    tplEl.addEventListener('change', () => {
+      const k = tplEl.value; tplEl.value = '';
+      if (!k || !TPL[k]) return;
+      codeEl.value = TPL[k]; syncGutter(); saveDraft();
+      if (liveEl.checked) { clearTimeout(liveT); liveT = setTimeout(() => runStudio(true), 200); }
+    });
+
+    instBtn.addEventListener('click', async () => {
+      const P = plug();
+      if (!P || typeof P.installText !== 'function') { logLine('error', 'Plugin runtime unavailable'); return; }
+      const src = codeEl.value;
+      try {
+        const p = P.parsePlugin(src);
+        const r = await P.installText(src, p.meta.id + '.js');
+        const msg = 'Installed ' + r.id + (r.replaced ? ' (updated)' : '');
+        logLine('sys', msg); toast(msg);
+      } catch (e) {
+        logLine('error', e && e.message ? e.message : String(e));
+      }
+    });
+
+    expBtn.addEventListener('click', async () => {
+      const P = plug();
+      if (!P || typeof P.packHook !== 'function') { logLine('error', 'Export unavailable'); return; }
+      try {
+        const res = await P.packHook(codeEl.value);
+        download(res.filename, res.text, 'text/plain;charset=utf-8');
+        logLine('sys', 'Exported ' + res.filename);
+      } catch (e) {
+        logLine('error', e && e.message ? e.message : String(e));
+      }
+    });
+  })();
 
   // ---------- go ----------
   for (const e of H.log) { summarise(e); S.entries.push(e); if (match(e)) S.filtered.push(e); }
@@ -3473,8 +4009,8 @@ button.prom{font-weight:700;outline:2px solid var(--acc);outline-offset:-2px}but
   refreshBuild();
   S.inited = true; if (S.min) { S.full = { w: ui.w || 860, h: ui.h || 640 }; panel.classList.add('min'); $('cptb').title = 'Expand'; }
   if (S.tab && S.tab !== 'log') setTab(S.tab);
-  function welcomeIfFirst() {
-    if (lsGet('habboHook.welcomed', false)) return;
+  function welcomeIfFirst(after) {
+    if (lsGet('habboHook.welcomed', false)) return false;
     lsSet('habboHook.welcomed', true);
     const mtKey = esc(keyLabel(keys.mt)), exKey = esc(keyLabel(keys.ex));
     const w = makeWindow({ title: 'Welcome', key: 'welcome', width: 420, height: 400, minWidth: 300, minHeight: 260, popOut: false, cls: 'welc' });
@@ -3497,7 +4033,7 @@ button.prom{font-weight:700;outline:2px solid var(--acc);outline-offset:-2px}but
       `<div class="welc-acts"><button type="button" class="go welc-ok">Got it</button></div>`;
     const ok = w.body.querySelector('.welc-ok');
     if (ok) ok.onclick = () => w.close();
-    w.onClose(() => { try { w.destroy(); } catch {} });
+    w.onClose(() => { try { w.destroy(); } catch {} if (after) after(); });
     w.show();
     requestAnimationFrame(() => {
       const r = w.el.getBoundingClientRect();
@@ -3505,6 +4041,72 @@ button.prom{font-weight:700;outline:2px solid var(--acc);outline-offset:-2px}but
       w.el.style.top = Math.max(8, Math.round((innerHeight - r.height) / 2) - 24) + 'px';
       clampBox(w.el);
     });
+    return true;
+  }
+  // First launch: pick a window style once, with example windows; afterwards only in Settings.
+  let stylePickOpen = false;
+  function stylePickerIfFirst() {
+    if (stylePickOpen || !WS || lsGet('habboHook.styleChosen', false)) return false;
+    stylePickOpen = true;
+    let cur = winStyleId();
+    const ex = [];
+    const w = makeWindow({ title: 'Window style', key: 'style-pick', width: 270, height: 230, minWidth: 230, minHeight: 190, popOut: false, cls: 'welc wsp' });
+    w.body.innerHTML =
+      `<div class="welc-scroll"><h1>Choose a window style</h1><div class="wsp-list"></div><p class="note">Change it later in Settings.</p></div>` +
+      `<div class="welc-acts"><button type="button" class="wsp-prev" title="Previous">&lt;</button><button type="button" class="wsp-next" title="Next">&gt;</button><button type="button" class="go wsp-ok">Use this</button></div>`;
+    const list = w.body.querySelector('.wsp-list');
+    const paint = () => { for (const b of list.querySelectorAll('button')) b.classList.toggle('on', b.dataset.ws === cur); };
+    const preview = id => { cur = id; SETTINGS.windowStyle = id; paint(); applyWinStyle(); };
+    for (const [id, label] of WS_LIST) {
+      const b = document.createElement('button'); b.type = 'button'; b.dataset.ws = id; b.textContent = label;
+      b.onclick = () => preview(id); list.appendChild(b);
+    }
+    const step = d => { const i = WS_LIST.findIndex(s => s[0] === cur); preview(WS_LIST[(i + d + WS_LIST.length) % WS_LIST.length][0]); };
+    w.body.querySelector('.wsp-prev').onclick = () => step(-1);
+    w.body.querySelector('.wsp-next').onclick = () => step(1);
+    let done = false;
+    const finish = () => {
+      if (done) return; done = true; stylePickOpen = false;
+      SETTINGS.windowStyle = cur; saveSettings(); lsSet('habboHook.styleChosen', true);
+      for (const x of ex) { try { x.destroy(); } catch {} }
+      try { w.destroy(); } catch {}
+      applyWinStyle();
+      if ($('setwin') && $('setwin').classList.contains('show')) fillSettings();
+    };
+    w.body.querySelector('.wsp-ok').onclick = () => w.close();
+    w.onClose(finish);
+    // Example windows: compact previews of Explorer, Settings and Plugins.
+    const mk = (title, key, html) => { const x = makeWindow({ title, key: 'style-ex-' + key, width: 280, height: 210, minWidth: 220, minHeight: 150, popOut: false, cls: 'wsx' }); x.body.innerHTML = html; x.onClose(() => { try { x.destroy(); } catch {} }); ex.push(x); return x; };
+    const tabsOf = (x, sel) => { for (const t of x.body.querySelectorAll('.tab')) t.onclick = () => { for (const o of x.body.querySelectorAll('.tab')) o.classList.toggle('sel', o === t); if (sel) sel(t.textContent); }; };
+    const rowsOf = x => { for (const tr of x.body.querySelectorAll('tr')) tr.onclick = () => { for (const o of x.body.querySelectorAll('tr')) o.classList.toggle('on', o === tr); }; };
+    const exp = mk('Explorer', 'explorer',
+      '<div class="wsx-pane"><input type="search" placeholder="Search"></div>' +
+      '<table><tbody>' + ['habbo_window_layout_frame_xml', 'habbo_skin_frame_xml', 'habbo_blue_skin_png', 'habbo_skin_button_tab_xml', 'text_styles_css'].map((n, i) => '<tr' + (i === 0 ? ' class="on"' : '') + '><td>' + n + '</td></tr>').join('') + '</tbody></table>' +
+      '<div class="wsx-pane"><div class="wsx-row"><button type="button">Export</button><button type="button">Preview</button></div></div>');
+    rowsOf(exp);
+    const set = mk('Settings', 'settings',
+      '<details class="setsec" open><summary class="setsum">Appearance</summary><div class="setsec-body">' +
+      '<div class="setrow wrap"><span>Window style</span><button type="button" class="on">Default</button><button type="button">Modern</button><button type="button">Clean</button></div>' +
+      '<div class="setgrid"><label>Title bars <input type="color" value="#418db0"></label><label>Accent <input type="color" value="#000000"></label></div>' +
+      '</div></details>' +
+      '<details class="setsec" open><summary class="setsum">Mod Tools</summary><div class="setsec-body"><label class="mtd"><input type="checkbox" checked> Admin mode</label></div></details>');
+    for (const b of set.body.querySelectorAll('.setrow button')) b.onclick = () => { for (const o of set.body.querySelectorAll('.setrow button')) o.classList.toggle('on', o === b); };
+    const plug = mk('Plugins', 'plugins',
+      '<div class="tabs"><span class="tab sel">Installed</span><span class="tab">Store</span></div>' +
+      '<table><tbody>' + ['Hook Tools', 'Window Kit', 'DOOM TV'].map(n => '<tr><td>' + n + '</td><td class="wsx-act"><button type="button">Open</button> <button type="button">Toggle</button></td></tr>').join('') + '</tbody></table>');
+    tabsOf(plug);
+    paint(); applyWinStyle();
+    w.show(); for (const x of ex) x.show();
+    requestAnimationFrame(() => {
+      const G = 12, all = [w, ...ex], sz = [[270, 230], [300, 210], [270, 236], [300, 210]];
+      const cw = Math.max(sz[0][0], sz[2][0]), rh = Math.max(sz[0][1], sz[1][1]);
+      const tw = cw + G + Math.max(sz[1][0], sz[3][0]), th = rh + G + Math.max(sz[2][1], sz[3][1]);
+      const x0 = Math.max(8, Math.round((innerWidth - tw) / 2)), y0 = Math.max(8, Math.round((innerHeight - th) / 2));
+      const pos = [[x0, y0], [x0 + cw + G, y0], [x0, y0 + rh + G], [x0 + cw + G, y0 + rh + G]];
+      all.forEach((x, i) => { const e = x.el; e.style.width = sz[i][0] + 'px'; e.style.height = sz[i][1] + 'px'; e.style.left = pos[i][0] + 'px'; e.style.top = pos[i][1] + 'px'; clampBox(e); });
+      bringFront(w.el);
+    });
+    return true;
   }
   const PATCH_NOTES_URL = 'https://raw.githubusercontent.com/Femq/habbo-hook/main/patch_notes.json';
   let patchNotesRequestId = 0;
@@ -3536,37 +4138,78 @@ button.prom{font-weight:700;outline:2px solid var(--acc);outline-offset:-2px}but
       window.postMessage({ __hkpop: 1, to: 'bridge', op: 'ping' }, location.origin);
     });
   }
-  async function fetchPatchNotes(version) {
-    const catalog = JSON.parse(await fetchPatchNotesFrom(PATCH_NOTES_URL));
-    if (!catalog || typeof catalog !== 'object' || Array.isArray(catalog)) throw new Error('invalid patch notes catalog');
-    return Object.prototype.hasOwnProperty.call(catalog, version) ? catalog[version] : null;
+  function cmpPatchVer(a, b) {
+    const pa = String(a).split('.'), pb = String(b).split('.');
+    for (let i = 0; i < Math.max(pa.length, pb.length); i++) {
+      const sa = pa[i] || '0', sb = pb[i] || '0';
+      const na = /^\d+$/.test(sa) ? Number(sa) : NaN, nb = /^\d+$/.test(sb) ? Number(sb) : NaN;
+      if (!Number.isNaN(na) && !Number.isNaN(nb)) { if (na !== nb) return na - nb; }
+      else if (sa !== sb) return sa < sb ? -1 : 1;
+    }
+    return 0;
+  }
+  async function fetchPatchNotes() {
+    const text = await fetchPatchNotesFrom(PATCH_NOTES_URL);
+    const raw = JSON.parse(text);
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw new Error('invalid patch notes catalog');
+    const catalog = {};
+    for (const [ver, list] of Object.entries(raw)) {
+      if (!Array.isArray(list) || !list.length || list.length > 50) continue;
+      if (list.some(n => typeof n !== 'string' || !n.trim() || n.length > 500)) continue;
+      catalog[ver] = list.map(n => n.trim());
+    }
+    const versions = Object.keys(catalog).sort(cmpPatchVer);
+    return { catalog, versions };
   }
   let patchNotesOpen = false;
   async function patchNotesIfNew(onClose, force) {
     const version = String(H.extVersion || '');
-    if (!version || patchNotesOpen || (!force && lsGet('habboHook.patchNotesSeen', '') === version)) return false;
-    let notes;
+    const lastSeen = String(lsGet('habboHook.patchNotesSeen', '') || '');
+    if (!version || patchNotesOpen || (!force && lastSeen === version)) return false;
+    let data;
     try {
-      notes = await fetchPatchNotes(version);
-      if (notes == null) { if (force) toast('No patch notes for this version'); return false; }
-      if (!Array.isArray(notes) || notes.length > 20 || notes.some(note => typeof note !== 'string' || !note.trim() || note.length > 500)) {
-        throw new Error('invalid notes for version ' + version);
-      }
-      notes = notes.map(note => note.trim());
+      data = await fetchPatchNotes();
     } catch (e) {
       if (force) toast('Patch notes unavailable');
       return false;
     }
-    if (!notes.length) { if (force) toast('No patch notes for this version'); return false; }
+    const { catalog, versions } = data;
+    let idx = versions.indexOf(version);
+    if (idx < 0) {
+      if (!force || !versions.length) { if (force) toast('No patch notes for this version'); return false; }
+      idx = versions.length - 1;
+    }
     patchNotesOpen = true;
-    const w = makeWindow({ title: `What's new in Hook Packet Tools ${version}`, key: 'patch-notes-' + version, width: 440, height: 360, minWidth: 300, minHeight: 240, popOut: false, cls: 'welc' });
+    const w = makeWindow({ title: `What's new in Hook Packet Tools ${versions[idx]}`, key: 'patch-notes-' + version, width: 440, height: 360, minWidth: 300, minHeight: 240, popOut: false, cls: 'welc' });
     w.body.innerHTML =
-      `<div class="welc-scroll">` +
-        `<h1>What's new in Hook Packet Tools ${esc(version)}</h1>` +
+      `<div class="welc-scroll"></div>` +
+      `<div class="welc-acts">` +
+        (versions.length > 1 ? `<button type="button" class="pn-prev">Previous</button><button type="button" class="pn-next">Next</button><span class="pn-pos"></span>` : '') +
+        `<button type="button" class="go welc-ok">Got it</button>` +
+      `</div>`;
+    const sc = w.body.querySelector('.welc-scroll');
+    const prevBtn = w.body.querySelector('.pn-prev');
+    const nextBtn = w.body.querySelector('.pn-next');
+    const posEl = w.body.querySelector('.pn-pos');
+    const drawNotes = () => {
+      const v = versions[idx];
+      const notes = catalog[v] || [];
+      w.setTitle(`What's new in Hook Packet Tools ${v}`);
+      sc.innerHTML =
+        `<h1>What's new in Hook Packet Tools ${esc(v)}</h1>` +
         `<p>Here are the changes in this update:</p>` +
-        notes.map(note => `<p class="bullet">·&nbsp;${esc(note)}</p>`).join('') +
-      `</div>` +
-      `<div class="welc-acts"><button type="button" class="go welc-ok">Got it</button></div>`;
+        notes.map(note => `<p class="bullet">·&nbsp;${esc(note)}</p>`).join('');
+      sc.scrollTop = 0;
+      if (prevBtn) prevBtn.disabled = idx <= 0;
+      if (nextBtn) nextBtn.disabled = idx >= versions.length - 1;
+      if (posEl) {
+        const isNew = !!(lastSeen && cmpPatchVer(v, lastSeen) > 0);
+        posEl.innerHTML = `v${esc(v)} (${idx + 1}/${versions.length})` + (isNew ? ` <span class="pn-new">New</span>` : '');
+      }
+    };
+    if (prevBtn) prevBtn.onclick = () => { if (idx > 0) { idx--; drawNotes(); } };
+    if (nextBtn) nextBtn.onclick = () => { if (idx < versions.length - 1) { idx++; drawNotes(); } };
+    drawNotes();
     const ok = w.body.querySelector('.welc-ok');
     if (ok) ok.onclick = () => w.close();
     lsSet('habboHook.patchNotesSeen', version);
@@ -3590,9 +4233,10 @@ button.prom{font-weight:700;outline:2px solid var(--acc);outline-offset:-2px}but
     if (mtShown) setMt(true); else { syncMtDock(); }
     showKeys(); applyTheme(); applyHud(); applyToolVis();
     for (const t of POP_TABS) if (popGeom[t] && popGeom[t].on) popOut(t);
-    patchNotesIfNew(welcomeIfFirst).then(shown => {
-      if (!shown) welcomeIfFirst();
-    }).catch(() => welcomeIfFirst());
+    const intro = () => { if (!welcomeIfFirst(stylePickerIfFirst)) stylePickerIfFirst(); };
+    patchNotesIfNew(intro).then(shown => {
+      if (!shown) intro();
+    }).catch(() => intro());
   }
   $('hkNotes').onclick = () => { patchNotesIfNew(null, true).catch(() => toast('Patch notes unavailable')); };
   const launchMode = () => H.launch || 'scripter';

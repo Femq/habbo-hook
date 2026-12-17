@@ -25,5 +25,18 @@
     "Removed the duplicate Reset section button from Appearance.",
     "Plugin API 6: overlays, keyboard shortcuts, room screenshots (captureRoom) and file downloads.",
     "Removed the downloads and site access permissions."
+  ],
+  "1.5.2": [
+    "Habbo client build 140 packet support and improved auto-naming (v4) with field-count gap matching for future builds.",
+    "Window styles: choose from 6 window skins in Settings > Appearance (Plain, Classic, Modern, Clean, Dark, and Leaderboard), cut live from the client.",
+    "Admin mode: extra IDs, class names, coordinates, rotation, state and owner details inside the client's info panels (toggle in Settings).",
+    "Explorer: added Studio, a live JS plugin editor with Run, Stop, Live hot-reload, templates, Console, Install and Export .hook.",
+    "Explorer: added Inspector live edit (X, Y, W, H, Visible, Caption, Reset) and direct XML jump to the selected node.",
+    "Plugin API 7: client UI layer (api.ui.client) with automatic restore on stop/unload, plus Restore client UI in Settings > Advanced.",
+    "Plugins & Store UI overhaul: compact status dots, custom plugin icons, native Habbo icons, readable Open button across themes, and independent scrolling.",
+    "Assets: added a packs toggle in main search with 32x32 icons and keyboard navigation, plus fixed returning from Search packs.",
+    "Composer: added wire structure for SetChatStylePreference (3155) and fixed confidence warnings on known packet names.",
+    "Patch notes: added Previous and Next buttons to browse earlier versions.",
+    "Fixed 9-slice window frame borders."
   ]
 }

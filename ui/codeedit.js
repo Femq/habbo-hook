@@ -305,6 +305,19 @@
     return {
       dirty: isDirty, get value() { return ta.value; }, setValue: t => { setText(t); }, save, format, validate: () => validate(),
       find: showFind, goto: (line) => { const ls = ta.value.split('\n'); let p = 0; for (let i = 0; i < Math.min(line - 1, ls.length); i++) p += ls[i].length + 1; ta.setSelectionRange(p, p); reveal(p); },
+      gotoMatch: (needle, fallbackLine) => {
+        const txt = ta.value;
+        if (needle) {
+          const idx = txt.indexOf(needle);
+          if (idx >= 0) { ta.focus(); ta.setSelectionRange(idx, idx + needle.length); reveal(idx); return txt.slice(0, idx).split('\n').length; }
+        }
+        if (fallbackLine > 0) {
+          const ls = txt.split('\n'); let p = 0;
+          for (let i = 0; i < Math.min(fallbackLine - 1, ls.length); i++) p += ls[i].length + 1;
+          ta.focus(); ta.setSelectionRange(p, p); reveal(p); return fallbackLine;
+        }
+        return 0;
+      },
       setEdited: v => { q('.ce-ed').textContent = v ? 'edited' : ''; },
       destroy() { destroyed = true; fmtTok++; clearTimeout(vt); clearTimeout(paintT); host.innerHTML = ''; }, root,
     };

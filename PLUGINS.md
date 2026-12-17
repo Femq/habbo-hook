@@ -1,4 +1,4 @@
-# Plugin reference (plugin API 6)
+# Plugin reference (plugin API 7)
 
 New to plugins? Start with the [plugin-building guide](docs/PLUGIN-GUIDE.md) (a short guide with API snippets). This file is the full reference.
 
@@ -37,7 +37,7 @@ One plain JavaScript file. A header block, then the plugin's code. The code is t
 // @version     1.0.0                (required)
 // @author      You
 // @description One line about what it does.
-// @api         6                    (plugin API version it needs; default 1)
+// @api         7                    (plugin API version it needs; default 1)
 // @background  true                 (optional: run while Enabled even with the window closed; default = session)
 // @permissions send                 (optional: asks for send permission; without it the plugin only reads)
 // @sends       MoveObject, UseFurniture   (optional: the only packets it may send; empty = any, with a warning)
@@ -123,6 +123,45 @@ mistakes from breaking things; it is not a security sandbox. Only install plugin
 - `api.ui.captureRoom(clickEvent)` → Promise of `{ blob, width, height, view }`: a PNG of the current room drawn by the client's own screenshot renderer (the same image Habbo's `:screenshot` saves: the whole room at 100% zoom, no windows), without opening a save dialog and without sending anything. `view` describes the live screen so you can line things up: `scale` (current zoom), `offsetX`/`offsetY` (room position on screen), `originX`/`originY` (where the room's top-left sits in the image's room space) and `baseWidth`/`baseHeight` (room view size). A screen point (x, y) in the room view lands at `((x - offsetX) / scale - originX, (y - offsetY) / scale - originY)` in the image. Pass the real click event; rejects when the client hook is unavailable (unsupported build) or you are not in a room.
 - `api.ui.toast(text)`, `await api.ui.confirm(title, text, okLabel)` (Habbo dialog)
 - `api.onOpen(fn)`: what **Open** in the Plugins window does (after the runtime has started a session plugin). Show your window here.
+### Client UI (API 7): `api.ui.client`
+Hide, restyle or replace parts of the game's own UI. Infrastructure only: the client's internal names change every
+build, so Hook finds each part by structure. On an unknown build `available` is `false`, calls return
+`{ ok: false, supported: false }` and nothing changes.
+
+Part ids: `toolbar`, `friendbar`, `chatinput`, `infostand`, `roomtools`, `purse`, `navigator`, `catalog`, `inventory`,
+`friendlist`, `messenger`. Navigator, catalogue, inventory, friend list and messenger are rebuilt each time they open,
+so a hide or style is re-applied automatically when they reappear. `roomtools` and `purse` are experimental.
+
+- `api.ui.client.available` → `true` when the client UI hooks are present.
+- `api.ui.client.list()` → array of capability objects (below), one per part id.
+- `api.ui.client.capabilities(id)` → `{ id, label, supported, present, onDemand, experimental, hide, show, style: { alpha, tint, filter }, replace, forward: [...], owner }`.
+  `present` = the part exists right now. `forward` lists the verified actions for `replace` (`'send'` for `chatinput`, `'click'` for `toolbar`). `owner` = the plugin id holding it, or `null`.
+- `api.ui.client.hide(id)` / `show(id)` → `{ ok, id, supported, reason? }`. Hidden parts also stop taking clicks.
+  If the client tries to show a hidden part, Hook keeps it hidden and remembers the request; restoring puts back what the client last asked for.
+- `api.ui.client.style(id, { alpha, tint, filter })` → result. `alpha` 0–1, `tint` number or `"#rrggbb"`, `filter` a Pixi filter or array (`null` clears). Pass `{}` to clear the style.
+  `tint` and `filter` need the Pixi hook (`capabilities(id).style.tint`).
+- `api.ui.client.replace(id, { mount(el, ctx), unmount() })` → result. Hides the original and gives you `el`, a page element kept on top of the original's place (follows moves and resizes).
+  `ctx.rect` (page pixels, plus `rect.stage` in game pixels), `ctx.forwards` (available actions), `ctx.forward(action, ...args)`:
+  - `chatinput`: `ctx.forward('send', text, { mode: 'talk' | 'shout' | 'whisper', to })` sends through the client's own chat path.
+  - `toolbar`: `ctx.forward('click', 'navigator')` acts like clicking that toolbar icon. Icons: `navigator`, `catalogue`, `inventory`, `memenu`, `games`, `help`, `achievements`, `progression`, `stories`, `reception`, `home`, `guide`, `builder`, `camera`, `wired_menu`, `roominfo`, `zoom`.
+  - `forward` must be called from a real click or key press, and throws when the action is not available. Parts with no verified action are display-only.
+  - If `mount` throws, the part is restored.
+- `api.ui.client.restore(id)` → `true` if something was undone. `restoreAll()` → number of parts restored. Both only touch your own changes.
+- `api.ui.client.on(id, 'created' | 'shown' | 'hidden' | 'disposed' | 'moved', fn)` → unsubscribe. `fn({ id, type, rect, suppressed })`; `suppressed: true` means the client tried to show a part you hid.
+- `api.ui.client.find({ name } | { tag })` → handle or `null` (**experimental**). Looks up a client window by its layout name or tag; pass the handle anywhere an id is accepted. `handle.window` is the raw client object, which can change with any client update.
+- `api.ui.client.pixi()` → `{ app, stage }` or `null` (**unstable**). The game's Pixi application, for advanced plugins. Not a stable API: no guarantees between client builds.
+
+Ownership: the first plugin to change a part owns it; another plugin's `hide` / `style` / `replace` on it throws a clear error until the owner restores it.
+Everything a plugin changed is restored when it stops, is disabled or removed, crashes, or the page unloads. **Settings → Advanced → Restore client UI** undoes every plugin's changes at once.
+
+```js
+// @api 7
+const c = api.ui.client;
+if (!c.available) return api.ui.toast('Client UI is not supported on this client version');
+c.hide('toolbar');
+c.style('friendbar', { alpha: 0.4 });
+api.onUnload(() => c.restoreAll());   // optional: stopping restores anyway
+```
 ### Storage, files, logging, time
 - `api.storage.get(key, default)`, `.set(key, value)`, `.remove(key)`, `.keys()`: async, per plugin, JSON values, IndexedDB.
 - `api.download(filename, text, mime = 'text/plain')`: saves a file from the page with a download link. `text` may be a string, `Blob`, `ArrayBuffer` or typed array. Folder parts and unsafe characters are removed from the filename.

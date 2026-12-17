@@ -422,6 +422,12 @@
     })();
     try { return await furniP; } catch (e) { furniP = null; throw e; }
   }
+  /** Sync furnidata lookup (null until ensureFurnidata has finished). */
+  function furniRecord(typeId, wallHint) {
+    const id = Number(typeId);
+    const rec = wallHint ? (furniWallById.get(id) || furniFloorById.get(id)) : (furniFloorById.get(id) || furniWallById.get(id));
+    return rec || furniById.get(id) || null;
+  }
   function furniRoot() {
     const he = HE();
     return (he && he.bases && he.bases.furni) || 'https://images.habbo.com/dcr/hof_furni/';
@@ -853,7 +859,7 @@
 
   const api = {
     roomFurni, floor, wall, inv, pets, clearRoom, backfillRoom, invItem,
-    ensureBases, ensureFurnidata, furniPack, resolveRoomAsset, resolveInvAsset,
+    ensureBases, ensureFurnidata, furniRecord, furniPack, resolveRoomAsset, resolveInvAsset,
     ensureFigureMeta, figureLibs, petLibs, resolveUnitAssets, petInfo, parseFigure, looksLikeFigure,
     searchPacks, furniIconUrl, furniBaseName, guessWindowAsset, resolveWindowAsset, petRaces: () => petRaces.slice(),
     _feed: onEntry,

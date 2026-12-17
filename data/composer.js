@@ -88,7 +88,7 @@
       if (want.includes('?')) warnings.push('some field types are not provable from the code (shown as ?); any type accepted there');
     }
     if (p.sig.includes('r')) warnings.push('raw [n] bytes are not typed; validation can\'t check them');
-    if (exp.t && exp.t.cf && exp.t.cf !== 'h' && exp.t.cf !== 'c') warnings.push(`the name ${exp.t.n} is only ${({ m: 'medium', l: 'low' })[exp.t.cf]} confidence`);
+    if (exp.t && exp.t.cf && exp.t.cf !== 'h' && exp.t.cf !== 'c' && exp.t.cf !== 'k') warnings.push(`the name ${exp.t.n} is only ${({ m: 'medium', l: 'low' })[exp.t.cf] || exp.t.cf} confidence`);
     return { ok: !errors.length, errors, warnings };
   }
   const TN = { i: 'int', s: 'string', B: 'bool', b: 'byte', u: 'short', l: 'long', d: 'double', f: 'float', r: 'raw byte', X: 'bytes' };

@@ -54,11 +54,20 @@
     }
     return { url: c.toDataURL('image/png'), w: W, h: H, B, ents };
   }
+  // Border slices come from the fixed (corner) and moving (far side) parts of the layout; stretch parts only
+  // tell which axes stretch. Shine / glow / curve overlays and the empty "null" part never move the slice lines.
+  const STRETCH = /^(strech|stretch|tiled)$/;
   function slices(ents, B) {
-    const st = ents.filter(e => e.tint !== false);
-    const hs = st.filter(e => e.h === 'strech'), vs = st.filter(e => e.v === 'strech');
-    const l = hs.length ? Math.min(...hs.map(e => e.r.x)) : 0, r = hs.length ? B.w - Math.max(...hs.map(e => e.r.x + e.r.w)) : 0;
-    const t = vs.length ? Math.min(...vs.map(e => e.r.y)) : 0, b = vs.length ? B.h - Math.max(...vs.map(e => e.r.y + e.r.h)) : 0;
+    const real = ents.filter(e => e.r.w && e.r.h && !/^shine|^glow|curve|^null$/.test(e.name));
+    const axis = (pos, size, key, total) => {
+      const S = real.filter(e => STRETCH.test(e[key]));
+      if (!S.length) return [0, 0];
+      const fx = real.filter(e => e[key] === 'fixed'), mv = real.filter(e => e[key] === 'move');
+      const lo = fx.length ? Math.max(...fx.map(e => e.r[pos] + e.r[size])) : Math.min(...S.map(e => e.r[pos]));
+      const hi = mv.length ? total - Math.min(...mv.map(e => e.r[pos])) : total - Math.max(...S.map(e => e.r[pos] + e.r[size]));
+      return lo + hi < total ? [lo, hi] : [0, 0];
+    };
+    const [l, r] = axis('x', 'w', 'h', B.w), [t, b] = axis('y', 'h', 'v', B.h);
     return { t, r, b, l };
   }
   const bimg = (d, s) => `border-style:solid;border-width:${s.t}px ${s.r}px ${s.b}px ${s.l}px;border-image:url(${d.url}) ${s.t} ${s.r} ${s.b} ${s.l} fill stretch;`;

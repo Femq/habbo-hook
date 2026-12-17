@@ -1,6 +1,6 @@
 // Build-agnostic patcher for the classic-js HabboAirLauncher.browser.js.
 (() => {
-  const PATCH_VERSION = 15;
+  const PATCH_VERSION = 17;
 
   const HOTELS = ['habbo.com', 'habbo.fi', 'habbo.com.br', 'habbo.es', 'habbo.de', 'habbo.fr', 'habbo.it', 'habbo.nl', 'habbo.com.tr'];
   const LAUNCHER_RE = /^https:\/\/images\.habbo\.(?:com|fi|com\.br|es|de|fr|it|nl|com\.tr)\/habbo-clients\/classic-js\/[\w.-]+\/((\d+)_classic-js-([0-9a-f]+))\/habbo-air\/HabboAirLauncher\.browser\.js(?:[?#].*)?$/;
@@ -379,7 +379,7 @@
         const m = firstMatch(src, new RegExp(`buildFromXML\\((${ID}),(${ID})=1,(${ID})=null\\)\\{`));
         if (!m) return null;
         const E = m[1], T = m[2], R = m[3];
-        const hook = `const __o=${E};try{const __h=${H};if(__h&&__h.layoutXmlCap)__h.layoutXmlCap(${E});if(__h&&__h.layoutXml){const __x=__h.layoutXml(${E});if(__x!=null)${E}=__x}}catch(__e){try{console.debug("[habbo-hook] layout rewrite",__e)}catch(_){}${E}=__o}try{const __r=this.__hkBFX(${E},${T},${R});try{${H}&&${H}.layoutXmlBind&&${H}.layoutXmlBind(__r,${E})}catch(__e){}return __r}catch(__e){if(${E}!==__o){try{const __r2=this.__hkBFX(__o,${T},${R});try{${H}&&${H}.layoutXmlBind&&${H}.layoutXmlBind(__r2,__o)}catch(_){}return __r2}catch(__f){}}throw __e}`;
+        const hook = `const __o=${E};try{const __h=${H};if(__h&&__h.layoutXmlCap)__h.layoutXmlCap(${E});if(__h&&__h.layoutXml){const __x=__h.layoutXml(${E});if(__x!=null)${E}=__x}}catch(__e){try{console.debug("[habbo-hook] layout rewrite",__e)}catch(_){}${E}=__o}try{const __r=this.__hkBFX(${E},${T},${R});try{const __h=${H};__h&&__h.layoutXmlBind&&__h.layoutXmlBind(__r,${E});__h&&__h.uiWin&&__h.uiWin("built",__r)}catch(__e){}return __r}catch(__e){if(${E}!==__o){try{const __r2=this.__hkBFX(__o,${T},${R});try{const __h=${H};__h&&__h.layoutXmlBind&&__h.layoutXmlBind(__r2,__o);__h&&__h.uiWin&&__h.uiWin("built",__r2)}catch(_){}return __r2}catch(__f){}}throw __e}`;
         const ins = `buildFromXML(${E},${T}=1,${R}=null){${hook}}__hkBFX(${E},${T}=1,${R}=null){`;
         return { edits: [{ pos: m.index, del: m[0].length, ins }] };
       }],
@@ -390,16 +390,51 @@
         return m && { edits: [{ pos: m.index, del: m[0].length, ins: `${m[1]}.color=(function(){try{var h=${H},c=h&&h.layoutColor&&h.layoutColor("catalog");if(c!=null)return c}catch(__e){}return ${m[2]}?4296112:16758076}())` }] };
       }],
     ]);
-    A('theme-window-show', false, 'Theme: recolour on show', [
+    A('theme-window-show', false, 'Window shown (themes, client UI)', [
       ['set-visible', () => {
         const m = firstMatch(src, new RegExp(`set visible\\((${ID})\\)\\{if\\(\\1!=this\\.(${ID})\\)\\{`));
-        return m && { edits: [{ pos: m.index + m[0].length, del: 0, ins: `try{${m[1]}&&${H}&&${H}.themeOnShow&&${H}.themeOnShow(this)}catch(__e){}` }] };
+        return m && { edits: [{ pos: m.index + m[0].length, del: 0, ins: `try{var __h=${H};if(__h){${m[1]}&&__h.themeOnShow&&__h.themeOnShow(this);__h.uiWin&&__h.uiWin(${m[1]}?"shown":"hidden",this)}}catch(__e){}` }] };
       }],
     ]);
-    A('theme-desktop-add', false, 'Theme: recolour on reopen', [
+    A('theme-desktop-add', false, 'Window added (themes, client UI)', [
       ['addChild', () => {
         const m = firstMatch(src, new RegExp(`addChild\\((${ID})\\)\\{let (${ID})=\\1;\\2\\.parent!=null&&\\2\\.parent\\.removeChild\\(\\2\\),this\\._children\\|\\|\\(this\\._children=new Array\\)`));
-        return m && { edits: [{ pos: m.index + 'addChild('.length + m[1].length + 2, del: 0, ins: `try{var __h=${H};__h&&__h.themeOnAdd&&__h.themeOnAdd(${m[1]},this)}catch(__e){}` }] };
+        return m && { edits: [{ pos: m.index + 'addChild('.length + m[1].length + 2, del: 0, ins: `try{var __h=${H};if(__h){__h.themeOnAdd&&__h.themeOnAdd(${m[1]},this);__h.uiWin&&__h.uiWin("added",${m[1]},this)}}catch(__e){}` }] };
+      }],
+    ]);
+
+    // --- client UI layer (optional, plugin API 7) ---
+    A('pixi-app', false, 'Client UI: Pixi app', [
+      ['main-stage', () => {
+        const m = firstMatch(src, new RegExp(`let (${ID})=new (${ID})\\((${ID})\\.width,\\3\\.height\\);(${ID})\\.stage\\.addChild\\(\\1\\.(${ID})\\(\\)\\);`));
+        if (!m) return null;
+        const near = src.lastIndexOf('.canvas.tabIndex=0', m.index);
+        if (near < 0 || m.index - near > 1500) return null;
+        const [all, C, , , D, G] = m;
+        return { names: { PIXI_DISPLAY: G }, edits: [{ pos: m.index + all.length, del: 0, ins: `try{const __h=${H};__h&&(__h.pixi=Object.freeze({app:${D},stage:${D}.stage,flashStage:${C},display:function(o){try{return o&&typeof o.${G}=="function"?o.${G}():null}catch(__e){return null}}}))}catch(__e){}` }] };
+      }],
+    ]);
+    A('ui-chat-widget', false, 'Client UI: chat forward', [
+      ['sendChat-ctor', () => {
+        const s = firstMatch(src, new RegExp(`sendChat\\((${ID}),(${ID}),(${ID})="",(${ID})=0\\)\\{`));
+        if (!s) return null;
+        const cs = src.lastIndexOf('=class', s.index);
+        if (cs < 0 || s.index - cs > 8000) return null;
+        const c = firstMatch(src, new RegExp(`constructor\\((${ID}),(${ID}),(${ID}),(${ID}),(${ID}),(${ID})\\)\\{super\\(\\1,\\2,\\3,\\4\\)[^{}]*?\\1!=null&&\\(\\1\\.widget=this\\)[^{}]*\\}`), cs, s.index);
+        return c && { edits: [{ pos: c.index + c[0].length - 1, del: 0, ins: `;try{${H}&&(${H}.chatWidget=this)}catch(__e){}` }] };
+      }],
+    ]);
+    A('ui-toolbar-click', false, 'Client UI: toolbar forward', [
+      ['toolbar-event', () => {
+        const k = src.indexOf('="HTE_TOOLBAR_CLICK"');
+        if (k < 0) return null;
+        const head = lastMatch(src, new RegExp(`var (${ID})=class extends ${ID}\\{static\\{${ID}\\(this,"\\w+"\\)\\}`), k - 1500, k);
+        if (!head) return null;
+        const key = lastMatch(src, new RegExp(`static (${ID})="HTE_TOOLBAR_CLICK"`), head.index, k + 1);
+        const set = firstMatch(src, new RegExp(`constructor\\((${ID}),(${ID})=!1,(${ID})=!1\\)\\{super\\(\\1,\\2,\\3\\)\\}set (${ID})\\((${ID})\\)\\{this\\.(${ID})=\\5\\}`), k, k + 800);
+        if (!key || !set || src.slice(head.index, set.index).includes('};var ')) return null;
+        const CLS = head[1], KEY = key[1], SET = set[4];
+        return { edits: [{ pos: src.length, del: 0, ins: `\n;try{${H}&&(${H}.toolbarClick=function(t,i){var a=new ${CLS}(${CLS}.${KEY});a.${SET}=i;t.events.dispatchEvent(a);return!0})}catch(__e){}\n` }] };
       }],
     ]);
 

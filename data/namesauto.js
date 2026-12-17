@@ -63,15 +63,27 @@
     return k;
   }
 
-  // ordered fingerprints of every message class: { in: [[id, key, sym]], out: [...] }
+  // field-count signature: survives small code edits (renamed members, extra statements) that change the full key
+  function coarse(b, rd, dir) {
+    b = b || '';
+    if (dir === 'in') {
+      const c = {}; for (const m of b.matchAll(/\.(_r[0-9a-f]{14})\(\)/g)) { const k = rd[m[1]]; if (k) c[k] = (c[k] || 0) + 1; }
+      const loops = (b.match(/for\(/g) || []).length, bools = (b.match(/readBoolean\(\)/g) || []).length, subs = (b.match(/new [\w$]+\(/g) || []).length;
+      return hash('c' + Object.keys(c).sort().map(k => k + c[k]).join(',') + '|' + loops + '|' + bools + '|' + subs);
+    }
+    const ctor = /constructor\(([^)]*)\)/.exec(b), args = ctor && ctor[1].trim() ? ctor[1].split(',').length : 0;
+    return hash('c' + args + '|' + (b.match(/\|0/g) || []).length + '|' + (b.match(/for\(|\.map\(|\.\.\./g) || []).length);
+  }
+
+  // ordered fingerprints of every message class: { in: [[id, key, sym, coarse]], out: [...] }
   function fingerprints(src) {
     const reg = registry(src); if (!reg) return null;
     const defs = index(src), rd = readers(src, defs, reg), fp = { in: [], out: [] };
     for (const [id, sym] of reg.in) {
-      const b = body(src, defs, sym); const p = parserOf(b);
-      fp.in.push([id, hash('I' + (p ? expand(src, defs, p, 2, new Set([p]), rd) : skeleton(b || '', rd))), sym]);
+      const b = body(src, defs, sym); const p = parserOf(b); const pb = p ? body(src, defs, p) : b;
+      fp.in.push([id, hash('I' + (p ? expand(src, defs, p, 2, new Set([p]), rd) : skeleton(b || '', rd))), sym, coarse(pb, rd, 'in')]);
     }
-    for (const [id, sym] of reg.out) fp.out.push([id, hash('O' + expand(src, defs, sym, 1, new Set([sym]), rd)), sym]);
+    for (const [id, sym] of reg.out) fp.out.push([id, hash('O' + expand(src, defs, sym, 1, new Set([sym]), rd)), sym, coarse(body(src, defs, sym), rd, 'out')]);
     return fp;
   }
 
@@ -86,6 +98,7 @@
   }
   const count = arr => { const c = new Map(); for (const k of arr) c.set(k, (c.get(k) || 0) + 1); return c; };
 
+  // ref: [[id, key, coarse?]], cur: [[id, key, sym, coarse]]
   function align(ref, cur) {
     const res = new Map(); const rk = ref.map(x => x[1]), ck = cur.map(x => x[1]);
     const pairs = lcs(rk, ck); const usedR = new Set(), usedC = new Set();
@@ -103,20 +116,34 @@
       if (usedC.has(j) || cc.get(x[1]) !== 1 || cr.get(x[1]) !== 1) return; const i = byKey.get(x[1]); if (usedR.has(i)) return;
       res.set(x[0], { ref: ref[i][0], how: 'shape' }); usedR.add(i); usedC.add(j);
     });
+    // uneven gaps (packets added or removed): pair the leftovers between matched neighbours by field-count signature, in order
+    const rc = ref.map(x => x[2]), ccs = cur.map(x => x[3]);
+    if (rc.every(Boolean) && ccs.every(Boolean)) {
+      const done = []; cur.forEach((x, j) => { if (usedC.has(j)) { const m = res.get(x[0]); done.push([ref.findIndex(r => r[0] === m.ref), j]); } });
+      const mono = [[-1, -1]]; for (const [i, j] of done) if (i > mono[mono.length - 1][0]) mono.push([i, j]); mono.push([ref.length, cur.length]);
+      for (let a = 0; a + 1 < mono.length; a++) {
+        const [i0, j0] = mono[a], [i1, j1] = mono[a + 1];
+        const ri = [], cj = []; for (let i = i0 + 1; i < i1; i++) if (!usedR.has(i)) ri.push(i); for (let j = j0 + 1; j < j1; j++) if (!usedC.has(j)) cj.push(j);
+        if (!ri.length || !cj.length || ri.length > 40 || cj.length > 40) continue;
+        for (const [x, y] of lcs(ri.map(i => rc[i]), cj.map(j => ccs[j]))) {
+          const i = ri[x], j = cj[y]; res.set(cur[j][0], { ref: ref[i][0], how: 'fields' }); usedR.add(i); usedC.add(j);
+        }
+      }
+    }
     return res;
   }
 
   function automap(src, build, shapes, names, fp) {
     fp = fp || fingerprints(src);
     const table = { build, auto: true, source: `Auto-mapped from build ${names && names.build} by code shape and registration order (no table for ${build})`, in: {}, out: {}, mapped: { in: 0, out: 0 }, total: { in: 0, out: 0 } };
-    if (!fp || !shapes || !names || shapes.v !== 2) return table;
+    if (!fp || !shapes || !names || (shapes.v !== 2 && shapes.v !== 3)) return table;
     for (const dir of ['in', 'out']) {
       table.total[dir] = fp[dir].length;
       for (const [id, m] of align(shapes[dir], fp[dir])) {
         const t = names[dir][m.ref]; if (!t || !t.n) continue;
         const { c, ...rest } = t; // class hashes are re-salted every build: drop
-        const how = m.how === 'shape+order' ? 'same code shape, same place in the registry' : m.how === 'slot' ? 'same place in the registry, code shape changed - check' : 'same unique code shape, moved in the registry';
-        table[dir][id] = { ...rest, cf: m.how === 'slot' ? 'l' : 'a', s: `auto-mapped from ${names.build} header ${m.ref} (${how})` };
+        const how = m.how === 'shape+order' ? 'same code shape, same place in the registry' : m.how === 'slot' ? 'same place in the registry, code shape changed - check' : m.how === 'fields' ? 'same field counts between matched neighbours - check' : 'same unique code shape, moved in the registry';
+        table[dir][id] = { ...rest, cf: m.how === 'slot' || m.how === 'fields' ? 'l' : 'a', s: `auto-mapped from ${names.build} header ${m.ref} (${how})` };
         table.mapped[dir]++;
       }
     }
@@ -124,9 +151,9 @@
   }
   // used by tools/build_shapes: ordered fingerprints of a reference build
   function shapesOf(src, build) {
-    const fp = fingerprints(src); return { v: 2, build, in: fp.in.map(x => [x[0], x[1]]), out: fp.out.map(x => [x[0], x[1]]) };
+    const fp = fingerprints(src); return { v: 3, build, in: fp.in.map(x => [x[0], x[1], x[3]]), out: fp.out.map(x => [x[0], x[1], x[3]]) };
   }
-  const api = { skeleton, fingerprints, automap, shapesOf, registry, align };
+  const api = { skeleton, fingerprints, automap, shapesOf, registry, align, coarse };
   globalThis.__habboNamesAuto = api;
   if (typeof module !== 'undefined') module.exports = api;
 })();

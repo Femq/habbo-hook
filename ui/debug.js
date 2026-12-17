@@ -16,7 +16,7 @@
     if (type === 'RWROUE_OBJECT_ROLL_OVER') room.over = o;
     else if (type === 'RWROUE_OBJECT_ROLL_OUT') { if (sameRoomObject(room.over, id, category)) room.over = null; }
     else if (type === 'RWROUE_OBJECT_SELECTED') room.selected = o;
-    else if (type === 'RWROUE_OBJECT_DESELECTED') room.selected = null;
+    else if (type === 'RWROUE_OBJECT_DESELECTED') { if (id == null || sameRoomObject(room.selected, id, category)) room.selected = null; }
   }
   function roomObjectRemoved(id, category) {
     const wasOver = sameRoomObject(room.over, id, category);
@@ -86,8 +86,11 @@
     while (p && path.length < 40) { path.push({ win: p, name: safe(() => p.name, ''), type: typeName(safe(() => p.type)), id: safe(() => p.id) }); p = safe(() => p.parent); }
     return {
       win: w, name: safe(() => w.name, ''), type: typeName(safe(() => w.type)), typeId: safe(() => w.type), id: safe(() => w.id),
-      caption: safe(() => w.caption, ''), tags: safe(() => (w.tags || []).slice(0, 10), []), visible: safe(() => w.visible, null),
-      children: safe(() => w.numChildren, 0), rect: rectOf(w), str: safe(() => String(w.toString()).slice(0, 200), ''), path,
+      caption: safe(() => w.caption, ''), hasCaption: safe(() => typeof w.caption === 'string', false),
+      tags: safe(() => (w.tags || []).slice(0, 10), []), visible: safe(() => w.visible, null),
+      children: safe(() => w.numChildren, 0), rect: rectOf(w),
+      local: { x: safe(() => w.x, 0), y: safe(() => w.y, 0), width: safe(() => w.width, 0), height: safe(() => w.height, 0) },
+      str: safe(() => String(w.toString()).slice(0, 200), ''), path,
     };
   }
   const names = d => [d.name].concat(d.path.map(p => p.name)).filter(Boolean);
@@ -111,7 +114,7 @@
     box.className = 'dbgbox'; tip.className = 'dbgtip'; bar.className = 'dbgbar'; pin.className = 'dbgbox pin';
     bar.textContent = 'Debug mode - Esc to exit'; bar.title = 'Hover to see what it is, click to inspect (the game does not get the click). Esc to exit.';
     root.append(box, pin, tip, bar);
-    let active = false, cur = null, mx = -1, my = -1, raf = 0, pinT = 0, tipAt = 0;
+    let active = false, cur = null, mx = -1, my = -1, raf = 0, pinT = 0, pinWin = null, tipAt = 0;
     const ours = e => safe(() => e.composedPath().includes(host), false);
     const place = (el, r, m) => { el.style.left = m.left + r.x * m.sx + 'px'; el.style.top = m.top + r.y * m.sy + 'px'; el.style.width = Math.max(1, r.width * m.sx) + 'px'; el.style.height = Math.max(1, r.height * m.sy) + 'px'; el.style.display = 'block'; };
     function pick(clientX, clientY, opts = {}) {
@@ -182,8 +185,9 @@
       root.host && root.host.classList.toggle('dbg', v);
       if (onChange) onChange(v);
     }
-    function flash(w, ms = 2500) { const m = mapping(); if (!m || !w) return; place(pin, rectOf(w), m); clearTimeout(pinT); pinT = setTimeout(() => (pin.style.display = 'none'), ms); }
-    return { set, get active() { return active; }, flash, pick, get current() { return cur; } };
+    function flash(w, ms = 2500) { const m = mapping(); if (!m || !w) return; pinWin = w; place(pin, rectOf(w), m); clearTimeout(pinT); pinT = setTimeout(() => { pin.style.display = 'none'; pinWin = null; }, ms); }
+    function updatePin(w) { if (!pinWin || pin.style.display === 'none') return; if (w && pinWin !== w) return; const m = mapping(); if (m) place(pin, rectOf(pinWin), m); }
+    return { set, get active() { return active; }, flash, updatePin, pick, get current() { return cur; } };
   }
 
   // ---------- inspector export (full tree, layout XML, related model) ----------
@@ -430,6 +434,6 @@
 
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const status = () => ({ wm: !!HK().wm, types: !!HK().winTypes, roomEvents: room.events, desktops: desktops().length });
-  const api = { mount, hit, deepest, describe, desktops, rectOf, typeName, names, roomEv, roomObjectRemoved, roomInfo, roomTarget, room, mapping, status, CAT, UTYPE, resetTypes: () => (typeMap = null), dumpWin, dumpAll, layoutXmlCap, layoutXmlBind, layoutXmlOf, serializeLayoutXml, layoutNameOf };
+  const api = { mount, hit, deepest, describe, desktops, rectOf, typeName, names, roomEv, installRoomHook, roomObjectRemoved, roomInfo, roomTarget, room, mapping, status, CAT, UTYPE, resetTypes: () => (typeMap = null), dumpWin, dumpAll, layoutXmlCap, layoutXmlBind, layoutXmlOf, serializeLayoutXml, layoutNameOf };
   if (typeof module !== 'undefined') module.exports = api; else globalThis.__habboDebug = api;
 })();

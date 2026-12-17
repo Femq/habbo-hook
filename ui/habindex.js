@@ -67,20 +67,150 @@
     }
     return { groups: out, total, capped: total >= limit };
   }
+  const STRUCTURAL_NAMES = new Set([
+    'master_container', 'desktop', 'root', 'window', 'container', 'content_container', 'wrapper',
+  ]);
+  const GENERIC_NAMES = new Set([
+    'label', 'text', 'title', 'caption', 'name', 'value', 'icon', 'image', 'bitmap', 'bg', 'background',
+    'border', 'frame', 'header', 'footer', 'body', 'content', 'content_area', 'close', 'close_button',
+    'ok', 'cancel', 'button', 'btn', 'item', 'list', 'grid', 'scroll', 'scrollbar', 'region', 'preview',
+    'avatar', 'badge', 'spacer', 'divider', 'line', 'box', 'panel', 'tab', 'tabs', 'input', 'search',
+    'info', 'status', 'count', 'counter', 'bar', 'top', 'bottom', 'left', 'right', 'center', 'main',
+    'inner', 'outer', 'overlay', 'mask', 'shadow', 'highlight', 'selected', 'hover', 'disabled',
+    'enabled', 'active', 'arrow', 'up', 'down', 'prev', 'next', 'back', 'help', 'settings', 'menu',
+    'popup', 'tooltip', 'hint', 'note', 'desc', 'description', 'message', 'msg', 'error', 'warning',
+    'loading', 'empty', 'placeholder',
+  ]);
+  const isStructuralName = n => !n || n.length <= 1 || n.startsWith('_') || STRUCTURAL_NAMES.has(n.toLowerCase());
+  const isDistinctiveName = n => !isStructuralName(n) && n.length > 2 && !GENERIC_NAMES.has(n.toLowerCase());
+  const lineAt = (tx, at) => tx.slice(0, at).split(/\r\n|\r|\n/).length;
+  const fileNameBonus = (fileName, distHits) => {
+    if (!distHits.length) return 0;
+    const base = fileName.toLowerCase().replace(/_xml$/, '');
+    let bonus = 0;
+    for (const h of distHits) {
+      const low = h.toLowerCase();
+      if (base === low) bonus = Math.max(bonus, 5);
+      else if (base.includes(low) || low.includes(base)) bonus = Math.max(bonus, 2);
+    }
+    return bonus;
+  };
+  function parsePathNames(names) {
+    const out = [], seen = new Set();
+    for (let idx = 0; idx < (names ? names.length : 0); idx++) {
+      const n = names[idx];
+      if (!n || seen.has(n) || isStructuralName(n)) continue;
+      seen.add(n);
+      out.push({ n, idx, distinctive: isDistinctiveName(n) });
+    }
+    return out;
+  }
   function layoutFor(build, names) {
-    const want = [...new Set(names.filter(n => n && n.length > 1))]; if (!want.length) return [];
+    const entries = parsePathNames(names); if (!entries.length) return [];
+    const hasDistinctive = entries.some(e => e.distinctive);
     const res = [];
     for (const b of globalThis.__habboHabEdit.BUNDLES) {
       const rec = mem.get(build + '|' + b); if (!rec) continue;
       for (const f of rec.files) {
         if (f.k !== 'layout' && f.k !== 'xml') continue; const tx = rec.text[f.n]; if (!tx) continue;
-        let score = 0, hit = [], line = 0, lineOf = null;
-        want.forEach((n, i) => { const at = tx.indexOf(`name="${n}"`); if (at >= 0) { score += n === names[0] ? 3 : 1; hit.push(n); if (lineOf == null) { lineOf = n; line = tx.slice(0, at).split(/\r\n|\r|\n/).length; } } });
-        if (score) res.push({ bundle: b, name: f.n, score, matched: hit, of: want.length, line, lineOf });
+        let score = 0, distHits = [], genHits = [], line = 0, lineOf = null, closestDepth = 999;
+        for (const e of entries) {
+          const at = tx.indexOf(`name="${e.n}"`);
+          if (at < 0) continue;
+          if (e.distinctive) {
+            score += e.idx === 0 ? 12 : Math.max(4, 10 - e.idx);
+            distHits.push(e.n);
+            if (e.idx < closestDepth) closestDepth = e.idx;
+            if (lineOf == null || (e.idx === 0)) { lineOf = e.n; line = lineAt(tx, at); }
+          } else {
+            score += e.idx === 0 ? 1.5 : 0.5;
+            genHits.push(e.n);
+            if (lineOf == null) { lineOf = e.n; line = lineAt(tx, at); }
+          }
+        }
+        if (!score) continue;
+        if (hasDistinctive && !distHits.length) continue;
+        score += fileNameBonus(f.n, distHits);
+        const matched = distHits.concat(genHits);
+        res.push({ bundle: b, name: f.n, score, matched, distinctive: distHits, of: entries.length, line, lineOf, closestDepth });
       }
     }
-    return res.sort((a, b) => b.score - a.score || b.matched.length - a.matched.length).slice(0, 5);
+    return res.sort((a, b) => b.score - a.score || b.distinctive.length - a.distinctive.length || a.closestDepth - b.closestDepth).slice(0, 5);
   }
-  const api = { ensure, ready, search, layoutFor, bundle, kindOf, mem };
+  function layoutTreeFor(build, names) {
+    const entries = parsePathNames(names);
+    if (!entries.length) return { selected: [], ancestors: [] };
+    const leaf = names && names[0] ? names[0] : '';
+    const leafEntry = entries.find(e => e.idx === 0) || null;
+    const leafDist = !!(leafEntry && leafEntry.distinctive);
+    const nearAnchor = leafDist ? leafEntry : (entries.find(e => e.distinctive && e.idx >= 1 && e.idx <= 2) || null);
+    const distAncestors = entries.filter(e => e.distinctive && e.idx >= 1);
+    const hasAnyDist = entries.some(e => e.distinctive);
+    const selected = [], ancestors = [];
+
+    for (const b of globalThis.__habboHabEdit.BUNDLES) {
+      const rec = mem.get(build + '|' + b); if (!rec) continue;
+      for (const f of rec.files) {
+        if (f.k !== 'layout' && f.k !== 'xml') continue; const tx = rec.text[f.n]; if (!tx) continue;
+
+        // 1. Selected node match (requires leaf if distinctive, else nearest distinctive parent within 2 steps)
+        let selHit = false;
+        if (nearAnchor) {
+          const anchorAt = tx.indexOf(`name="${nearAnchor.n}"`);
+          if (anchorAt >= 0) {
+            selHit = true;
+            let score = nearAnchor.idx === 0 ? 12 : 10;
+            const distHits = [nearAnchor.n], genHits = [];
+            let lineOf = nearAnchor.n, line = lineAt(tx, anchorAt);
+            if (!leafDist && leaf && !isStructuralName(leaf)) {
+              const leafAt = tx.indexOf(`name="${leaf}"`);
+              if (leafAt >= 0) { score += 6; genHits.push(leaf); lineOf = leaf; line = lineAt(tx, leafAt); }
+            }
+            for (const e of entries) {
+              if (e.n === nearAnchor.n || e.n === leaf) continue;
+              if (tx.indexOf(`name="${e.n}"`) >= 0) {
+                if (e.distinctive) { score += Math.max(3, 8 - e.idx); distHits.push(e.n); }
+                else { score += 0.5; genHits.push(e.n); }
+              }
+            }
+            score += fileNameBonus(f.n, distHits);
+            selected.push({ bundle: b, name: f.n, score, matched: distHits.concat(genHits), distinctive: distHits, of: entries.length, line, lineOf });
+          }
+        } else if (!hasAnyDist && leafEntry) {
+          const leafAt = tx.indexOf(`name="${leafEntry.n}"`);
+          if (leafAt >= 0) {
+            selHit = true;
+            selected.push({ bundle: b, name: f.n, score: 1, matched: [leafEntry.n], distinctive: [], of: entries.length, line: lineAt(tx, leafAt), lineOf: leafEntry.n });
+          }
+        }
+
+        // 2. Ancestor / container matches along the rest of the path
+        if (!selHit && distAncestors.length) {
+          const via = [];
+          let closest = null, closestAt = -1;
+          for (const a of distAncestors) {
+            const at = tx.indexOf(`name="${a.n}"`);
+            if (at >= 0) {
+              via.push(a.n);
+              if (!closest || a.idx < closest.idx) { closest = a; closestAt = at; }
+            }
+          }
+          if (closest) {
+            const score = via.length * 8 + Math.max(1, 10 - closest.idx) + fileNameBonus(f.n, via);
+            ancestors.push({
+              bundle: b, name: f.n, score, via, matched: via,
+              line: lineAt(tx, closestAt), lineOf: closest.n,
+              closestDepth: closest.idx, pathIndex: closest.idx - 1,
+            });
+          }
+        }
+      }
+    }
+
+    selected.sort((a, b) => b.score - a.score || b.distinctive.length - a.distinctive.length);
+    ancestors.sort((a, b) => b.score - a.score || a.closestDepth - b.closestDepth);
+    return { selected: selected.slice(0, 3), ancestors: ancestors.slice(0, 5) };
+  }
+  const api = { ensure, ready, search, layoutFor, layoutTreeFor, bundle, kindOf, mem };
   if (typeof module !== 'undefined') module.exports = api; else globalThis.__habboHabIndex = api;
 })();

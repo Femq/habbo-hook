@@ -76,6 +76,7 @@
       description: String(e.description || '').slice(0, 200), longDescription: String(e.longDescription || e.description || '').slice(0, 8000),
       images: list(e.images).map(u => abs(u, base)).filter(Boolean).slice(0, 6), url, sha256: e.sha256.toLowerCase(),
       source: SRC_RE.test(String(e.source || '')) ? String(e.source) : null,
+      icon: e.icon ? abs(String(e.icon), base) || (/^https:\/\/[^\s"'<>\\]+$/i.test(String(e.icon)) && String(e.icon).length <= 2048 ? String(e.icon) : null) || (/^data:image\/(png|jpeg|jpg|webp|gif|svg\+xml)[;,]/i.test(String(e.icon)) && String(e.icon).length <= 92000 ? String(e.icon) : null) : null,
       permissions: { send: !!perm.send, sends: list(perm.sends), injects: list(perm.injects), rate: Number(perm.rate) > 0 ? Number(perm.rate) : null },
       minExtVersion: e.minExtVersion ? String(e.minExtVersion) : null, builds: list(e.builds).length ? list(e.builds) : ['*'],
       changelog: (Array.isArray(e.changelog) ? e.changelog : []).slice(0, 30).map(c => ({ version: String(c.version || ''), date: String(c.date || ''), notes: list(c.notes).slice(0, 20) })),
@@ -218,6 +219,8 @@
 .sto .st-long{white-space:pre-wrap;overflow-wrap:anywhere}
 .sto .st-h{font-weight:700;font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
 .sto .st-det ul{margin:0;padding-left:16px}.sto .st-det li{margin:1px 0}
+.sto .st-ic{flex:none;display:inline-flex;align-self:center}.sto .plic{position:relative;display:inline-flex;align-items:center;justify-content:center;width:var(--s,32px);height:var(--s,32px);flex:none}
+.sto .st-dh{display:flex;align-items:center;gap:8px}
 .sto .st-kv{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;font-size:11px}.sto .st-kv span:nth-child(odd){color:var(--mut)}
 `;
   function img(url, cls) {
@@ -228,8 +231,8 @@
     return `<div class="${cls}"></div>`;
   }
   function openBtn(st) {
-    if (!st.rec || !st.rec.hasOpen) return '';
-    const on = st.rec.status === 'running';
+    if (!st.rec || !(st.rec.canOpen != null ? st.rec.canOpen : st.rec.hasOpen)) return '';
+    const on = st.rec.enabled;
     return `<button type="button" data-a="open"${on ? '' : ' disabled'} title="${on ? 'Open this plugin' : 'Enable the plugin to open it'}">Open</button>`;
   }
   function button(e, st) {
@@ -241,10 +244,11 @@
     return `<span class="st-btns"><span class="st-bdg st-ok">Installed</span>${openBtn(st)}<button type="button" class="danger" data-a="uninstall">Uninstall</button></span>`;
   }
   const srcLink = e => e.source ? `<a class="st-srcl" href="${esc(e.source)}" target="_blank" rel="noopener noreferrer" data-a="src" title="${esc(e.source)}">View source</a>` : '';
+  function stIcon(e, size) { const I = G.__habboPluginIcons; if (!I) return ''; const rec = (P.list ? P.list() : []).find(x => x.id === e.id); return I.iconHtml({ id: e.id, name: e.name, icon: e.icon || (rec && rec.icon) || null, size }); }
   function card(e, inst) {
     const st = stateOf(e, inst);
     return `<div class="st-card" data-id="${esc(e.id)}" title="Details">${e.images.length ? img(e.images[0], 'st-img') : ''}<div class="st-in">
-      <div class="st-t"><span class="st-name">${esc(e.name)}</span><span class="st-ver">v${esc(e.version)}</span>${st.kind === 'update' ? '<span class="st-bdg st-upd">Update</span>' : ''}</div>
+      <div class="st-t"><span class="st-ic">${stIcon(e, 40)}</span><span class="st-name">${esc(e.name)}</span><span class="st-ver">v${esc(e.version)}</span>${st.kind === 'update' ? '<span class="st-bdg st-upd">Update</span>' : ''}</div>
       <span class="st-auth">by ${esc(e.author)}</span><div class="st-desc">${esc(e.description)}</div>
       <div class="st-act">${srcLink(e)}<span class="st-gap"></span>${button(e, st)}</div></div></div>`;
   }
@@ -252,7 +256,7 @@
     const st = stateOf(e), shots = e.images.map(u => { const d = S.imgs.get(u); if (!d) img(u, ''); return d && d.startsWith && d.startsWith('data:') ? `<img src="${d}" alt="">` : ''; }).join('');
     return `<div class="st-det" data-id="${esc(e.id)}">
       <div class="st-act"><button type="button" data-a="back">‹ Back</button><span class="st-gap"></span>${button(e, st)}</div>
-      <div><h3>${esc(e.name)} <span class="st-ver">v${esc(e.version)}</span></h3><span class="st-auth">by ${esc(e.author)}${st.rec && st.kind !== 'builtin' ? ' · installed v' + esc(st.rec.version) : ''}</span>${e.source ? ' · ' + srcLink(e) : ''}</div>
+      <div class="st-dh"><span class="st-ic">${stIcon(e, 44)}</span><div><h3>${esc(e.name)} <span class="st-ver">v${esc(e.version)}</span></h3><span class="st-auth">by ${esc(e.author)}${st.rec && st.kind !== 'builtin' ? ' · installed v' + esc(st.rec.version) : ''}</span>${e.source ? ' · ' + srcLink(e) : ''}</div></div>
       ${shots ? `<div class="st-shots">${shots}</div>` : ''}
       <div class="st-long">${esc(e.longDescription)}</div>
       <div class="st-h">Permissions</div><ul>${permLines(e).map(l => `<li>${esc(l)}</li>`).join('')}</ul>
@@ -283,11 +287,12 @@
     msg.textContent = S.loading ? 'Loading…' : S.err ? `Store unavailable: ${S.err}` : listed.length ? `${listed.length} approved${S.reg.skipped ? ` · ${S.reg.skipped} invalid skipped` : ''}` : '';
     const body = root.querySelector('.st-body');
     const e = S.detail && S.reg && S.reg.plugins.find(x => x.id === S.detail && stateOf(x).kind !== 'builtin');
-    if (e) { body.innerHTML = detail(e); return; }
+    if (e) { body.innerHTML = detail(e); if (G.__habboPluginIcons) G.__habboPluginIcons.fillIcons(body); return; }
     S.detail = null;
     const list = shown(), inst = installedMap();
     body.innerHTML = list.length ? `<div class="st-grid">${list.map(x => card(x, inst)).join('')}</div>`
       : `<div class="st-empty">${S.loading ? '' : S.err ? 'Check your connection or the Store URL, then Refresh.' : S.filter === 'updates' ? 'Everything is up to date.' : S.filter === 'installed' ? 'Nothing installed yet.' : S.q ? 'No match.' : 'No plugins yet.'}</div>`;
+    if (G.__habboPluginIcons) G.__habboPluginIcons.fillIcons(body);
   }
   function mount(container) {
     const h = host();

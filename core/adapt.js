@@ -27,7 +27,7 @@
     catch (e) { if (e instanceof SyntaxError) return { ok: false, how: 'syntax error: ' + e.message }; return { ok: true, how: 'skipped (' + (e && e.name || 'error') + ')' }; }
   }
 
-  const AUTO_VERSION = 3;
+  const AUTO_VERSION = 4; // 4: 140 baseline, field-count gap matching
   function bundledNames(build) {
     const by = globalThis.__HABBO_NAMES_BY_BUILD || {};
     if (by[build]) return by[build];

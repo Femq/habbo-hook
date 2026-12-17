@@ -21,11 +21,11 @@
         for (let j = 0; j < c; j++) { rd('i', '', 2); rd('i', '', 2); rd('i', '', 2); }
         rd('i', 'badgesRank', 1); rd('i', '', 1);
       } else if (u.type === 2) {
-        u.petTypeId = rd('i', 'subType / pet race id', 1); rd('i', 'ownerId', 1); rd('s', 'ownerName', 1); rd('i', 'rarityLevel', 1);
+        u.petTypeId = rd('i', 'subType / pet race id', 1); u.ownerId = rd('i', 'ownerId', 1); u.ownerName = rd('s', 'ownerName', 1); rd('i', 'rarityLevel', 1);
         for (const l of ['hasSaddle', 'isRiding', 'canBreed', 'canHarvest', 'canRevive', 'hasBreedingPermission']) rd('B', l, 1);
         rd('i', 'petLevel', 1); rd('s', 'petPosture', 1);
       } else if (u.type === 4) {
-        u.gender = rd('s', 'sex', 1); rd('i', 'ownerId', 1); rd('s', 'ownerName', 1);
+        u.gender = rd('s', 'sex', 1); u.ownerId = rd('i', 'ownerId', 1); u.ownerName = rd('s', 'ownerName', 1);
         const m = rd('i', 'skillCount', 1); if (m < 0 || m > 1000) throw new Error('bad skills');
         for (let j = 0; j < m; j++) rd('u', 'skill', 2);
       } else if (u.type !== 3) throw new Error('unknown user type ' + u.type);
