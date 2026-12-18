@@ -57,6 +57,26 @@ Preview a pet's posture while testing palette colors and tint.
 
 ![Pet preview with palette and tint controls](docs/images/pet-preview-palette-editor.png)
 
+### Plugin Studio
+Write, run and debug plugins live in the Explorer Studio tab, with syntax highlighting and error checking.
+
+![Plugin Studio editor](docs/images/studio.png)
+
+### Installed Plugins
+Manage installed plugins from Mod Tools, with status, settings and quick actions.
+
+![Installed Plugins window](docs/images/plugins-installed.png)
+
+### Plugin Store
+Browse and install approved community plugins from the Store.
+
+![Plugin Store](docs/images/plugin-store.png)
+
+### Settings & Themes
+Adjust startup, keybinds, window styles, Leaderboard colours and themes from the redesigned Settings page.
+
+![Settings and themes](docs/images/settings.png)
+
 ### Plugins
 Write your own, or install approved ones from the Store.
 

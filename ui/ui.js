@@ -8,7 +8,7 @@
   let NAMES = globalThis.__HABBO_NAMES || { build: '?', in: {}, out: {} };
   if (!H || !D) { console.debug('[habbo-hook] ui: hook/decode missing'); return; }
 
-  let ROW = 20; const CAP = 5000;
+  let ROW = 24; const CAP = 5000;
   const lsGet = (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch { return d; } };
   const lsSet = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -49,7 +49,7 @@
     showHexdump: ui.showHexdump !== false,
     showRawHex: !!ui.showRawHex,
   };
-  h24 = !!ui.h24; S.q = ui.q || ''; if (S.compact) ROW = 16;
+  h24 = !!ui.h24; S.q = ui.q || ''; if (S.compact) ROW = 18;
   const buildKey = () => H.build || 'unknown';
   let names = lsGet('habboHook.names.' + buildKey(), {});
   let namesBuild = buildKey();
@@ -484,9 +484,40 @@ button.prom{font-weight:700;outline:2px solid var(--acc);outline-offset:-2px}but
 .st-stat.on{color:var(--ok);font-weight:700}.st-stat.on .st-ind{background:var(--ok);opacity:1;box-shadow:0 0 0 2px rgba(44,110,44,.22)}
 .st-stat.err{color:var(--bad);font-weight:700}.st-stat.err .st-ind{background:var(--bad);opacity:1}
 .st-dot{display:none;width:6px;height:6px;border-radius:50%;background:var(--ok);margin-left:5px;vertical-align:middle}.st-dot.on{display:inline-block}
-.st-ed{flex:1;min-height:0;display:flex;background:var(--field);overflow:hidden;border-bottom:1px solid var(--line)}
-.st-gut{flex:none;margin:0;padding:6px 6px 6px 4px;border-right:1px solid var(--line2);background:var(--bg2);color:var(--mut);text-align:right;overflow:hidden;min-width:34px;user-select:none;white-space:pre;font:11px/16px "IBM Plex Mono","Ubuntu Mono",ui-monospace,Menlo,Consolas,monospace}
-.st-ta{flex:1;min-width:0;width:100%;height:100%;margin:0;padding:6px 8px;border:0;outline:0;resize:none;background:var(--field);color:var(--ink);caret-color:var(--ink);font:11px/16px "IBM Plex Mono","Ubuntu Mono",ui-monospace,Menlo,Consolas,monospace;white-space:pre;overflow:auto;tab-size:2}
+.st-ed{flex:1;min-height:0;display:flex;background:#1b1f27;overflow:hidden;border-bottom:1px solid #0e1117;font:12px/18px "IBM Plex Mono","Ubuntu Mono",ui-monospace,Menlo,Consolas,monospace;font-variant-ligatures:none}
+.st-gut-wrap{flex:none;min-width:40px;background:#151820;border-right:1px solid #262c38;overflow:hidden;user-select:none}
+.st-gut{padding:8px 0;will-change:transform}
+.st-ln{height:18px;padding:0 8px 0 6px;text-align:right;color:#5c677d;font-variant-numeric:tabular-nums;position:relative}
+.st-ln.act{color:#c9d4e3}
+.st-ln.err{color:#ff7b7b;font-weight:700;background:rgba(239,68,68,.18)}
+.st-ln.err::before{content:"";position:absolute;left:3px;top:6px;width:5px;height:5px;border-radius:50%;background:#ef4444}
+.st-code-wrap{position:relative;flex:1;min-width:0;overflow:hidden;background:#1b1f27}
+.st-bands{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.st-band{position:absolute;left:0;right:0;top:0;height:18px;will-change:transform}
+.st-band.act{background:rgba(148,163,184,.07)}
+.st-band.err{display:none;background:rgba(239,68,68,.19);box-shadow:inset 2px 0 0 #ef4444}
+.st-hl{position:absolute;inset:0;margin:0;padding:8px 10px;border:0;background:none;overflow:hidden;pointer-events:none;white-space:pre;overflow-wrap:normal;word-break:normal;font:inherit;color:#d8dee9;tab-size:2;user-select:none}
+.st-hl>code{display:block;font:inherit;white-space:pre;will-change:transform}
+.st-hl .js-meta{color:#2dd4bf;font-weight:700}.st-hl .js-mval{color:#7dd3fc}.st-hl .js-cm{color:#6b7a90;font-style:italic}
+.st-hl .js-str{color:#a3e686}.st-hl .js-re{color:#f472b6}.st-hl .js-num{color:#f59e6c}.st-hl .js-kw{color:#c084fc}
+.st-hl .js-lit{color:#fb7185}.st-hl .js-api{color:#60a5fa}.st-hl .js-fn{color:#fbbf24}.st-hl .js-punc{color:#94a3b8}
+.st-ta{position:absolute;inset:0;width:100%;height:100%;margin:0;padding:8px 10px;border:0;outline:0;resize:none;background:transparent;color:transparent;caret-color:#f8fafc;font:inherit;white-space:pre;overflow-wrap:normal;word-break:normal;overflow:auto;tab-size:2}
+.st-ta:focus{outline:0}.st-ta::selection{background:rgba(96,165,250,.32);color:transparent}.st-ta::placeholder{color:#5c677d}
+.st-diag{flex:none;height:24px;display:flex;align-items:center;gap:6px;padding:0 9px;background:#13161d;border-bottom:1px solid var(--line);font:11px/1 "IBM Plex Mono","Ubuntu Mono",ui-monospace,Menlo,Consolas,monospace;color:#94a3b8}
+.st-diag-dot{width:7px;height:7px;border-radius:50%;flex:none;background:#22c55e}
+.st-diag.ok .st-diag-dot{background:#22c55e}.st-diag.ok .st-diag-msg{color:#86efac}
+.st-diag.warn .st-diag-dot{background:#f59e0b}.st-diag.warn .st-diag-msg{color:#fcd34d}
+.st-diag.err .st-diag-dot{background:#ef4444;box-shadow:0 0 0 2px rgba(239,68,68,.28)}.st-diag.err .st-diag-msg{color:#fca5a5;font-weight:700}
+.st-diag-msg{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.st-diag-msg.jump{cursor:pointer}.st-diag-msg.jump:hover{text-decoration:underline}
+.st-diag-pos{flex:none;color:#7c8aa0;font-variant-numeric:tabular-nums}
+.st-ed.st-plain{background:var(--field);border-bottom:1px solid var(--line);font:11px/16px "IBM Plex Mono","Ubuntu Mono",ui-monospace,Menlo,Consolas,monospace}
+.st-ed.st-plain .st-gut-wrap,.st-ed.st-plain .st-bands,.st-ed.st-plain .st-hl{display:none}
+.st-ed.st-plain + .st-diag{display:none}
+.st-ed.st-plain .st-code-wrap{background:var(--field)}
+.st-ed.st-plain .st-ta{padding:6px 8px;background:var(--field);color:var(--ink);caret-color:var(--ink);font:11px/16px "IBM Plex Mono","Ubuntu Mono",ui-monospace,Menlo,Consolas,monospace}
+.st-ed.st-plain .st-ta::selection{background:Highlight;color:HighlightText}
+.st-ed.st-plain .st-ta::placeholder{color:var(--mut)}
 .st-con{flex:none;height:106px;min-height:76px;display:flex;flex-direction:column;background:var(--bg3)}
 .st-con-hd{flex:none;display:flex;align-items:center;gap:6px;padding:2px 8px;border-bottom:1px solid var(--line2);background:var(--bg2);font-size:11px;color:var(--mut)}
 .st-con-hd button{padding:1px 6px;font-size:10px}
@@ -494,6 +525,294 @@ button.prom{font-weight:700;outline:2px solid var(--acc);outline-offset:-2px}but
 .st-log *{user-select:text;-webkit-user-select:text}
 .st-row{white-space:pre-wrap;word-break:break-word;margin:0 0 2px}.st-tm{color:var(--mut);margin-right:6px}
 .st-row.log{color:var(--ink)}.st-row.warn{color:var(--out)}.st-row.error{color:var(--bad)}.st-row.sys{color:var(--ok)}
+
+/* Settings v2: category rail + one pane, no scrolling at default size */
+.panel.set{width:560px;height:430px;max-width:min(100vw,760px)}
+.setbody,.panel.set .body.setbody,.panel.habbo.set .body{padding:0;overflow:hidden;gap:0}
+.sv2{flex:1;display:flex;min-height:0;min-width:0}
+.sv2-rail{flex:0 0 132px;width:132px;display:flex;flex-direction:column;gap:2px;padding:8px 6px;background:var(--bg2);border-right:1px solid var(--line2);min-height:0;overflow:auto}
+.sv2-nav{display:flex;align-items:center;gap:7px;width:100%;padding:5px 8px;border:1px solid transparent;border-radius:5px;background:transparent;color:var(--ink);text-align:left;min-height:28px;position:relative;white-space:nowrap}
+.sv2-nav:hover{background:var(--hov)}
+.sv2-nav.on{background:var(--bg);border-color:var(--line2);font-weight:700;box-shadow:inset 3px 0 0 var(--acc)}
+.sv2-nav.on .sv2-nav-i{color:var(--acc)}
+.sv2-nav:focus-visible{outline:2px solid var(--acc);outline-offset:-2px}
+.sv2-nav-i{flex:none;display:flex;color:var(--mut)}
+.sv2-nav-i svg{display:block}
+.sv2-nav-t{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.sv2-grow{flex:1 1 auto}
+.sv2-foot{flex:none;display:flex;flex-wrap:wrap;align-items:center;gap:2px 5px;padding:6px 4px 0;margin-top:6px;border-top:1px solid var(--line2);font-size:10px;line-height:1.3}
+.sv2-dot{flex:none;width:8px;height:8px;border-radius:50%;background:var(--mut);box-shadow:0 0 0 2px rgba(128,128,128,.18)}
+.sv2-dot.ok{background:var(--ok);box-shadow:0 0 0 2px rgba(44,110,44,.18)}
+.sv2-dot.warn{background:var(--out)}
+.sv2-dot.bad{background:var(--bad)}
+.sv2-foot-t{display:flex;align-items:center;gap:5px;min-width:0;flex-wrap:wrap}
+.sv2-ver{font-weight:700}
+.sv2-foot .hkchip{font-size:9px;line-height:14px;padding:0 4px}
+.sv2-foot-s{flex-basis:100%;display:flex;flex-wrap:wrap;gap:0 5px;color:var(--mut);padding-left:13px;min-width:0}
+.sv2-foot .hkhotel::before{content:"· ";}
+.sv2-foot .hkbuild,.sv2-foot .hkhotel{font-weight:400;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
+.sv2-main{flex:1;min-width:0;min-height:0;overflow:auto;background:var(--bg3)}
+.sv2-pane{display:none;flex-direction:column;gap:6px;padding:10px 12px 8px;min-width:0}
+.sv2-pane.show{display:flex}
+.sv2-title{font-size:14px;font-weight:700;line-height:1.2;margin:0 0 2px}
+.sv2-sub{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--mut);margin:4px 0 -2px 2px}
+.sv2-card{border:1px solid var(--line2);border-radius:6px;background:var(--bg);min-width:0;overflow:hidden}
+.sv2-card.sv2-danger{border-color:var(--bad);margin-top:6px}
+.sv2-card.sv2-danger .sv2-lab b{color:var(--bad)}
+.sv2-row{display:flex;align-items:center;gap:10px;padding:7px 10px;min-width:0;border-top:1px solid var(--line2)}
+.sv2-card>.sv2-row:first-child,.sv2-grid2>.sv2-row{border-top:0}
+.sv2-row.sv2-end{justify-content:flex-end;padding:6px 10px;background:var(--bg3)}
+.sv2-lab{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
+.sv2-lab b{font-weight:700;overflow-wrap:anywhere}
+.sv2-lab small{font-size:10px;color:var(--mut);overflow-wrap:anywhere}
+.sv2-grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+.sv2-grid2>.sv2-row:nth-child(2){border-left:1px solid var(--line2)}
+.sv2-grid2>.sv2-row:nth-child(3){grid-column:1/-1;border-top:1px solid var(--line2)}
+.sv2-seg{flex:none;display:inline-flex;border:1px solid var(--line);border-radius:4px;overflow:hidden;background:var(--bg)}
+.sv2-seg label{position:relative;display:inline-flex;align-items:center;padding:3px 10px;font-size:11px;color:var(--mut);cursor:pointer;border-left:1px solid var(--line2);white-space:nowrap}
+.sv2-seg label:first-child{border-left:0}
+.sv2-seg label:hover{background:var(--hov);color:var(--ink)}
+.sv2-seg input{position:absolute;opacity:0;width:1px;height:1px;margin:0;pointer-events:none}
+.sv2-seg label:has(input:checked){background:var(--acc);color:var(--bg);font-weight:700}
+.sv2-seg label:has(input:focus-visible){outline:2px solid var(--acc);outline-offset:-2px}
+.sv2-tog{cursor:pointer}
+.sv2-tog input{position:absolute;opacity:0;width:1px;height:1px;margin:0;pointer-events:none}
+.sv2-sw{flex:none;position:relative;width:34px;height:18px;border-radius:10px;border:1px solid var(--line);background:var(--bg2);transition:background .15s}
+.sv2-sw::after{content:'';position:absolute;top:2px;left:2px;width:12px;height:12px;border-radius:50%;background:var(--mut);transition:left .15s,background .15s}
+.sv2-tog input:checked+.sv2-sw{background:var(--acc);border-color:var(--acc)}
+.sv2-tog input:checked+.sv2-sw::after{left:18px;background:var(--bg)}
+.sv2-tog input:focus-visible+.sv2-sw{outline:2px solid var(--acc);outline-offset:2px}
+.sv2-tog:hover .sv2-sw{filter:brightness(.97)}
+.panel.set .keyb{font:bold 11px/16px "IBM Plex Mono","Ubuntu Mono",Consolas,monospace;padding:2px 8px;min-width:120px;border-radius:4px;background:var(--bg2);box-shadow:0 2px 0 var(--line2)}
+.panel.set .keyb:hover{background:var(--hov)}
+.sv2-tiles{display:none;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.sv2-tiles.sv2-has{display:grid}
+.sv2-tiles>span{display:none}
+.sv2-tiles button{display:flex;flex-direction:column;align-items:stretch;gap:3px;padding:4px;border:1px solid var(--line2);border-radius:5px;background:var(--bg);min-height:0;font-size:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sv2-tiles button::before{content:'';display:block;height:30px;border:1px solid var(--line);border-radius:3px;background:var(--bg) linear-gradient(var(--bg2),var(--bg2)) 0 0/100% 9px no-repeat;box-shadow:inset 0 -22px 0 0 transparent}
+.sv2-tiles button[data-ws=plain]::before{background:#fff linear-gradient(#418db0,#418db0) 0 0/100% 9px no-repeat;border-color:#bbb}
+.sv2-tiles button[data-ws=modern]::before{background:#0e3f52 linear-gradient(#418db0,#418db0) 0 0/100% 9px no-repeat;border-color:#376275}
+.sv2-tiles button[data-ws=clean]::before{background:#f6f6f6 linear-gradient(#e4e4e4,#e4e4e4) 0 0/100% 9px no-repeat;border-color:#c9c9c9;border-radius:5px}
+.sv2-tiles button[data-ws=dark]::before{background:#2a2722 linear-gradient(#3a3630,#3a3630) 0 0/100% 9px no-repeat;border-color:#000}
+.sv2-tiles button[data-ws=leaderboard]::before{background:#fff linear-gradient(#b8860b,#b8860b) 0 0/100% 9px no-repeat;border:2px solid #8a6a14}
+.sv2-tiles button:hover{border-color:var(--acc);background:var(--hov)}
+.sv2-tiles button.on{border-color:var(--acc);box-shadow:inset 0 0 0 1px var(--acc);background:var(--sel);font-weight:700}
+.sv2-presets{display:flex;flex-wrap:wrap;gap:5px}
+.sv2-presets button{display:inline-flex;align-items:center;gap:5px;padding:2px 8px 2px 5px;border-radius:11px;font-size:11px;min-height:22px}
+.sv2-presets button::before{content:'';flex:none;width:12px;height:12px;border-radius:50%;border:1px solid var(--line);background:var(--pc,#418db0)}
+.sv2-presets button[data-pr=sunset]{--pc:#c45c2c}.sv2-presets button[data-pr=pink]{--pc:#c44b8a}.sv2-presets button[data-pr=green]{--pc:#3d8f4a}
+.sv2-presets button[data-pr=gold]{--pc:#b8860b}.sv2-presets button[data-pr=purple]{--pc:#6b4ea3}.sv2-presets button[data-pr=mono]{--pc:#555}
+.sv2-presets button.on{border-color:var(--acc);box-shadow:inset 0 0 0 1px var(--acc);background:var(--sel);font-weight:700}
+.sv2-custom{display:inline-flex;align-items:center;gap:5px;padding:2px 8px;border-radius:11px;font-size:11px;border:1px solid var(--acc);box-shadow:inset 0 0 0 1px var(--acc);background:var(--sel);font-weight:700}
+.sv2-custom::before{content:'';width:12px;height:12px;border-radius:50%;border:1px solid var(--line);background:var(--pc,#418db0)}
+.sv2-cols{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.sv2-col{display:flex;align-items:center;gap:5px;padding:4px 5px;border:1px solid var(--line2);border-radius:5px;background:var(--bg);min-width:0;cursor:pointer}
+.sv2-col:hover{border-color:var(--acc)}
+.sv2-col input[type=color]{flex:none;width:22px;height:22px;padding:0;border:1px solid var(--line);border-radius:3px;background:transparent;cursor:pointer}
+.sv2-col span{display:flex;flex-direction:column;min-width:0;line-height:1.2}
+.sv2-col b{font-size:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sv2-col em{font:9px/1.2 "IBM Plex Mono",Consolas,monospace;color:var(--mut);font-style:normal}
+.sv2-status{padding:7px 10px;border:1px solid var(--line2);border-radius:6px;background:var(--bg)}
+.sv2-status .kv{grid-template-columns:auto minmax(0,1fr);row-gap:3px}
+.sv2-actions{display:flex;flex-wrap:wrap;gap:6px}
+.sv2-actions.sv2-end{justify-content:flex-end;margin-top:2px}
+.panel.set .setreset{font-size:11px;margin-top:0}
+.panel.set [data-reset=all],.panel.set [data-reset=clientui]{color:var(--bad);border-color:var(--bad)}
+.panel.set [data-reset=all]:hover,.panel.set [data-reset=clientui]:hover{background:var(--bad);color:var(--bg)}
+.panel.set [data-reset=all].confirm{background:var(--bad);color:var(--bg);font-weight:700}
+.panel.set button{border-radius:4px}
+@media (max-width:0px){}
+
+/* Settings sidebar icons from the client's own asset libs (SVG stays as fallback) */
+.sv2-nav-i{width:16px;height:16px;align-items:center;justify-content:center}
+.sv2-nav-i img.sv2-bico{display:block;max-width:16px;max-height:16px;width:auto;height:auto;image-rendering:pixelated}
+.sv2-nav-i.sv2-hasimg svg{display:none}
+/* Leaderboard colour picker (Appearance, only while the Leaderboard window style is selected) */
+.sv2-lbsub,.sv2-lbsub[hidden],.sv2-lbvars[hidden]{display:none}
+.sv2-lbvars{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
+.sv2-lbvars button{display:inline-flex;align-items:center;justify-content:flex-start;gap:5px;padding:2px 6px;min-height:20px;font-size:10px;border-radius:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.sv2-lbvars button i{flex:none;width:11px;height:11px;border-radius:50%;border:1px solid var(--line);display:inline-block}
+.sv2-lbvars button.on{border-color:var(--acc);box-shadow:inset 0 0 0 1px var(--acc);background:var(--sel);font-weight:700}
+.sv2-pane.sv2-lb{gap:3px;padding-top:7px;padding-bottom:5px}
+.sv2-pane.sv2-lb .sv2-presets{gap:4px}
+.sv2-pane.sv2-lb .sv2-card .sv2-row{padding-top:5px;padding-bottom:5px}
+.sv2-pane.sv2-lb .sv2-card .sv2-row.sv2-end{padding-top:4px;padding-bottom:4px}
+.sv2-pane.sv2-lb .sv2-tiles button::before{height:14px}
+.sv2-pane.sv2-lb .sv2-tiles{gap:4px}
+/* Explorer v2 overhaul */
+#panel{--row:24px}
+#panel.compact{--row:18px;font-size:11px}
+#panel .hd{padding:6px 10px;gap:8px}
+#panel .hd .pill{border-radius:10px;font-size:10px;font-weight:700;padding:1px 7px;border:1px solid var(--line2);background:var(--bg);color:var(--mut)}
+
+/* Tabs */
+#panel .tabs{display:flex;align-items:center;gap:2px;padding:4px 10px 0;background:var(--bg2);border-bottom:1px solid var(--line2)}
+#panel:not(.habbo) .tab{border:1px solid transparent;border-bottom:0;border-radius:5px 5px 0 0;background:transparent;padding:6px 12px;margin-bottom:-1px;color:var(--mut);font-weight:600;display:inline-flex;align-items:center;gap:5px;transition:background .12s,color .12s}
+#panel:not(.habbo) .tab:hover{background:var(--hov);color:var(--ink)}
+#panel:not(.habbo) .tab.sel{background:var(--bg);color:var(--ink);font-weight:700;border-color:var(--line2);box-shadow:inset 0 2px 0 var(--acc);padding-bottom:6px}
+#panel.habbo .tab{display:inline-flex;align-items:center;gap:5px;padding-right:12px}
+#panel .tab .bdg{margin-left:2px;padding:0 5px;border-radius:9px;font-size:9.5px;line-height:15px;font-weight:700;font-variant-numeric:tabular-nums}
+#panel .exp-dot{width:7px;height:7px;border-radius:50%;background:var(--ok);box-shadow:0 0 0 2px color-mix(in srgb,var(--ok) 22%,transparent);flex:none;display:inline-block}
+#panel .exp-dot.paused{background:#d97706;box-shadow:none;opacity:.75}
+#panel .st-dot{margin-left:1px}
+
+/* Unified toolbars */
+#panel .bar{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:6px 10px;border-bottom:1px solid var(--line2);background:var(--bg)}
+#panel .bar.filters,#panel #p-hab .hbar2{padding:5px 10px;background:var(--bg3);gap:5px}
+#panel .exp-sep{width:1px;height:16px;background:var(--line2);flex:none;margin:0 2px}
+#panel button:not(.palsw){border-radius:4px;border-color:var(--line2);min-height:24px;padding:2px 9px;line-height:18px;font-weight:500;transition:background .1s,border-color .1s,filter .1s}
+#panel button:not(.palsw):hover:not(:disabled){background:var(--hov);border-color:var(--mut)}
+#panel button.on:not(.palsw){background:var(--sel);border-color:var(--acc);color:var(--ink);font-weight:700}
+#panel:not(.habbo) button.go,#panel:not(.habbo) button.prom{background:var(--acc);color:#fff;border-color:var(--acc);outline:none}
+#panel:not(.habbo) button.go:hover:not(:disabled),#panel:not(.habbo) button.prom:hover:not(:disabled){background:var(--acc);filter:brightness(1.1);border-color:var(--acc)}
+#panel button.go,#panel button.prom{font-weight:700;outline:none}
+#panel button.go:disabled,#panel button.prom:disabled{opacity:.42;filter:none}
+/* Habbo-style windows (.panel.habbo): primary buttons keep the native Habbo button skin on rest / hover / active; only bold marks them. */
+#panel.habbo .exp-seg button.on{background:var(--sel)!important;color:var(--ink)!important;box-shadow:none!important;font-weight:700}
+#panel button.danger{color:var(--bad);border-color:color-mix(in srgb,var(--bad) 45%,var(--line2))}
+#panel button.danger:hover:not(:disabled){background:color-mix(in srgb,var(--bad) 12%,var(--bg));border-color:var(--bad)}
+#panel input[type=text],#panel input[type=search],#panel input[type=number],#panel input[type=password],#panel select{height:24px;border-radius:4px;border-color:var(--line2);padding:2px 7px}
+#panel textarea:not(.st-ta){border-radius:4px;border-color:var(--line2);padding:6px 8px}
+#panel input[type=text]:focus,#panel input[type=search]:focus,#panel input[type=number]:focus,#panel select:focus,#panel textarea:not(.st-ta):focus{outline:none;border-color:var(--acc);box-shadow:0 0 0 1px var(--acc)}
+
+/* Toolbar pill toggles & segmented controls */
+#panel .bar label.c,#panel .c-actions label.c{height:24px;padding:0 7px;border:1px solid var(--line2);border-radius:4px;background:var(--bg);color:var(--mut);align-items:center;gap:5px;font-size:11px;white-space:nowrap;transition:background .1s,border-color .1s,color .1s}
+#panel .bar label.c:hover,#panel .c-actions label.c:hover{background:var(--hov);color:var(--ink)}
+#panel .bar label.c:has(input:checked),#panel .c-actions label.c:has(input:checked){background:var(--sel);border-color:var(--acc);color:var(--ink);font-weight:600}
+#panel .bar label.c input,#panel .c-actions label.c input{margin-top:0}
+#panel .exp-seg{display:inline-flex;border:1px solid var(--line2);border-radius:5px;overflow:hidden;background:var(--bg2);flex:none}
+#panel .exp-seg button{border:0!important;border-radius:0!important;box-shadow:none!important;background:transparent!important;color:var(--mut);padding:2px 9px;min-height:22px;height:22px;font-size:11px;font-weight:600;filter:none!important}
+#panel .exp-seg button+button{border-left:1px solid var(--line2)!important}
+#panel .exp-seg button:hover{background:var(--hov)!important;color:var(--ink)}
+#panel .exp-seg button.on{background:var(--acc)!important;color:#fff!important;font-weight:700}
+#panel .exp-seg input.exp-sr{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
+#panel .filter-label{font-size:11px;font-weight:700;color:var(--mut)}
+#panel .logger-options-menu{border-radius:6px;border-color:var(--line2);box-shadow:0 8px 24px rgba(0,0,0,.22);padding:10px}
+
+/* Bottom status bar */
+#panel .ft{padding:4px 10px;min-height:26px;align-items:center;font-size:11px;font-variant-numeric:tabular-nums;border-top:1px solid var(--line2);background:var(--bg2);color:var(--mut)}
+#panel .toast{font-weight:600;color:var(--acc)}
+
+/* Packets list & detail pane */
+#panel .main{grid-template-columns:minmax(0,var(--list-fr,1.15fr)) 6px minmax(0,var(--detail-fr,.95fr))}
+#panel .splitter{background:var(--bg2);border-left:1px solid var(--line2);border-right:1px solid var(--line2)}
+#panel .splitter::after{left:1px;width:2px;height:28px;border-radius:2px;opacity:.55;box-shadow:none}
+#panel .hdr{padding:5px 10px;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:var(--mut);background:var(--bg2);border-bottom:1px solid var(--line2);grid-template-columns:var(--time-col,58px) 40px var(--id-col,48px) var(--name-col,minmax(0,150px)) 48px minmax(0,1fr);gap:8px}
+#panel .row{grid-template-columns:var(--time-col,58px) 40px var(--id-col,48px) var(--name-col,minmax(0,150px)) 48px minmax(0,1fr);gap:8px;padding:0 10px;align-items:center;border-bottom:1px solid color-mix(in srgb,var(--line2) 38%,transparent)}
+#panel .row:nth-child(even){background:color-mix(in srgb,var(--ink) 2.5%,transparent)}
+#panel .row:hover{background:var(--hov)}
+#panel .row.sel{background:var(--sel);outline:none;box-shadow:inset 3px 0 0 var(--acc)}
+#panel .row .tm,#panel .row .num,#panel .row .sz{font:11px/1 'IBM Plex Mono','Ubuntu Mono',ui-monospace,Consolas,monospace;font-variant-numeric:tabular-nums}
+#panel .row .tm,#panel .row .sz{color:var(--mut)}
+#panel .row .num{text-align:right;color:var(--ink);font-weight:600}
+#panel .row .sz{text-align:right}
+#panel .row .nm{font-weight:700;color:var(--ink)}
+#panel .row .sm{color:var(--ink);opacity:.82;font-weight:400}
+#panel .row .sm.fb{color:var(--mut);opacity:1}
+#panel .dirb{display:inline-flex;align-items:center;justify-content:center;min-width:34px;height:16px;font:700 9.5px/1 Verdana,sans-serif;letter-spacing:.04em;padding:0 6px;border-radius:9px;border:1px solid transparent}
+#panel .dirb.in{background:color-mix(in srgb,var(--in) 15%,transparent);border-color:color-mix(in srgb,var(--in) 45%,transparent);color:var(--in)}
+#panel .dirb.out{background:color-mix(in srgb,var(--out) 15%,transparent);border-color:color-mix(in srgb,var(--out) 45%,transparent);color:var(--out)}
+#panel .by{border-radius:8px;padding:0 5px;font-size:9.5px;font-weight:600}
+#panel .detail{padding:10px 12px;background:var(--bg);display:flex;flex-direction:column;gap:8px;overflow:auto;min-height:0;min-width:0}
+#panel .dtop{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;padding:8px 10px;background:var(--bg3);border:1px solid var(--line2);border-radius:6px}
+#panel .dname{font-size:13px;font-weight:700;color:var(--ink)}
+#panel .dmeta{display:inline-flex;flex-wrap:wrap;align-items:center;gap:5px;margin-left:auto;font-size:11px;color:var(--mut)}
+#panel .dmeta>span{padding:1px 6px;border-radius:4px;background:var(--bg2);border:1px solid var(--line2);font-variant-numeric:tabular-nums}
+#panel .dmeta b{color:var(--ink);font-family:'IBM Plex Mono',Consolas,monospace}
+#panel .dsum{margin:0}
+#panel .dsum-box{padding:7px 10px;border:1px solid var(--line2);border-left:3px solid var(--acc);border-radius:5px;background:var(--bg3);display:flex;flex-direction:column;gap:2px}
+#panel .dsum-lab{font-size:9.5px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--mut)}
+#panel .dsum-box b{color:var(--ink)}
+#panel .rn{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:6px 8px;background:var(--bg3);border:1px solid var(--line2);border-radius:6px}
+#panel .rn label{font-size:11px;font-weight:700;color:var(--mut)}
+#panel .rn input{flex:1 1 68px;min-width:56px}
+#panel .detail .sec{font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:var(--mut);margin:4px 0 2px;display:flex;align-items:center;gap:6px}
+#panel .src{font-size:9.5px;text-transform:none;letter-spacing:0;padding:1px 6px;border-radius:8px;font-weight:700;border:1px solid var(--line2);background:var(--bg2);color:var(--mut)}
+#panel .src.g{color:var(--ok);border-color:color-mix(in srgb,var(--ok) 40%,transparent);background:color-mix(in srgb,var(--ok) 12%,transparent)}
+#panel .src.a{color:#b87810;border-color:color-mix(in srgb,#b87810 40%,transparent);background:color-mix(in srgb,#b87810 12%,transparent)}
+#panel .src.m{color:var(--acc);border-color:color-mix(in srgb,var(--acc) 40%,transparent);background:color-mix(in srgb,var(--acc) 12%,transparent)}
+#panel .field-grid{padding:4px 8px;border:1px solid var(--line2);border-radius:6px;background:var(--bg3);margin:0}
+#panel .field-item{padding:4px 0;border-bottom:1px solid color-mix(in srgb,var(--line2) 55%,transparent)}
+#panel .field-item:last-child{border-bottom:0}
+#panel .field-key{color:var(--out);font-size:11px}
+#panel .detail details{border:1px solid var(--line2);border-radius:6px;overflow:hidden;background:var(--bg3);margin:0}
+#panel .detail details>summary{padding:6px 10px;background:var(--bg2);font-size:11px;font-weight:700;color:var(--ink)}
+#panel .detail details pre:not(.st-hl){background:var(--field);border:1px solid var(--line2);border-radius:4px;padding:6px 8px;margin:4px 8px 8px;font:11px/1.45 'IBM Plex Mono','Ubuntu Mono',ui-monospace,Consolas,monospace;overflow:auto}
+#panel .detail details .st{display:flex;flex-wrap:wrap;align-items:center;gap:5px;padding:8px 8px 4px;margin:0}
+#panel .detail details .cp{padding:0 8px 6px}
+#panel .detail details .sec{padding:4px 8px 0}
+#panel .empty{color:var(--mut);padding:24px 16px;text-align:center;font-size:12px}
+
+/* Composer tab */
+#panel .cbox{padding:12px 14px;gap:10px;background:var(--bg)}
+#panel .exp-card{display:flex;flex-direction:column;gap:8px;padding:10px 12px;border:1px solid var(--line2);border-radius:6px;background:var(--bg3)}
+#panel .exp-card-hd{display:flex;align-items:center;justify-content:space-between;gap:8px}
+#panel .exp-card-t{font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--mut)}
+#panel .c-head-row{margin:0;gap:6px}
+#panel .c-head-info{font-size:11px;color:var(--mut);padding:2px 7px;border-radius:4px;background:var(--bg2);border:1px solid var(--line2)}
+#panel .frm{gap:5px 8px;padding-top:4px;border-top:1px solid var(--line2)}
+#panel .frm:empty{display:none}
+#panel .frm label{font-size:11px;font-weight:600;color:var(--ink)}
+#panel .cbox textarea{min-height:76px;font:12px/1.45 'IBM Plex Mono','Ubuntu Mono',ui-monospace,Consolas,monospace}
+#panel .c-help{border:1px solid var(--line2);border-radius:6px;background:var(--bg3);padding:6px 10px}
+#panel .c-help summary{color:var(--ink);font-size:11px}
+#panel .c-help p{margin:6px 0 2px;color:var(--mut);line-height:1.45}
+#panel .c-help code{background:var(--bg2);border:1px solid var(--line2);border-radius:3px;padding:1px 4px;color:var(--ink)}
+#panel .c-bottom{padding:10px 12px;border-radius:6px;border:1px solid var(--line2);background:var(--bg3);gap:8px}
+#panel .val{border-radius:5px;border:1px solid var(--line2);background:var(--bg);padding:6px 9px;font-size:11.5px}
+#panel .val.valid{border-left:3px solid var(--ok);background:color-mix(in srgb,var(--ok) 8%,var(--bg))}
+#panel .val.invalid{border-left:3px solid var(--bad);background:color-mix(in srgb,var(--bad) 8%,var(--bg))}
+#panel #cBytes{font:11px/1.35 'IBM Plex Mono',Consolas,monospace;color:var(--mut);overflow-wrap:anywhere}
+#panel .composer-risk{padding:5px 9px;border-radius:5px;border:1px solid color-mix(in srgb,#c58b1e 45%,transparent);border-left:3px solid #c58b1e;background:color-mix(in srgb,#c58b1e 14%,var(--bg));color:var(--ink);font-size:11px;font-weight:600}
+#panel .c-row{border-radius:4px;padding:4px 6px;gap:6px}
+#panel .c-cnt{display:inline-block;padding:0 5px;border-radius:8px;background:var(--bg2);border:1px solid var(--line2);font-size:10px;color:var(--mut);margin-left:4px}
+
+/* .hab editor tab */
+#panel .hab .fl2{flex:0 1 256px;width:256px;border-right:1px solid var(--line2);background:var(--bg3)}
+#panel .hab .flhd{padding:8px 10px;background:var(--bg2);border-bottom:1px solid var(--line2)}
+#panel .hab .flhd .pkname{font-size:12px;font-weight:700;color:var(--ink)}
+#panel .hab .flhd .pkmeta{font-size:10.5px;color:var(--mut);margin-top:2px}
+#panel .hab .files{background:var(--bg);padding:3px 0}
+#panel .hab .fi{padding:4px 10px;font-size:11.5px;border-left:2px solid transparent;transition:background .08s}
+#panel .hab .fi:hover{background:var(--hov)}
+#panel .hab .fi.sel{background:var(--sel);border-left-color:var(--acc);font-weight:600}
+#panel .hab .fi.ed{color:var(--out);font-weight:700}
+#panel .hab .files .grp{padding:4px 10px;font-size:10px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut);background:var(--bg2);border-bottom:1px solid var(--line2)}
+#panel .hab .ed2{padding:10px 12px;gap:8px;background:var(--bg)}
+#panel .hab .img{border-radius:6px;border:1px solid var(--line2);background:repeating-conic-gradient(rgba(128,128,128,.22) 0 25%,rgba(128,128,128,.06) 0 50%) 0 0/16px 16px;padding:10px}
+#panel .hab .pks-ico{border-radius:4px;background:repeating-conic-gradient(rgba(128,128,128,.22) 0 25%,rgba(128,128,128,.06) 0 50%) 0 0/8px 8px}
+#panel .hab .pks-card{border-radius:6px;padding:10px 8px 8px;transition:border-color .12s,background .12s}
+#panel .hab .pks-card:hover{border-color:var(--acc);background:var(--hov)}
+#panel .hab .binhex{border-radius:6px;background:var(--bg3);border:1px solid var(--line2);padding:8px 10px}
+#panel #hMine .bdg{display:inline-block;margin-left:4px;padding:0 5px;border-radius:9px;background:var(--bg2);color:var(--ink);border:1px solid var(--line2);font-size:10px;font-variant-numeric:tabular-nums}
+
+/* Inspector tab */
+#panel .insp{padding:12px 14px;display:flex;flex-direction:column;gap:8px;background:var(--bg)}
+#panel .insp .sec{font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--mut);margin:6px 0 2px;padding-bottom:3px;border-bottom:1px solid var(--line2)}
+#panel .insp .sec:first-child{margin-top:0}
+#panel .insp table{width:100%;border-collapse:collapse;background:var(--bg3);border:1px solid var(--line2);border-radius:6px;overflow:hidden;margin:0}
+#panel .insp tr{border-bottom:1px solid color-mix(in srgb,var(--line2) 55%,transparent)}
+#panel .insp tr:last-child{border-bottom:0}
+#panel .insp td{padding:4px 10px;font-size:11.5px;line-height:1.4}
+#panel .insp td:first-child{width:118px;font-weight:600;color:var(--mut);background:color-mix(in srgb,var(--bg2) 60%,transparent);border-right:1px solid color-mix(in srgb,var(--line2) 55%,transparent)}
+#panel .insp td:last-child{font-family:'IBM Plex Mono','Ubuntu Mono',ui-monospace,Consolas,monospace;color:var(--ink)}
+#panel .insp .path{display:flex;flex-wrap:wrap;gap:4px;align-items:center}
+#panel .insp .path span{padding:1px 6px;border-radius:4px;background:var(--bg2);border:1px solid var(--line2);text-decoration:none;font-size:11px}
+#panel .insp .path span:hover{border-color:var(--acc);color:var(--acc)}
+#panel .insp .acts{gap:6px;margin:2px 0}
+#panel .insp-edit{border-radius:6px;padding:8px 10px;background:var(--bg3);border:1px solid var(--line2);margin:0}
+#panel .insp-lay{border-radius:6px;padding:8px 10px;background:var(--bg3);border:1px solid var(--line2);margin:0}
+#panel .insp-tag{border-radius:4px;padding:1px 6px;font-size:10px}
+#panel .insp .asset{padding:6px 8px;border:1px solid var(--line2);border-radius:5px;background:var(--bg3);margin-bottom:4px}
+
+/* Studio tab chrome (leaves .st-ed / .st-hl / .st-ta / .st-diag untouched) */
+#panel .st-bar{background:var(--bg);padding:6px 10px;gap:6px}
+#panel .st-stat{display:inline-flex;align-items:center;gap:5px;padding:2px 8px;height:24px;border-radius:12px;border:1px solid var(--line2);background:var(--bg3);font-size:11px;font-weight:600;color:var(--mut)}
+#panel .st-con{height:118px;border-top:1px solid var(--line2);background:var(--bg3)}
+#panel .st-con-hd{padding:4px 10px;background:var(--bg2);border-bottom:1px solid var(--line2);font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+#panel .st-con-hd button{min-height:20px;padding:1px 7px;font-size:10.5px}
+#panel .st-log{padding:6px 10px;background:var(--bg)}
+#panel .st-row{padding:1px 0;margin:0 0 2px}
 </style>
 <div class="panel mt" id="mt">
   <div class="hd" id="mthd"><span class="t"><span>Mod Tools</span></span><span class="sp"></span><span class="mn cpb" id="mtcpt" title="Compact: shrink to a short pill (click the pill or this button to restore)"><i class="cpi"></i></span><span class="x" id="mtx" title="Close">x</span></div>
@@ -508,181 +827,230 @@ button.prom{font-weight:700;outline:2px solid var(--acc);outline-offset:-2px}but
 <div class="panel set" id="setwin">
   <div class="hd" id="sethd"><span class="t"><span>Settings</span></span><span class="sp"></span><span class="mn cpb" id="setcpt" title="Compact: shrink to a short pill (click the pill or this button to restore)"><i class="cpi"></i></span><span class="x" id="setx" title="Close">x</span></div>
   <div class="body setbody" id="setbody">
-    <div class="hkbar" id="hkBar" title="Hook status for this client"><span class="hkbuild" id="hkBuild">…</span><span class="hkhotel" id="hkHotel"></span><span class="hkchip hk-orig" id="hkChip">…</span><span class="hkfeat" id="hkFeat"></span></div>
-    <details class="setsec" data-sec="hook" id="hkDetails">
-      <summary class="setsum">Details</summary>
-      <div class="setsec-body">
-        <div class="hkst" id="hkStatus"><div class="note">Waiting for the client…</div></div>
-        <div class="setrow wrap"><button type="button" id="hkReadapt" title="Try detecting this client again the next time it loads">Re-detect client</button><button type="button" id="hkCarry" title="Copy your .hab edits from an earlier build to this one" hidden>Carry over .hab edits</button><button type="button" id="hkNotes" title="What's new in this version">Patch notes</button></div>
+    <div class="sv2" id="sv2" data-pane="general">
+    <nav class="sv2-rail" aria-label="Settings categories">
+      <button type="button" class="sv2-nav on" data-pane="general"><span class="sv2-nav-i" data-ico="general"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8M16 5v4M10 15v4"/></svg></span><span class="sv2-nav-t">General</span></button>
+      <button type="button" class="sv2-nav" data-pane="appearance"><span class="sv2-nav-i" data-ico="appearance"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16zM12 4v16"/></svg></span><span class="sv2-nav-t">Appearance</span></button>
+      <button type="button" class="sv2-nav" data-pane="tools"><span class="sv2-nav-i" data-ico="tools"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4l6 6-3 3-6-6zM11 7L4 14l3 3 7-7M4 20l2-2"/></svg></span><span class="sv2-nav-t">Mod Tools</span></button>
+      <button type="button" class="sv2-nav" data-pane="system"><span class="sv2-nav-i" data-ico="system"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 4v5c0 5-3.5 8-8 9-4.5-1-8-4-8-9V7z"/></svg></span><span class="sv2-nav-t">System</span></button>
+      <span class="sv2-grow"></span>
+      <div class="hkbar sv2-foot" id="hkBar" title="Hook status for this client"><span class="sv2-dot" id="sv2Dot"></span><span class="sv2-foot-t"><span class="sv2-ver" id="sv2Ver"></span><span class="hkchip hk-orig" id="hkChip">…</span></span><span class="sv2-foot-s"><span class="hkbuild" id="hkBuild">…</span><span class="hkhotel" id="hkHotel"></span><span class="hkfeat" id="hkFeat"></span></span></div>
+    </nav>
+    <div class="sv2-main">
+    <section class="sv2-pane show" data-pane="general">
+      <div class="sv2-title">General</div>
+      <div class="sv2-card">
+        <div class="sv2-row"><span class="sv2-lab"><b>On game load</b><small>Startup choice</small></span><span class="sv2-seg">
+          <label title="Ask once each time the page loads"><input type="radio" name="setLaunch" value="ask"><span>Ask each time</span></label>
+          <label title="Always start the patched client with tools"><input type="radio" name="setLaunch" value="scripter"><span>Always Scripter</span></label>
+        </span></div>
+        <div class="sv2-row"><span class="sv2-lab"><b>Time format</b><small>Packet timestamps</small></span><span class="sv2-seg">
+          <label title="11:22pm"><input type="radio" name="setTime" value="12"><span>12-hour</span></label>
+          <label title="23:22"><input type="radio" name="setTime" value="24"><span>24-hour</span></label>
+        </span></div>
       </div>
-    </details>
-    <details class="setsec" data-sec="launch">
-      <summary class="setsum">Launch</summary>
-      <div class="setsec-body">
-        <label class="mtd" title="Ask once each time the page loads"><input type="radio" name="setLaunch" value="ask">Ask each time</label>
-        <label class="mtd" title="Always start the patched client with tools"><input type="radio" name="setLaunch" value="scripter">Always Scripter</label>
+      <div class="sv2-sub">Keybinds</div>
+      <div class="sv2-card">
+        <div class="sv2-row"><span class="sv2-lab"><b>Mod Tools</b></span><button class="keyb" id="kMt" title="Click, then press the new key combination (Esc cancels)"></button></div>
+        <div class="sv2-row"><span class="sv2-lab"><b>Explorer</b></span><button class="keyb" id="kEx" title="Click, then press the new key combination (Esc cancels)"></button></div>
       </div>
-    </details>
-    <details class="setsec" data-sec="keys">
-      <summary class="setsum">Keybinds</summary>
-      <div class="setsec-body">
-        <div class="setrow"><span>Mod Tools</span><button class="keyb" id="kMt" title="Click, then press the new key combination (Esc cancels)"></button></div>
-        <div class="setrow"><span>Explorer</span><button class="keyb" id="kEx" title="Click, then press the new key combination (Esc cancels)"></button></div>
+    </section>
+    <section class="sv2-pane" data-pane="appearance">
+      <div class="sv2-title">Appearance</div>
+      <div class="sv2-sub">Window style</div>
+      <div class="sv2-tiles" id="setWinStyles"></div>
+      <div class="sv2-sub sv2-lbsub" id="setLbSub" hidden>Leaderboard colour</div>
+      <div class="sv2-lbvars" id="setLbVars" hidden></div>
+      <div class="sv2-sub">Colours</div>
+      <div class="sv2-presets" id="setPresets" title="Recolours title bars, tabs and buttons. Greys and borders stay as they are."></div>
+      <div class="sv2-cols">
+        <label class="sv2-col" title="Title bars and buttons"><input type="color" id="setColFrame"><span><b>Title bars</b><em data-hex="setColFrame"></em></span></label>
+        <label class="sv2-col"><input type="color" id="setColAcc"><span><b>Accent</b><em data-hex="setColAcc"></em></span></label>
+        <label class="sv2-col"><input type="color" id="setColSel"><span><b>Selection</b><em data-hex="setColSel"></em></span></label>
+        <label class="sv2-col"><input type="color" id="setColInk"><span><b>Text</b><em data-hex="setColInk"></em></span></label>
       </div>
-    </details>
-    <details class="setsec" data-sec="appearance">
-      <summary class="setsum">Appearance</summary>
-      <div class="setsec-body">
-        <div class="setrow wrap" id="setWinStyles"></div>
-        <div class="setrow wrap" id="setPresets" title="Recolours title bars, tabs and buttons. Greys and borders stay as they are."></div>
-        <div class="setgrid">
-          <label title="Title bars and buttons">Title bars <input type="color" id="setColFrame"></label>
-          <label>Accent <input type="color" id="setColAcc"></label>
-          <label>Selection <input type="color" id="setColSel"></label>
-          <label>Text <input type="color" id="setColInk"></label>
-        </div>
-        <label class="mtd" title="When on, “Apply to all” in the Theme editor also recolours Explorer and Mod Tools. Off: those windows keep their own colours."><input type="checkbox" id="setSyncTheme">Sync tools to game theme</label>
-        <div class="setrow"><button type="button" id="setColReset" title="Reset HUD colours to Habbo blue">Reset colours</button></div>
+      <div class="sv2-card">
+          <label class="sv2-row sv2-tog" title="When on, “Apply to all” in the Theme editor also recolours Explorer and Mod Tools. Off: those windows keep their own colours."><span class="sv2-lab"><b>Sync tools to game theme</b><small>Match Theme editor</small></span><input type="checkbox" id="setSyncTheme"><span class="sv2-sw" aria-hidden="true"></span></label>
+        <div class="sv2-row sv2-end"><button type="button" id="setColReset" title="Reset HUD colours to Habbo blue">Reset colours</button></div>
       </div>
-    </details>
-    <details class="setsec" data-sec="tools">
-      <summary class="setsum">Mod Tools</summary>
-      <div class="setsec-body">
-        <label class="mtd"><input type="checkbox" id="setToolExp">Show Explorer</label>
-        <label class="mtd"><input type="checkbox" id="setToolPlug">Show Plugins</label>
-        <label class="mtd"><input type="checkbox" id="setToolDbg">Show Debug mode</label>
-        <label class="mtd" title="When Mod Tools is closed, show a small Habbo-style dock (top-left) to reopen it without the keybind."><input type="checkbox" id="setMtDock">Show reopen dock</label>
-        <label class="mtd" title="Show the Floor Tools panel beside the Floor Plan Editor when :floor opens. Off: the editor stays as Habbo shipped it."><input type="checkbox" id="setFloorPanel">Floor Tools panel</label>
-        <label class="mtd" title="Extra ids and positions in the info panels"><input type="checkbox" id="setAdminMode">Admin mode</label>
-        <div class="setrow"><button type="button" class="setreset" data-reset="tools" title="Show Explorer, Plugins and Debug mode in Mod Tools, turn the reopen dock back on, and turn Floor editor buttons back on">Reset section</button></div>
+    </section>
+    <section class="sv2-pane" data-pane="tools">
+      <div class="sv2-title">Mod Tools</div>
+      <div class="sv2-sub">Mod Tools buttons</div>
+      <div class="sv2-card sv2-grid2">
+          <label class="sv2-row sv2-tog"><span class="sv2-lab"><b>Show Explorer</b></span><input type="checkbox" id="setToolExp"><span class="sv2-sw" aria-hidden="true"></span></label>
+          <label class="sv2-row sv2-tog"><span class="sv2-lab"><b>Show Plugins</b></span><input type="checkbox" id="setToolPlug"><span class="sv2-sw" aria-hidden="true"></span></label>
+          <label class="sv2-row sv2-tog"><span class="sv2-lab"><b>Show Debug mode</b></span><input type="checkbox" id="setToolDbg"><span class="sv2-sw" aria-hidden="true"></span></label>
       </div>
-    </details>
-    <details class="setsec" data-sec="advanced">
-      <summary class="setsum">Advanced</summary>
-      <div class="setsec-body">
-        <label class="mtd" title="11:22pm"><input type="radio" name="setTime" value="12">12-hour</label>
-        <label class="mtd" title="23:22"><input type="radio" name="setTime" value="24">24-hour</label>
-        <div class="setrow"><button type="button" class="setreset" data-reset="all" title="Restore Mod Tools preferences to their defaults.">Reset all settings</button><button type="button" class="setreset" data-reset="clientui" title="Undo plugin UI changes">Restore client UI</button></div>
+      <div class="sv2-sub">Features</div>
+      <div class="sv2-card">
+          <label class="sv2-row sv2-tog" title="When Mod Tools is closed, show a small Habbo-style dock (top-left) to reopen it without the keybind."><span class="sv2-lab"><b>Show reopen dock</b><small>Top-left dock</small></span><input type="checkbox" id="setMtDock"><span class="sv2-sw" aria-hidden="true"></span></label>
+          <label class="sv2-row sv2-tog" title="Show the Floor Tools panel beside the Floor Plan Editor when :floor opens. Off: the editor stays as Habbo shipped it."><span class="sv2-lab"><b>Floor Tools panel</b><small>Floor Plan Editor</small></span><input type="checkbox" id="setFloorPanel"><span class="sv2-sw" aria-hidden="true"></span></label>
+          <label class="sv2-row sv2-tog" title="Extra ids and positions in the info panels"><span class="sv2-lab"><b>Admin mode</b><small>Extra ids, positions</small></span><input type="checkbox" id="setAdminMode"><span class="sv2-sw" aria-hidden="true"></span></label>
       </div>
-    </details>
+      <div class="sv2-actions sv2-end"><button type="button" class="setreset" data-reset="tools" title="Show Explorer, Plugins and Debug mode in Mod Tools, turn the reopen dock back on, and turn Floor editor buttons back on">Reset section</button></div>
+    </section>
+    <section class="sv2-pane" data-pane="system">
+      <div class="sv2-title">System</div>
+      <div class="sv2-sub">Status</div>
+      <div class="hkst sv2-status" id="hkStatus"><div class="note">Waiting for the client…</div></div>
+      <div class="sv2-sub">Actions</div>
+      <div class="sv2-actions"><button type="button" id="hkReadapt" title="Try detecting this client again the next time it loads">Re-detect client</button><button type="button" id="hkCarry" title="Copy your .hab edits from an earlier build to this one" hidden>Carry over .hab edits</button><button type="button" id="hkNotes" title="What's new in this version">Patch notes</button><button type="button" class="setreset" data-reset="clientui" title="Undo plugin UI changes">Restore client UI</button></div>
+      <div class="sv2-card sv2-danger">
+        <div class="sv2-row"><span class="sv2-lab"><b>Reset all settings</b><small>Back to defaults</small></span><button type="button" class="setreset" data-reset="all" title="Restore Mod Tools preferences to their defaults.">Reset all settings</button></div>
+      </div>
+    </section>
+    </div>
+    </div>
   </div>
 </div>
 <div class="panel" id="panel">
-  <div class="hd" id="hd"><span class="t"><span id="title">Explorer</span></span><span class="pill" id="bpill">build ?</span><span class="sp"></span><span class="mn cpb" id="cptb" title="Compact: shrink to a short pill (click the pill or this button to restore)"><i class="cpi"></i></span><span class="x" id="close" title="Hide">x</span></div>
+  <div class="hd" id="hd"><span class="t"><span id="title">Explorer</span></span><span class="pill" id="bpill">build ?</span><span class="sp"></span><span class="mn cpb" id="cptb" title="Compact pill"><i class="cpi"></i></span><span class="x" id="close" title="Hide">x</span></div>
   <div class="body">
-  <div class="tabs" id="tabs"><span class="tab sel" data-tab="log">Packets</span><span class="tab" data-tab="comp">Composer<span class="bdg rulebdg" id="ruleBdg"></span></span><span class="tab" data-tab="hab">.hab editor<span class="bdg" id="habBdg"></span></span><span class="tab" data-tab="insp">Inspector</span><span class="tab" data-tab="studio">Studio<span class="st-dot" id="stTabDot"></span></span><span class="sp"></span></div>
+  <div class="tabs" id="tabs"><span class="tab sel" data-tab="log"><span class="exp-dot" id="capDot"></span>Packets</span><span class="tab" data-tab="comp">Composer<span class="bdg rulebdg" id="ruleBdg"></span></span><span class="tab" data-tab="hab">.hab editor<span class="bdg" id="habBdg"></span></span><span class="tab" data-tab="insp">Inspector</span><span class="tab" data-tab="studio">Studio<span class="st-dot" id="stTabDot"></span></span><span class="sp"></span></div>
   <div class="warn" id="warn"></div>
   <div class="pane show" id="p-log">
     <div class="bar">
-      <button id="pause">Pause</button><button id="clear" title="Clear captured packets from the current buffer">Clear</button>
-      <label class="c"><input type="checkbox" id="fin"><span class="in">in</span></label>
-      <label class="c"><input type="checkbox" id="fout"><span class="out">out</span></label>
-      <label class="c"><input type="checkbox" id="follow">follow</label>
-      <input type="search" id="q" size="22" aria-label="Search captured packets" placeholder="Search name, id, text, or summary">
-      <button id="expLog" title="Export shown or all packets">Export log</button>
+      <button id="pause">Pause</button><button class="danger" id="clear" title="Clear packet buffer">Clear</button>
+      <span class="exp-sep"></span>
+      <span class="exp-seg" id="dirSeg" role="group" aria-label="Direction filter">
+        <button type="button" data-dir="all" class="on">All</button>
+        <button type="button" data-dir="in">In</button>
+        <button type="button" data-dir="out">Out</button>
+        <input class="exp-sr" type="checkbox" id="fin" tabindex="-1"><input class="exp-sr" type="checkbox" id="fout" tabindex="-1">
+      </span>
+      <label class="c" title="Auto-scroll"><input type="checkbox" id="follow">Follow</label>
+      <span class="exp-sep"></span>
+      <input type="search" id="q" size="22" aria-label="Search captured packets" placeholder="Search name, ID, or payload…">
+      <button id="expLog" title="Export packets">Export</button>
     </div>
     <div class="bar filters" id="logFilters">
-      <label class="filter-label" for="inc">Only IDs</label>
-      <input type="text" id="inc" size="18" aria-label="Include packet header IDs" placeholder="2103, 600-610" title="Show only these header IDs; separate IDs with commas and use ranges like 600-610">
-      <label class="filter-label" for="exc">Hide IDs</label>
-      <input type="text" id="exc" size="14" aria-label="Exclude packet header IDs" placeholder="e.g. 1, 2-5" title="Hide these header IDs">
-      <label class="c" title="Use built-in names and structures only when the detected build matches"><input type="checkbox" id="bund">Built-in names</label>
-      <label class="c" title="Use smaller packet rows"><input type="checkbox" id="compact">Compact</label>
-      <label class="c" title="Show times in 24-hour format"><input type="checkbox" id="h24">24-hour</label>
-      <label class="c" title="Also write captured packets to the browser console"><input type="checkbox" id="clog">Console</label>
+      <label class="filter-label" for="inc">Only</label>
+      <input type="text" id="inc" size="16" aria-label="Include packet header IDs" placeholder="2103, 600-610" title="Only these IDs">
+      <label class="filter-label" for="exc">Hide</label>
+      <input type="text" id="exc" size="13" aria-label="Exclude packet header IDs" placeholder="1, 2-5" title="Hide these IDs">
+      <span class="exp-sep"></span>
+      <label class="c" title="Built-in packet names"><input type="checkbox" id="bund">Names</label>
+      <label class="c" title="Compact rows"><input type="checkbox" id="compact">Compact</label>
+      <label class="c" title="24-hour clock"><input type="checkbox" id="h24">24h</label>
+      <label class="c" title="Mirror to console"><input type="checkbox" id="clog">Console</label>
       <span class="sp"></span>
-      <div class="logger-options"><button type="button" class="logger-options-toggle" id="loggerOptionsToggle" aria-expanded="false" aria-controls="loggerOptionsMenu">Display options</button><div class="logger-options-menu" id="loggerOptionsMenu">
+      <div class="logger-options"><button type="button" class="logger-options-toggle" id="loggerOptionsToggle" aria-expanded="false" aria-controls="loggerOptionsMenu">Options</button><div class="logger-options-menu" id="loggerOptionsMenu">
         <div class="logger-options-title">Packet logger</div>
-        <label for="antiSpam">Incoming repeat filter<select id="antiSpam"><option value="none">Off</option><option value="low">Low: max 15 per ID / 5 sec</option><option value="medium">Medium: max 9 per ID / 5 sec</option><option value="high">High: max 4 per ID / 5 sec</option><option value="ultra">Ultra: max 2 per ID / 5 sec</option></select></label>
-        <label><input type="checkbox" id="skipBigPackets">Skip details over 4,000 bytes</label>
-        <div class="logger-options-title">Packet list and selected details</div>
-        <label><input type="checkbox" id="showTimestamp">Show timestamp</label>
-        <label><input type="checkbox" id="showPacketId">Show packet ID</label>
-        <label><input type="checkbox" id="showPacketName">Show packet name</label>
-        <label><input type="checkbox" id="showStructure">Show decoded fields</label>
-        <label><input type="checkbox" id="showExpression">Show packet expression</label>
-        <label><input type="checkbox" id="showHexdump">Show formatted hex dump</label>
-        <label><input type="checkbox" id="showRawHex">Show continuous raw hex</label>
+        <label for="antiSpam">Repeat filter<select id="antiSpam"><option value="none">Off</option><option value="low">Low (15 / 5s)</option><option value="medium">Medium (9 / 5s)</option><option value="high">High (4 / 5s)</option><option value="ultra">Ultra (2 / 5s)</option></select></label>
+        <label><input type="checkbox" id="skipBigPackets">Skip over 4,000 B</label>
+        <div class="logger-options-title">Columns &amp; details</div>
+        <label><input type="checkbox" id="showTimestamp">Timestamp</label>
+        <label><input type="checkbox" id="showPacketId">Packet ID</label>
+        <label><input type="checkbox" id="showPacketName">Packet name</label>
+        <label><input type="checkbox" id="showStructure">Decoded fields</label>
+        <label><input type="checkbox" id="showExpression">Packet expression</label>
+        <label><input type="checkbox" id="showHexdump">Hex dump</label>
+        <label><input type="checkbox" id="showRawHex">Raw hex</label>
       </div></div>
-      <button id="expNames" title="Export your custom packet names and structures">Export names</button>
-      <button id="impNames" title="Import custom packet names and structures">Import names</button>
+      <button id="expNames" title="Export custom names">Export names</button>
+      <button id="impNames" title="Import custom names">Import</button>
       <input type="file" id="file" accept="application/json,.json" style="display:none">
     </div>
     <div class="main">
-      <div class="hdr"><span>time</span><span>dir</span><span style="text-align:right">id</span><span>name</span><span style="text-align:right" title="payload size in bytes">size</span><span>summary</span></div>
-      <div class="list" id="list" tabindex="0" title="Up/Down to move, double-click or Enter to open in the composer, right-click for more"><div class="spacer" id="spacer"></div><div class="rows" id="rows"></div><div class="lempty" id="lempty"></div></div>
-      <div class="splitter" id="detailSplit" role="separator" aria-orientation="vertical" aria-label="Resize packet list and inspection panel" aria-valuemin="25" aria-valuemax="75" tabindex="0" title="Drag to resize; use arrow keys to adjust"></div>
+      <div class="hdr"><span>Time</span><span>Dir</span><span style="text-align:right">ID</span><span>Name</span><span style="text-align:right" title="Payload bytes">Size</span><span>Summary</span></div>
+      <div class="list" id="list" tabindex="0" title="Arrows move, Enter opens Composer"><div class="spacer" id="spacer"></div><div class="rows" id="rows"></div><div class="lempty" id="lempty"></div></div>
+      <div class="splitter" id="detailSplit" role="separator" aria-orientation="vertical" aria-label="Resize packet list and inspection panel" aria-valuemin="25" aria-valuemax="75" tabindex="0" title="Drag to resize"></div>
       <div class="detail" id="detail"><div class="empty">Select a packet.</div></div>
     </div>
   </div>
   <div class="pane" id="p-comp">
     <div class="cbox">
-      <div class="c-intro"><strong>Compose a packet</strong><span class="note">Choose a header to build editable fields, or enter an expression directly.</span></div>
-      <div class="cp c-head-row"><label for="cHead">Header</label><input type="text" id="cHead" list="cHeads" size="30" aria-label="Outgoing packet header ID or name" placeholder="ID or name, e.g. 2482 or MoveAvatar"><datalist id="cHeads"></datalist><button id="cForm" title="Build editable fields from a known packet structure">Build fields</button><span class="legend c-head-info" id="cHeadInfo">Select a known header or enter its ID.</span></div>
-      <div class="frm" id="cFields" aria-label="Packet fields"></div>
-      <div class="sec">Packet expression</div>
-      <textarea id="cExpr" spellcheck="false" aria-label="Packet expression" placeholder='{h:2482}{i:8}{i:10}   or   {out:MoveAvatar}{i:8}{i:10}'></textarea>
-      <details class="c-help"><summary>Expression format and field types</summary><p>Start with <code>{h:ID}</code> or a known name such as <code>{out:Name}</code>, then add fields like <code>{i:8}</code> (int), <code>{s:"text"}</code> (string), or <code>{b:true}</code> (boolean). Use <code>Build fields</code> when a known structure is available.</p></details>
+      <div class="exp-card">
+        <div class="exp-card-hd"><span class="exp-card-t">Header &amp; fields</span><span class="legend c-head-info" id="cHeadInfo">Pick a header or ID</span></div>
+        <div class="cp c-head-row"><label for="cHead">Header</label><input type="text" id="cHead" list="cHeads" size="30" aria-label="Outgoing packet header ID or name" placeholder="2482 or MoveAvatar"><datalist id="cHeads"></datalist><button id="cForm" title="Build editable fields">Build fields</button></div>
+        <div class="frm" id="cFields" aria-label="Packet fields"></div>
+      </div>
+      <div class="exp-card">
+        <div class="exp-card-hd"><span class="exp-card-t">Packet expression</span></div>
+        <textarea id="cExpr" spellcheck="false" aria-label="Packet expression" placeholder='{h:2482}{i:8}{i:10}   or   {out:MoveAvatar}{i:8}{i:10}'></textarea>
+        <details class="c-help"><summary>Format reference</summary><p>Header: <code>{h:ID}</code> or <code>{out:Name}</code> · Fields: <code>{i:8}</code> int, <code>{s:"text"}</code> string, <code>{b:true}</code> bool.</p></details>
+      </div>
       <div class="c-bottom">
-        <div class="sec">Check and action</div>
+        <div class="exp-card-hd"><span class="exp-card-t">Validate &amp; send</span></div>
         <div class="val" id="cVal" role="status" aria-live="polite"></div>
         <div class="note" id="cBytes"></div>
-        <div class="composer-risk" role="note">Warning: Sending invalid, broken, or wrong packets can result in a ban.</div>
-        <div class="cp c-actions"><label class="c">Direction <select id="cDir"><option value="out">To server</option><option value="in">To client</option></select></label><label class="c" title="Bypasses structure checks. Only use when you know the packet format."><input type="checkbox" id="cOv">Allow structure mismatch</label><span class="sp"></span><button class="go" id="cSend">Send to server</button><button id="cInj" title="Invalid packets may crash the client.">Inject to client</button></div>
+        <div class="composer-risk" role="note">Invalid packets can cause a ban.</div>
+        <div class="cp c-actions">
+          <span class="exp-seg" id="cDirSeg" role="group" aria-label="Packet direction">
+            <button type="button" data-cdir="out" class="on">To server</button>
+            <button type="button" data-cdir="in">To client</button>
+          </span>
+          <select id="cDir" style="display:none"><option value="out">To server</option><option value="in">To client</option></select>
+          <label class="c" title="Bypass structure checks"><input type="checkbox" id="cOv">Allow mismatch</label>
+          <span class="sp"></span>
+          <button class="go" id="cSend">Send to server</button>
+          <button id="cInj" title="Inject to client">Inject to client</button>
+        </div>
       </div>
-      <details class="c-help c-more" id="cHistBox"><summary>Recent sends <span class="c-cnt" id="cHistN"></span></summary><div class="c-list" id="cHist"></div><div class="cp c-actions"><span class="sp"></span><button id="cHistClr">Clear history</button></div></details>
-      <details class="c-help c-more" id="cBatchBox"><summary>Batch send</summary><textarea id="cBatch" spellcheck="false" aria-label="Batch expressions" placeholder="One expression per line"></textarea><div class="cp c-actions"><button id="cBatchAdd" title="Add the expression above">Add current</button><label class="c">Delay <input type="number" id="cBatchDelay" min="300" max="60000" step="50" value="500"> ms</label><label class="c">Repeat <input type="number" id="cBatchRep" min="1" max="1000" step="1" value="1"> x</label><span class="note" id="cBatchSt"></span><span class="sp"></span><button class="go" id="cBatchGo">Start batch</button><button id="cBatchStop" disabled>Stop</button></div></details>
-      <details class="c-help c-more" id="cRuleBox"><summary>Traffic rules <span class="c-cnt" id="cRuleN"></span></summary><div class="c-list" id="cRules"></div><div class="cp c-actions"><label class="c" title="Turns off when the page reloads"><input type="checkbox" id="cRulesOn">Rules on</label><span class="note" id="cRuleSt"></span><span class="sp"></span><button id="cRuleAdd">Add rule</button></div></details>
+      <details class="c-help c-more" id="cHistBox"><summary>Recent sends <span class="c-cnt" id="cHistN"></span></summary><div class="c-list" id="cHist"></div><div class="cp c-actions"><span class="sp"></span><button class="danger" id="cHistClr">Clear history</button></div></details>
+      <details class="c-help c-more" id="cBatchBox"><summary>Batch send</summary><textarea id="cBatch" spellcheck="false" aria-label="Batch expressions" placeholder="One expression per line"></textarea><div class="cp c-actions"><button id="cBatchAdd" title="Add current expression">Add current</button><label class="c">Delay <input type="number" id="cBatchDelay" min="300" max="60000" step="50" value="500"> ms</label><label class="c">Repeat <input type="number" id="cBatchRep" min="1" max="1000" step="1" value="1"> x</label><span class="note" id="cBatchSt"></span><span class="sp"></span><button class="go" id="cBatchGo">Start batch</button><button class="danger" id="cBatchStop" disabled>Stop</button></div></details>
+      <details class="c-help c-more" id="cRuleBox"><summary>Traffic rules <span class="c-cnt" id="cRuleN"></span></summary><div class="c-list" id="cRules"></div><div class="cp c-actions"><label class="c" title="Resets on reload"><input type="checkbox" id="cRulesOn">Rules on</label><span class="note" id="cRuleSt"></span><span class="sp"></span><button id="cRuleAdd">Add rule</button></div></details>
     </div>
   </div>
   <div class="pane" id="p-hab">
     <div class="bar hbar1">
-      <select id="hBundle" title="Choose a bundle to browse"></select>
-      <button id="hLoad" title="Open the selected pack">Open</button>
-      <button id="hSearchPack" title="Search clothing, pets, furni or UI packs by name">Search packs</button>
-      <button id="hUrl" title="Paste a .hab URL (gordon / hof_furni / generated)">URL…</button>
-      <button id="hRecent" title="Packs you opened in the editor this session">Opened</button>
+      <select id="hBundle" title="Choose bundle"></select>
+      <button id="hLoad" title="Open pack">Open</button>
+      <span class="exp-sep"></span>
+      <button id="hSearchPack" title="Search packs">Search packs</button>
+      <button id="hUrl" title="Open .hab URL">URL…</button>
+      <button id="hRecent" title="Recently opened">Opened</button>
       <span class="sp"></span>
-      <button id="hMine" title="Every edit you made, across packs">My edits <span class="bdg show" id="hMineN">0</span></button>
-      <button class="go prom" id="hApply" title="Reload the client so it loads your edited packs">Apply &amp; reload</button>
+      <button id="hMine" title="Edited files">My edits <span class="bdg show" id="hMineN">0</span></button>
+      <button class="go prom" id="hApply" title="Reload client with edits">Apply &amp; reload</button>
     </div>
     <div class="bar hbar2">
-      <input type="text" id="hQ" size="18" placeholder="Search files (↓ results)" title="Filter files in this pack, or search all UI bundles">
-      <select id="hKind" title="Filter by file kind"><option value="">all kinds</option><option value="layout">layouts</option><option value="xml">xml</option><option value="img">images</option><option value="text">texts</option></select>
-      <label class="c" title="Search all UI bundles for this build"><input type="checkbox" id="hAll">all UI</label>
-      <label class="c" title="Also search inside XML / text files"><input type="checkbox" id="hCont">in text</label>
-      <label class="c" title="Also find packs (furni, clothing, pets, UI) in this search"><input type="checkbox" id="hPacks">packs</label>
+      <input type="text" id="hQ" size="18" placeholder="Search files…" title="Filter files">
+      <select id="hKind" title="File kind"><option value="">All kinds</option><option value="layout">Layouts</option><option value="xml">XML</option><option value="img">Images</option><option value="text">Texts</option></select>
+      <span class="exp-sep"></span>
+      <label class="c" title="Search all UI bundles"><input type="checkbox" id="hAll">All UI</label>
+      <label class="c" title="Search file text"><input type="checkbox" id="hCont">In text</label>
+      <label class="c" title="Include packs"><input type="checkbox" id="hPacks">Packs</label>
       <span class="sp"></span>
-      <button id="hSprites" title="Edit a pet or furni sprite sheet by part">Sprites</button><button id="hTheme" title="Change the colors of Habbo windows">Theme</button>
-      <button id="hExpAll" title="Export every file in the open pack as a zip">Export all</button>
-      <button id="hExp" title="Export your .hab edits as JSON">Export</button>
-      <button id="hImp" title="Import a .hab edits JSON">Import</button>
+      <button id="hSprites" title="Sprite editor">Sprites</button><button id="hTheme" title="Theme editor">Theme</button>
+      <span class="exp-sep"></span>
+      <button id="hExpAll" title="Export pack zip">Export all</button>
+      <button id="hExp" title="Export edits JSON">Export</button>
+      <button id="hImp" title="Import edits JSON">Import</button>
       <input type="file" id="hFile" accept="application/json,.json" style="display:none">
     </div>
     <div class="hab">
       <div class="fl2">
-        <div class="flhd" id="hPackMeta"><div class="pkname">No pack open</div><div class="pkmeta">Search packs, open a UI bundle, or paste a URL…</div></div>
-        <div class="files" id="hFiles" tabindex="0" title="Up/Down/PageUp/PageDown/Home/End to move and open"><div class="empty">Pick a pack.</div></div>
+        <div class="flhd" id="hPackMeta"><div class="pkname">No pack open</div><div class="pkmeta">Open or search a pack</div></div>
+        <div class="files" id="hFiles" tabindex="0" title="Arrows move and open"><div class="empty">Pick a pack.</div></div>
       </div>
-      <div class="ed2" id="hEd"><div class="empty">Select a file from the list.</div></div>
+      <div class="ed2" id="hEd"><div class="empty">Select a file.</div></div>
     </div>
   </div>
-  <div class="pane" id="p-insp"><div class="insp" id="insp"><div class="empty" title="Turn on Debug mode in Mod Tools, hover the game, then click a window or room object.">Turn on Debug mode, then click a window or room object.</div></div></div>
+  <div class="pane" id="p-insp"><div class="insp" id="insp"><div class="empty" title="Enable Debug mode, then click">Enable Debug mode, then click an element.</div></div></div>
   <div class="pane" id="p-studio">
     <div class="bar st-bar">
-      <button type="button" class="go" id="stRun" title="Run preview (Ctrl+Enter)">Run</button>
-      <button type="button" id="stStop" disabled title="Stop preview">Stop</button>
+      <button type="button" class="go" id="stRun" title="Run (Ctrl+Enter)">Run</button>
+      <button type="button" class="danger" id="stStop" disabled title="Stop">Stop</button>
       <span class="st-stat" id="stStat"><span class="st-ind"></span><span id="stStatTxt">Idle</span></span>
+      <span class="exp-sep"></span>
       <label class="c" title="Auto-reload on edit"><input type="checkbox" id="stLive">Live</label>
+      <label class="c" title="JS syntax highlighting"><input type="checkbox" id="stSyntax">Syntax</label>
       <select id="stTpl" title="Starter templates"><option value="">Templates…</option><option value="minimal">Minimal</option><option value="window">Window</option><option value="logger">Packet logger</option><option value="pulse">Room Pulse</option></select>
       <span class="sp"></span>
-      <button type="button" id="stInstall" title="Save to Installed plugins">Install</button>
-      <button type="button" id="stExport" title="Download .hook file">Export .hook</button>
+      <button type="button" id="stInstall" title="Save to Plugins">Install</button>
+      <button type="button" id="stExport" title="Download .hook">Export .hook</button>
     </div>
     <div class="st-ed">
-      <pre class="st-gut" id="stGut" aria-hidden="true">1</pre>
-      <textarea class="st-ta" id="stCode" spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="off" placeholder="// Write or paste plugin JS, then Run (Ctrl+Enter)"></textarea>
+      <div class="st-gut-wrap" aria-hidden="true"><div class="st-gut" id="stGut"></div></div>
+      <div class="st-code-wrap">
+        <div class="st-bands" aria-hidden="true"><div class="st-band act" id="stActBand"></div><div class="st-band err" id="stErrBand"></div></div>
+        <pre class="st-hl" aria-hidden="true"><code id="stHl"></code></pre>
+        <textarea class="st-ta" id="stCode" spellcheck="false" wrap="off" autocomplete="off" autocorrect="off" autocapitalize="off" placeholder="// Write plugin JS, then Run (Ctrl+S)"></textarea>
+      </div>
     </div>
+    <div class="st-diag ok" id="stDiag"><span class="st-diag-dot"></span><span class="st-diag-msg" id="stDiagMsg">JS OK</span><span class="sp"></span><span class="st-diag-pos" id="stDiagPos">Ln 1, Col 1</span></div>
     <div class="st-con">
       <div class="st-con-hd"><span>Console</span><span class="sp"></span><button type="button" id="stClear">Clear</button></div>
       <div class="st-log" id="stLog"></div>
@@ -808,7 +1176,7 @@ button.prom{font-weight:700;outline:2px solid var(--acc);outline-offset:-2px}but
   }
   function clearFilters() {
     S.q = ''; S.inc = ''; S.exc = ''; S.showIn = S.showOut = true; S.antiSpam = 'none'; fInc = parseIds(''); fExc = parseIds('');
-    $('q').value = ''; $('inc').value = ''; $('exc').value = ''; $('fin').checked = $('fout').checked = true; persist(); refilter();
+    $('q').value = ''; $('inc').value = ''; $('exc').value = ''; $('fin').checked = $('fout').checked = true; if (typeof syncDirSeg === 'function') syncDirSeg(); persist(); refilter();
     $('antiSpam').value = S.antiSpam;
   }
   function renderStatus() {
@@ -949,7 +1317,7 @@ button.prom{font-weight:700;outline:2px solid var(--acc);outline-offset:-2px}but
     else nameHtml = `<span class="legend">${esc(l.text || 'unnamed')}</span>`;
     const whyHtml = why ? `<details class="why"><summary>why?</summary><div>${why}</div></details>` : '';
     const sumTxt = (skipDetails ? e._sum : sumOf(e)) || '-';
-    const packetActions = dec ? `<div class="cp"><button id="toComp" title="Open an editable copy in the Composer">Open in composer</button>${e.dir === 'out' ? '<button id="reSend" title="Send these exact bytes again (validated like the composer)">Resend</button>' : ''}</div>` : '';
+    const packetActions = dec ? `<div class="cp"><button class="go" id="toComp" title="Open in Composer">Composer</button>${e.dir === 'out' ? '<button id="reSend" title="Resend packet">Resend</button>' : ''}<button id="cpExprTop" title="Copy expression">Copy expr</button><button id="hideHdrTop" title="Hide this header ID">Hide #${e.h}</button></div>` : '';
     const fieldsHtml = skipDetails
       ? `<div class="skip-note">Large packet details skipped (${fmtSize(e.data.length)}). Turn off “Skip details over 4,000 bytes” in Display options to inspect it.</div>`
       : S.showStructure ? `<div class="sec sec-fields">Fields <span class="src ${srcCls}">${srcTxt}</span></div><div class="field-grid">${fieldRows(dec) || '<div class="legend">no fields</div>'}</div>` : '';
@@ -979,6 +1347,8 @@ button.prom{font-weight:700;outline:2px solid var(--acc);outline-offset:-2px}but
     if (sel('#cpHex')) sel('#cpHex').onclick = () => copy(D.hexLine(e.data), 'hex bytes');
     if (sel('#toComp')) sel('#toComp').onclick = () => { openInComposer(e.dir, dec.expr); };
     if (sel('#reSend')) sel('#reSend').onclick = ev => { openInComposer('out', dec.expr); doSend(ev); };
+    if (sel('#cpExprTop')) sel('#cpExprTop').onclick = () => copy(dec.expr, 'expression');
+    if (sel('#hideHdrTop')) sel('#hideHdrTop').onclick = () => hdrExc(e.h);
     if (dec) {
       const stv = () => sel('#stIn').value.replace(/\s+/g, '');
       sel('#stTry').onclick = () => { const v = stv(); S.tryStruct = v ? { k, s: v } : null; renderDetail(e); };
@@ -1073,14 +1443,29 @@ button.prom{font-weight:700;outline:2px solid var(--acc);outline-offset:-2px}but
   // ---------- controls ----------
   function setPaused(p) {
     S.paused = p; $('pause').textContent = p ? 'Resume' : 'Pause'; $('pause').classList.toggle('on', p);
+    const cd = $('capDot'); if (cd) cd.classList.toggle('paused', p);
     if (!p && S.pausedQ.length) { for (const e of S.pausedQ) { S.pend.push(e); S.total++; } S.pausedQ.length = 0; }
     S.dirty = true; schedule(); renderStatus();
   }
   $('pause').onclick = () => setPaused(!S.paused);
   $('clear').onclick = () => { S.entries.length = 0; S.filtered.length = 0; S.pend.length = 0; S.pausedQ.length = 0; S.selected = null; H.clear(); detail.innerHTML = '<div class="empty">Cleared.</div>'; renderList(); renderStatus(); };
   $('follow').checked = S.follow; $('follow').onchange = e => { S.follow = e.target.checked; S.dirtyFollow = true; persist(); schedule(); };
-  $('fin').checked = S.showIn; $('fin').onchange = e => { S.showIn = e.target.checked; persist(); refilter(); };
-  $('fout').checked = S.showOut; $('fout').onchange = e => { S.showOut = e.target.checked; persist(); refilter(); };
+  function syncDirSeg() {
+    const seg = $('dirSeg'); if (!seg) return;
+    const mode = S.showIn && S.showOut ? 'all' : (S.showIn ? 'in' : (S.showOut ? 'out' : ''));
+    for (const b of seg.querySelectorAll('button[data-dir]')) b.classList.toggle('on', b.dataset.dir === mode);
+  }
+  $('fin').checked = S.showIn; $('fin').onchange = e => { S.showIn = e.target.checked; syncDirSeg(); persist(); refilter(); };
+  $('fout').checked = S.showOut; $('fout').onchange = e => { S.showOut = e.target.checked; syncDirSeg(); persist(); refilter(); };
+  if ($('dirSeg')) $('dirSeg').addEventListener('click', ev => {
+    const b = ev.target.closest('button[data-dir]'); if (!b) return;
+    const d = b.dataset.dir;
+    S.showIn = d === 'all' || d === 'in';
+    S.showOut = d === 'all' || d === 'out';
+    $('fin').checked = S.showIn; $('fout').checked = S.showOut;
+    syncDirSeg(); persist(); refilter();
+  });
+  syncDirSeg();
   $('inc').value = S.inc; $('inc').oninput = e => { S.inc = e.target.value; fInc = parseIds(S.inc); persist(); refilter(); };
   $('exc').value = S.exc; $('exc').oninput = e => { S.exc = e.target.value; fExc = parseIds(S.exc); persist(); refilter(); };
   $('q').value = S.q; $('q').oninput = e => { S.q = e.target.value.trim(); persist(); refilter(); };
@@ -1115,7 +1500,7 @@ button.prom{font-weight:700;outline:2px solid var(--acc);outline-offset:-2px}but
     };
   }
   panel.classList.toggle('compact', S.compact); $('compact').checked = S.compact; $('h24').checked = h24;
-  $('compact').onchange = e => { S.compact = e.target.checked; ROW = S.compact ? 16 : 20; panel.classList.toggle('compact', S.compact); persist(); renderList(); };
+  $('compact').onchange = e => { S.compact = e.target.checked; ROW = S.compact ? 18 : 24; panel.classList.toggle('compact', S.compact); persist(); renderList(); };
   $('h24').onchange = e => { h24 = e.target.checked; SETTINGS.h24 = h24; saveSettings(); persist(); renderList(); const r = root.querySelector('input[name=setTime][value="24"]'); const r2 = root.querySelector('input[name=setTime][value="12"]'); if (r) r.checked = h24; if (r2) r2.checked = !h24; };
   $('clog').checked = H.consoleLog; $('clog').onchange = e => { H.consoleLog = e.target.checked; lsSet('habboHook.consoleLog', H.consoleLog); };
   $('bund').onchange = e => { S.useBundled = e.target.checked; refreshBuild(); resummarise(); renderList(); if (S.selected != null) { const e2 = visibleRows().find(x => x.seq === S.selected); if (e2) renderDetail(e2); } if (S.q) refilter(); };
@@ -1834,7 +2219,7 @@ button.prom{font-weight:700;outline:2px solid var(--acc);outline-offset:-2px}but
     const launch = (raw.launch === 'scripter' || raw.launch === 'ask') ? raw.launch : 'ask';
     const tools = { explorer: !(raw.tools && raw.tools.explorer === false), plugins: !(raw.tools && raw.tools.plugins === false), debug: !(raw.tools && raw.tools.debug === false) };
     const hud = Object.assign(defaultHud(), raw.hud || {});
-    return { launch, tools, hud, h24: raw.h24 != null ? !!raw.h24 : h24, syncToolsToTheme: !!raw.syncToolsToTheme, gameTheme: raw.gameTheme || null, floorPanel: raw.floorPanel !== false, mtDock: raw.mtDock !== false, adminMode: raw.adminMode === true, windowStyle: typeof raw.windowStyle === 'string' ? raw.windowStyle : 'default' };
+    return { launch, tools, hud, h24: raw.h24 != null ? !!raw.h24 : h24, syncToolsToTheme: !!raw.syncToolsToTheme, gameTheme: raw.gameTheme || null, floorPanel: raw.floorPanel !== false, mtDock: raw.mtDock !== false, adminMode: raw.adminMode === true, windowStyle: typeof raw.windowStyle === 'string' ? raw.windowStyle : 'default', leaderboardVariant: typeof raw.leaderboardVariant === 'string' ? raw.leaderboardVariant : 'all' };
   }
   let SETTINGS = loadSettings();
   mtDockPref = SETTINGS.mtDock !== false;
@@ -1897,10 +2282,11 @@ button.prom{font-weight:700;outline:2px solid var(--acc);outline-offset:-2px}but
     const hud = SETTINGS.hud || defaultHud();
     const synced = SETTINGS.syncToolsToTheme && SETTINGS.gameTheme;
     const tinted = !!((synced && SETTINGS.gameTheme) || (hud.preset !== 'default' && hud.frame));
-    const key = id + '|' + (tinted ? JSON.stringify([hud, synced ? SETTINGS.gameTheme : null]) : '');
+    const lbv = id === 'leaderboard' ? lbVariant() : '';
+    const key = id + '|' + lbv + '|' + (tinted ? JSON.stringify([hud, synced ? SETTINGS.gameTheme : null]) : '');
     if (key === wsState.key && st) return;
     try {
-      const b = await WS.build(id);
+      const b = await WS.build(id, lbv);
       let css = b.css;
       if (tinted && b.native && TH && typeof TH.recolour === 'function') {
         const frame = pickerHex(synced ? SETTINGS.gameTheme : hud.frame, HABBO_BLUE);
@@ -1915,6 +2301,60 @@ button.prom{font-weight:700;outline:2px solid var(--acc);outline-offset:-2px}but
       if (st) st.textContent = ''; wsState.key = '';
       if (wsState.failed !== id) { wsState.failed = id; toast('Window style unavailable here'); }
     }
+  }
+  const LB_VARS = [['all', 'All', '#cbd5da'], ['ach', 'Ach', '#1bc3ed'], ['uncommon', 'Uncommon', '#ffb74d'], ['rare', 'Rare', '#54b94f'], ['epic', 'Epic', '#73a5cd'], ['mythical', 'Mythical', '#9962a6'], ['legendary', 'Legendary', '#c62918'], ['unique', 'Unique', '#fbcc05']];
+  function lbVariant() { const v = SETTINGS.leaderboardVariant; return LB_VARS.some(x => x[0] === v) ? v : 'all'; }
+  function pickLbVariant(v) {
+    SETTINGS.leaderboardVariant = LB_VARS.some(x => x[0] === v) ? v : 'all';
+    saveSettings(); fillSettings(); applyWinStyle();
+  }
+  function fillLbPicker() {
+    const box = $('setLbVars'); if (!box) return;
+    const show = winStyleId() === 'leaderboard';
+    box.hidden = !show;
+    const sub = $('setLbSub'); if (sub) sub.hidden = !show;
+    const pane = box.closest('.sv2-pane'); if (pane) pane.classList.toggle('sv2-lb', show);
+    if (!show) return;
+    box.innerHTML = '';
+    const cur = lbVariant();
+    for (const [id, label, col] of LB_VARS) {
+      const b = document.createElement('button'); b.type = 'button'; b.dataset.lb = id; b.title = label;
+      const dot = document.createElement('i'); dot.style.background = col; b.appendChild(dot);
+      b.appendChild(document.createTextNode(label));
+      b.className = id === cur ? 'on' : '';
+      b.onclick = () => pickLbVariant(id);
+      box.appendChild(b);
+    }
+    lbSwatchColors();
+  }
+  // Live swatch colours sampled from the client's own leaderboard frame art (runtime only).
+  const lbSwatch = {};
+  let lbSwatchBusy = false;
+  async function lbSwatchColors() {
+    const box = $('setLbVars'); if (!box || box.hidden) return;
+    const paint = () => { for (const b of box.querySelectorAll('button[data-lb]')) { const c = lbSwatch[b.dataset.lb]; if (c) b.querySelector('i').style.background = c; } };
+    paint();
+    if (lbSwatchBusy || LB_VARS.every(x => lbSwatch[x[0]])) return;
+    const HE = globalThis.__habboHabEdit, HB = globalThis.__habboHab;
+    if (!HE || !HB || typeof HE.original !== 'function') return;
+    lbSwatchBusy = true;
+    try {
+      const hab = await HE.original('habbo-window-manager-com');
+      for (const [id] of LB_VARS) {
+        if (lbSwatch[id]) continue;
+        const suffix = { all: 'all', ach: 'ach', uncommon: 'rarity_uncommon', rare: 'rarity_1', epic: 'rarity_2', mythical: 'rarity_3', legendary: 'rarity_4', unique: 'rarity_5' }[id];
+        let name = 'ubuntu_frame_leaderboard_' + suffix + '_png';
+        if (!hab.files.has(name) && id === 'uncommon') for (const n of hab.files.keys()) if (/^ubuntu_frame_leaderboard_rarity_uncom/i.test(n)) { name = n; break; }
+        const f = hab.files.get(name); if (!f) continue;
+        const bytes = await HB.ensure(f);
+        const bmp = await createImageBitmap(new Blob([bytes], { type: 'image/png' }));
+        const c = document.createElement('canvas'); c.width = bmp.width; c.height = bmp.height;
+        const g = c.getContext('2d'); g.drawImage(bmp, 0, 0);
+        const px = g.getImageData(Math.round(bmp.width / 2), 8, 1, 1).data;
+        if (px[3] > 200) lbSwatch[id] = '#' + [px[0], px[1], px[2]].map(v => v.toString(16).padStart(2, '0')).join('');
+      }
+      paint();
+    } catch (e) {} finally { lbSwatchBusy = false; }
   }
   function pickWinStyle(id) {
     SETTINGS.windowStyle = WS && WS.has(id) ? id : 'default';
@@ -1953,7 +2393,10 @@ button.prom{font-weight:700;outline:2px solid var(--acc);outline-offset:-2px}but
         b.onclick = () => pickWinStyle(id);
         wsb.appendChild(b);
       }
+      wsb.classList.toggle('sv2-has', !!WS);
     }
+    fillLbPicker();
+    sv2Sync();
   }
   function pickPreset(id) {
     const pr = HUD_PRESETS[id] || HUD_PRESETS.default;
@@ -1980,9 +2423,79 @@ button.prom{font-weight:700;outline:2px solid var(--acc);outline-offset:-2px}but
     const body = $('setbody'); if (body) SETUI.scroll = body.scrollTop;
     saveSetUi();
   }
+  // Settings v2: category rail (remembered for this session only)
+  let sv2Pane = 'general';
+  function sv2Show(id) {
+    const box = $('sv2'); if (!box) return;
+    if (!box.querySelector('.sv2-pane[data-pane="' + id + '"]')) id = 'general';
+    sv2Pane = id; box.dataset.pane = id;
+    for (const p of box.querySelectorAll('.sv2-pane')) p.classList.toggle('show', p.dataset.pane === id);
+    for (const b of box.querySelectorAll('.sv2-nav')) { const on = b.dataset.pane === id; b.classList.toggle('on', on); b.setAttribute('aria-selected', on ? 'true' : 'false'); }
+    const m = box.querySelector('.sv2-main'); if (m) m.scrollTop = 0;
+  }
+  for (const b of root.querySelectorAll('#sv2 .sv2-nav')) b.onclick = () => sv2Show(b.dataset.pane);
+  function sv2Sync() {
+    for (const em of root.querySelectorAll('#setwin em[data-hex]')) { const inp = $(em.dataset.hex); if (inp) em.textContent = String(inp.value || '').toLowerCase(); }
+    const pb = $('setPresets');
+    if (pb) {
+      const old = pb.querySelector('.sv2-custom'); if (old) old.remove();
+      if ((SETTINGS.hud || {}).preset === 'custom') { const c = document.createElement('span'); c.className = 'sv2-custom'; c.textContent = 'Custom'; c.style.setProperty('--pc', $('setColFrame').value); pb.appendChild(c); }
+    }
+  }
+
+  // ---------- Settings sidebar icons (client asset libs, loaded at runtime; inline SVG is the fallback) ----------
+  const SV2_ICONS = {
+    general: { names: ['group_groups_settings_icon', 'group_groups_settings_icon_png'], libs: ['habbo-groups-com', 'habbo-window-manager-com'] },
+    appearance: { names: ['inventory_furni_icon_landscape', 'inventory_furni_icon_landscape_png'], libs: ['habbo-window-manager-com', 'habbo-inventory-com'] },
+    tools: { names: ['newnavigator_icon_group_owner', 'newnavigator_icon_group_owner_png'], libs: ['habbo-window-manager-com', 'habbo-new-navigator'] },
+    system: { names: ['variablefx_icon_shield', 'variablefx_icon_shield_png'], libs: ['habbo-room-object-visualization-lib', 'habbo-window-manager-com'] },
+  };
+  const sv2IconDone = {};
+  let sv2IconBusy = false, sv2IconTries = 0;
+  function sv2FindEntry(hab, names) {
+    for (const n of names) { const f = hab.files.get(n); if (f) return f; }
+    const lower = new Map(); for (const k of hab.files.keys()) lower.set(String(k).toLowerCase(), k);
+    for (const n of names) { const k = lower.get(n.toLowerCase()); if (k) return hab.files.get(k); }
+    return null;
+  }
+  async function sv2LoadIcons() {
+    const slots = [...root.querySelectorAll('#setwin .sv2-nav-i[data-ico]')];
+    if (!slots.length || slots.every(el => sv2IconDone[el.dataset.ico])) return;
+    if (sv2IconBusy) return;
+    const HE = globalThis.__habboHabEdit, HB = globalThis.__habboHab;
+    if (!HE || !HB || typeof HE.original !== 'function') return sv2IconRetry();
+    sv2IconBusy = true;
+    const all = Array.isArray(HE.BUNDLES) ? HE.BUNDLES : [];
+    try {
+      for (const el of slots) {
+        const id = el.dataset.ico, spec = SV2_ICONS[id];
+        if (!spec || sv2IconDone[id]) continue;
+        const libs = [...spec.libs, ...all.filter(b => !spec.libs.includes(b))];
+        for (const lib of libs) {
+          let hab; try { hab = await HE.original(lib); } catch (e) { continue; }
+          const f = hab && hab.files ? sv2FindEntry(hab, spec.names) : null;
+          if (!f || !/png/i.test(f.mimeType || 'png')) continue;
+          try {
+            const bytes = await HB.ensure(f);
+            const url = URL.createObjectURL(new Blob([bytes], { type: 'image/png' }));
+            const img = document.createElement('img'); img.className = 'sv2-bico'; img.alt = ''; img.draggable = false;
+            img.onload = () => { el.classList.add('sv2-hasimg'); };
+            img.onerror = () => { img.remove(); el.classList.remove('sv2-hasimg'); URL.revokeObjectURL(url); };
+            img.src = url;
+            el.appendChild(img);
+            sv2IconDone[id] = true;
+          } catch (e) {}
+          break;
+        }
+      }
+    } finally { sv2IconBusy = false; }
+    if (!slots.every(el => sv2IconDone[el.dataset.ico])) sv2IconRetry();
+  }
+  function sv2IconRetry() { if (sv2IconTries++ < 40) setTimeout(() => sv2LoadIcons().catch(() => {}), 1500); }
+  sv2LoadIcons().catch(() => {});
   function setSettingsOpen(v) {
     const el = $('setwin'); el.classList.toggle('show', v);
-    if (v) { fillSettings(); renderHookStatus(); applyTheme(); applySetUi(); clampBox(el); el.style.zIndex = 8; }
+    if (v) { fillSettings(); renderHookStatus(); applyTheme(); applySetUi(); sv2Show(sv2Pane); sv2IconTries = 0; sv2LoadIcons().catch(() => {}); clampBox(el); el.style.zIndex = 8; }
     else rememberSetUi();
   }
   { // Settings compact (same chrome as every other window)
@@ -2047,6 +2560,8 @@ button.prom{font-weight:700;outline:2px solid var(--acc);outline-offset:-2px}but
     const featTxt = feat && feat.ok < feat.total ? feat.ok + '/' + feat.total + ' features' : '';
     if (fEl) fEl.textContent = featTxt;
     if (bar) bar.title = [buildFull || 'detecting…', hotel, chip.label, featTxt].filter(Boolean).join(' · ');
+    const vEl = $('sv2Ver'); if (vEl) vEl.textContent = H.extVersion ? 'v' + H.extVersion : '';
+    const dEl = $('sv2Dot'); if (dEl) dEl.className = 'sv2-dot ' + (chip.cls === 'hk-ok' || chip.cls === 'hk-ad' ? 'ok' : chip.cls === 'hk-fb' ? 'warn' : chip.label === '…' ? '' : 'bad');
 
     const statusTxt = chip.label === '…' ? modeTxt : chip.label;
     const namesOk = !!ni && ni.source === 'built-in';
@@ -2112,17 +2627,25 @@ button.prom{font-weight:700;outline:2px solid var(--acc);outline-offset:-2px}but
   };
   function resetLaunch() { SETTINGS.launch = 'ask'; saveSettings(); if (H.setLaunchPref) H.setLaunchPref('ask'); fillSettings(); toast('Launch reset to Ask each time'); }
   function resetKeys() { keys.mt = KEYDEF.mt; keys.ex = KEYDEF.ex; lsSet('habboHook.keys', keys); showKeys(); toast('Keys reset to ' + keyLabel(keys.mt) + ' / ' + keyLabel(keys.ex)); }
-  function resetAppearance() { SETTINGS.syncToolsToTheme = false; SETTINGS.windowStyle = 'default'; pickPreset('default'); toast('Appearance reset to default'); }
+  function resetAppearance() { SETTINGS.syncToolsToTheme = false; SETTINGS.windowStyle = 'default'; SETTINGS.leaderboardVariant = 'all'; pickPreset('default'); toast('Appearance reset to default'); }
   function resetTools() { SETTINGS.tools = { explorer: true, plugins: true, debug: true }; SETTINGS.floorPanel = true; SETTINGS.mtDock = true; SETTINGS.adminMode = false; saveSettings(); fillSettings(); applyToolVis(); syncMtDock(); toast('Mod Tools items reset'); }
   function resetAdvanced() { h24 = false; SETTINGS.h24 = false; $('h24').checked = false; saveSettings(); persist(); fillSettings(); renderList(); toast('Time format reset to 12-hour'); }
   function resetAllSettings() {
     resetLaunch(); resetKeys();
-    SETTINGS.syncToolsToTheme = false; SETTINGS.windowStyle = 'default'; SETTINGS.tools = { explorer: true, plugins: true, debug: true }; SETTINGS.floorPanel = true; SETTINGS.mtDock = true; SETTINGS.adminMode = false;
+    SETTINGS.syncToolsToTheme = false; SETTINGS.windowStyle = 'default'; SETTINGS.leaderboardVariant = 'all'; SETTINGS.tools = { explorer: true, plugins: true, debug: true }; SETTINGS.floorPanel = true; SETTINGS.mtDock = true; SETTINGS.adminMode = false;
     h24 = false; SETTINGS.h24 = false; $('h24').checked = false; saveSettings(); persist();
     pickPreset('default'); applyToolVis(); syncMtDock(); fillSettings(); renderList();
     toast('All settings reset');
   }
   for (const b of root.querySelectorAll('#setwin [data-reset]')) b.onclick = () => {
+    if (id === 'all' && b.dataset.armed !== '1') {
+      b.dataset.armed = '1'; b.classList.add('confirm'); b.textContent = 'Click to confirm';
+      clearTimeout(+b.dataset.armT || 0);
+      b.dataset.armT = String(setTimeout(() => { b.dataset.armed = ''; b.classList.remove('confirm'); b.textContent = 'Reset all settings'; }, 3000));
+      return;
+    }
+    if (id === 'all') { b.dataset.armed = ''; b.classList.remove('confirm'); b.textContent = 'Reset all settings'; clearTimeout(+b.dataset.armT || 0); }
+
     const id = b.dataset.reset;
     if (id === 'launch') resetLaunch();
     else if (id === 'keys') resetKeys();
@@ -2236,7 +2759,7 @@ button.prom{font-weight:700;outline:2px solid var(--acc);outline-offset:-2px}but
   function validateNow() {
     const out = $('cVal'), dir = $('cDir').value; lastParsed = null;
     let p; try { p = C.parse($('cExpr').value, NAMES, dir); } catch (err) { showComposerError(explainParseError(err)); return; }
-    if (/^\{(in|out):/.test($('cExpr').value.trim())) $('cDir').value = p.dir;
+    if (/^\{(in|out):/.test($('cExpr').value.trim())) { $('cDir').value = p.dir; if (typeof syncCDirSeg === 'function') syncCDirSeg(); }
     lastParsed = p;
     const tblN = bundledOn() ? NAMES : { in: {}, out: {} };
     const v = checkParsed(p, tblN);
@@ -2269,7 +2792,17 @@ button.prom{font-weight:700;outline:2px solid var(--acc);outline-offset:-2px}but
     $('cInj').disabled = !(can && p.dir === 'in');
     $('cSend').title = connState() ? 'Send this packet to the game server.' : 'Connect to the game before sending.';
   }
-  $('cExpr').addEventListener('input', validateNow); $('cDir').onchange = validateNow; $('cOv').onchange = setBtns;
+  function syncCDirSeg() {
+    const seg = $('cDirSeg'); if (!seg) return;
+    const v = $('cDir').value;
+    for (const b of seg.querySelectorAll('button[data-cdir]')) b.classList.toggle('on', b.dataset.cdir === v);
+  }
+  if ($('cDirSeg')) $('cDirSeg').addEventListener('click', ev => {
+    const b = ev.target.closest('button[data-cdir]'); if (!b) return;
+    $('cDir').value = b.dataset.cdir; syncCDirSeg(); validateNow();
+  });
+  $('cExpr').addEventListener('input', validateNow); $('cDir').onchange = () => { syncCDirSeg(); validateNow(); }; $('cOv').onchange = setBtns;
+  syncCDirSeg();
   function doSend(ev) {
     if (!ev || !ev.isTrusted) { toast(NOT_TRUSTED); return false; }
     if (!MANUAL) { toast('Not sent: manual send is unavailable on this page'); return false; }
@@ -2284,7 +2817,7 @@ button.prom{font-weight:700;outline:2px solid var(--acc);outline-offset:-2px}but
     validateNow(); const p = lastParsed; if (!p || p.dir !== 'in' || $('cInj').disabled || !MANUAL) return;
     try { MANUAL.inject(p.h, p.payload); toast(`Injected in ${p.h} to the client`); addHistory('in', p.h, $('cExpr').value); } catch (err) { toast('Inject failed: ' + err.message); }
   };
-  function openInComposer(dir, expr) { setTab('comp'); $('cDir').value = dir; $('cExpr').value = expr; $('cOv').checked = false; validateNow(); }
+  function openInComposer(dir, expr) { setTab('comp'); $('cDir').value = dir; if (typeof syncCDirSeg === 'function') syncCDirSeg(); $('cExpr').value = expr; $('cOv').checked = false; validateNow(); }
 
   // ----- composer: recent sends -----
   const HIST_KEY = 'habboHook.composerHistory', HIST_CAP = 50;
@@ -2594,6 +3127,8 @@ button.prom{font-weight:700;outline:2px solid var(--acc);outline-offset:-2px}but
     habS.previewZoom = 1;
     habBox().classList.remove('searching');
     habS.mode = 'files';
+    // A pack opened from a Packs search hit: drop the query so the pack's own file list shows (it would otherwise stay filtered by the search text).
+    if ($('hQ').value) $('hQ').value = '';
     $('hFiles').innerHTML = '<div class="empty">Loading ' + esc(packLabel(openId)) + '…</div>';
     habMeta(packLabel(openId), 'Reading pack index…');
     try {
@@ -3773,6 +4308,7 @@ button.prom{font-weight:700;outline:2px solid var(--acc);outline-offset:-2px}but
   (() => {
     const DRAFT_KEY = 'habboHook.studioDraft';
     const LIVE_KEY = 'habboHook.studioLive';
+    const SYNTAX_KEY = 'habboHook.studioSyntax';
     const TPL = {
       minimal: [
         '// ==HabboPlugin==',
@@ -3876,7 +4412,7 @@ button.prom{font-weight:700;outline:2px solid var(--acc);outline-offset:-2px}but
     };
 
     const codeEl = $('stCode'), gutEl = $('stGut'), logEl = $('stLog');
-    const runBtn = $('stRun'), stopBtn = $('stStop'), liveEl = $('stLive'), tplEl = $('stTpl');
+    const runBtn = $('stRun'), stopBtn = $('stStop'), liveEl = $('stLive'), tplEl = $('stTpl'), syntaxEl = $('stSyntax');
     const instBtn = $('stInstall'), expBtn = $('stExport'), clrBtn = $('stClear');
     const statEl = $('stStat'), statTxt = $('stStatTxt'), tabDot = $('stTabDot');
     if (!codeEl) return;
@@ -3906,20 +4442,15 @@ button.prom{font-weight:700;outline:2px solid var(--acc);outline-offset:-2px}but
       if (tabDot) tabDot.classList.toggle('on', running);
     }
 
-    let lastLines = 0;
-    function syncGutter() {
-      const n = (codeEl.value.match(/\n/g) || []).length + 1;
-      if (n !== lastLines) {
-        lastLines = n;
-        let out = '';
-        for (let i = 1; i <= n; i++) out += (i > 1 ? '\n' : '') + i;
-        gutEl.textContent = out;
-      }
-      gutEl.scrollTop = codeEl.scrollTop;
-    }
+    let editor = null;
+    function syncGutter() { if (editor) editor.refresh(true); }
 
     function saveDraft() {
       try { localStorage.setItem(DRAFT_KEY, codeEl.value); } catch {}
+    }
+
+    function onStudioError(err) {
+      if (editor && err) editor.setRuntimeError(err);
     }
 
     function runStudio(isLive) {
@@ -3928,7 +4459,8 @@ button.prom{font-weight:700;outline:2px solid var(--acc);outline-offset:-2px}but
       if (!P || typeof P.runPreview !== 'function') { logLine('error', 'Plugin runtime unavailable'); return; }
       const src = codeEl.value;
       if (!src.trim()) { if (!isLive) logLine('warn', 'Editor is empty'); return; }
-      const res = P.runPreview(src, { onLog: logLine, onStatus: setState });
+      if (editor) editor.clearRuntimeError();
+      const res = P.runPreview(src, { onLog: logLine, onStatus: setState, onError: onStudioError });
       if (res && res.ok) logLine('sys', (isLive ? 'Reloaded: ' : 'Running: ') + (res.name || res.id));
     }
 
@@ -3936,6 +4468,7 @@ button.prom{font-weight:700;outline:2px solid var(--acc);outline-offset:-2px}but
       clearTimeout(liveT);
       const P = plug();
       if (P && typeof P.stopPreview === 'function' && P.stopPreview()) logLine('sys', 'Stopped');
+      if (editor) editor.clearRuntimeError();
       setState({ running: false, status: 'off' });
     }
 
@@ -3945,29 +4478,35 @@ button.prom{font-weight:700;outline:2px solid var(--acc);outline-offset:-2px}but
       codeEl.value = saved != null ? saved : TPL.minimal;
       liveEl.checked = localStorage.getItem(LIVE_KEY) === '1';
     } catch { codeEl.value = TPL.minimal; }
-    syncGutter();
 
-    codeEl.addEventListener('scroll', () => { gutEl.scrollTop = codeEl.scrollTop; });
-    codeEl.addEventListener('input', () => {
-      syncGutter(); saveDraft();
-      if (liveEl.checked) { clearTimeout(liveT); liveT = setTimeout(() => runStudio(true), 450); }
-    });
-    codeEl.addEventListener('keydown', e => {
-      if (e.key === 'Tab') {
-        e.preventDefault();
-        const s = codeEl.selectionStart, en = codeEl.selectionEnd;
-        codeEl.value = codeEl.value.slice(0, s) + '  ' + codeEl.value.slice(en);
-        codeEl.selectionStart = codeEl.selectionEnd = s + 2;
-        syncGutter(); saveDraft();
-      } else if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
-        e.preventDefault(); runStudio(false);
-      }
-    });
+    let syntaxOn = true;
+    try { syntaxOn = localStorage.getItem(SYNTAX_KEY) !== '0'; } catch {}
+    if (syntaxEl) syntaxEl.checked = syntaxOn;
+
+    const SE = globalThis.__habboStudioEditor;
+    if (SE && typeof SE.mount === 'function') {
+      editor = SE.mount({
+        syntax: syntaxOn,
+        textarea: codeEl, gutter: gutEl, highlight: $('stHl'),
+        activeBand: $('stActBand'), errorBand: $('stErrBand'),
+        statusBar: $('stDiag'), statusMsg: $('stDiagMsg'), statusPos: $('stDiagPos'),
+        onRun: () => runStudio(false),
+        onChange: () => {
+          saveDraft();
+          if (liveEl.checked) { clearTimeout(liveT); liveT = setTimeout(() => runStudio(true), 450); }
+        },
+      });
+    }
 
     runBtn.addEventListener('click', () => runStudio(false));
     stopBtn.addEventListener('click', stopStudio);
     clrBtn.addEventListener('click', () => { logEl.textContent = ''; });
     liveEl.addEventListener('change', () => { try { localStorage.setItem(LIVE_KEY, liveEl.checked ? '1' : '0'); } catch {} });
+    if (syntaxEl) syntaxEl.addEventListener('change', () => {
+      try { localStorage.setItem(SYNTAX_KEY, syntaxEl.checked ? '1' : '0'); } catch {}
+      if (editor && typeof editor.setSyntaxEnabled === 'function') editor.setSyntaxEnabled(syntaxEl.checked);
+      codeEl.focus();
+    });
     tplEl.addEventListener('change', () => {
       const k = tplEl.value; tplEl.value = '';
       if (!k || !TPL[k]) return;

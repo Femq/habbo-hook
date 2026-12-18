@@ -35,7 +35,7 @@
     const truthy = v => /^(1|true|yes|on)$/i.test(String(v || '').trim());
     return { meta: { id: meta.id, name: meta.name.slice(0, 60), version: meta.version.slice(0, 20), author: (meta.author || 'unknown').slice(0, 60), description: (meta.description || '').slice(0, 300), api: Number(meta.api || 1),
       permissions: list(meta.permissions).map(x => x.toLowerCase()), sends: list(meta.sends), injects: list(meta.injects),
-      background: truthy(meta.background), icon: safeIcon(meta.icon) || undefined }, body, source: text };
+      background: truthy(meta.background), icon: safeIcon(meta.icon) || undefined }, body, bodyLineOffset: (text.slice(0, m.index + m[0].length).match(/\n/g) || []).length, source: text };
   }
   const isBackground = rec => !!(rec && rec.meta && rec.meta.background);
 
@@ -141,7 +141,18 @@
     console.warn(`[habbo-hook] plugin "${rec.meta.name}" error in ${where}: ${msg}`);
     const now = Date.now(); rec._burst = (rec._burst || []).filter(t => now - t < 5000); rec._burst.push(now);
     if (rec._burst.length >= 25 && rec.status === 'running') stop(rec, 'stopped after repeated errors (25 in 5 s)', 'error');
-    if (rec._onLog) { try { rec._onLog('error', `[${where}] ${msg}`); } catch {} }
+    let loc = null;
+    if (rec.preview) {
+      const st = String(err && err.stack || '');
+      const rx = /habbo-plugin:[a-z0-9._-]+\.js:(\d+):(\d+)/;
+      const m = rx.exec(st);
+      if (m) {
+        const mapped = Number(m[1]) - (rec._wrapOffset || 1) + (rec._headerOffset == null ? 0 : rec._headerOffset);
+        if (mapped >= 1) loc = { line: mapped, col: Number(m[2]) || 1 };
+      }
+    }
+    if (rec._onLog) { try { rec._onLog('error', '[' + where + ']' + (loc ? ' Line ' + loc.line + ':' : '') + ' ' + msg); } catch {} }
+    if (rec._onError) { try { rec._onError({ where, message: msg, line: loc ? loc.line : 0, col: loc ? loc.col : 1 }); } catch {} }
     if (!rec.preview) hostNotice('error', rec.meta.name, `error in ${where}: ${msg}`.slice(0, 110), 'perr:' + rec.id + ':' + Math.floor(now / 30000));
     renderSoon();
   }
@@ -1736,8 +1747,11 @@
   function runPreview(source, opts = {}) {
     const onLog = typeof opts.onLog === 'function' ? opts.onLog : null;
     const onStatus = typeof opts.onStatus === 'function' ? opts.onStatus : null;
+    const onError = typeof opts.onError === 'function' ? opts.onError : null;
+    let autoHeader = false;
     let srcText = String(source || '').replace(/^\uFEFF/, '');
     if (!/^[ \t]*\/\/[ \t]*==HabboPlugin==[ \t]*\r?\n/m.test(srcText)) {
+      autoHeader = true;
       srcText = '// ==HabboPlugin==\n// @id studio-preview\n// @name Studio Preview\n// @version 0.1.0\n// @api ' + API_VERSION + '\n// ==/HabboPlugin==\n' + srcText;
     }
     let p;
@@ -1745,6 +1759,7 @@
     catch (e) {
       const msg = e && e.message ? e.message : String(e);
       if (onLog) { try { onLog('error', msg); } catch {} }
+      if (onError) { try { onError({ where: 'header', message: msg, line: 1, col: 1 }); } catch {} }
       if (onStatus) { try { onStatus({ running: false, status: 'error', error: msg }); } catch {} }
       return { ok: false, error: msg };
     }
@@ -1763,7 +1778,7 @@
     });
     const rec = newRec({ ...p.meta, id: PREVIEW_ID }, {
       source: p.source, body: p.body, enabled: true, preview: true,
-      _onLog: onLog, _onStatus: onStatus, _console: pConsole, _restoreGeom: savedGeom, _origId: p.meta.id,
+      _onLog: onLog, _onStatus: onStatus, _onError: onError, _headerOffset: autoHeader ? -1 : p.bodyLineOffset, _console: pConsole, _restoreGeom: savedGeom, _origId: p.meta.id,
     });
     reg.set(PREVIEW_ID, rec);
     activate();

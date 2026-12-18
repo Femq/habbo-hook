@@ -51,5 +51,15 @@
                     "Composer: added wire structure for SetChatStylePreference (3155) and fixed confidence warnings on known packet names.",
                     "Patch notes: added Previous and Next buttons to browse earlier versions.",
                     "Fixed 9-slice window frame borders."
+                ],
+    "1.5.3":  [
+                    "Settings: overhauled page with a category list (General, Appearance, Mod Tools, System) and a status footer showing version, client build and hotel.",
+                    "Appearance: added Leaderboard colour choices (All, Achievements, Uncommon, Rare, Epic, Mythical, Legendary, Unique), shown while the Leaderboard window style is selected.",
+                    "Studio: added JavaScript syntax highlighting and live error checking, with runtime errors mapped to the line in the editor.",
+                    "Explorer: overhauled layout with restyled tabs, unified toolbars and shorter labels across Packets, Composer, .hab editor, Inspector and Studio.",
+                    "Explorer: added a capture status dot on the Packets tab and replaced the in/out checkboxes with an All / In / Out switch.",
+                    "Composer: grouped into Header \u0026 fields, Packet expression and Validate \u0026 send cards, with a To server / To client switch.",
+                    "Packet details: added Copy expr and Hide #ID buttons.",
+                    "Startup: redesigned launch popup in Habbo colours with Launch Scripter and Launch Normal cards and keyboard navigation."
                 ]
 }

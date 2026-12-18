@@ -177,48 +177,109 @@
       host.id = 'habbo-hook-launch';
       host.style.cssText = 'all:initial;position:fixed;inset:0;z-index:2147483646;pointer-events:auto;';
       const root = host.attachShadow({ mode: 'open' });
-      const frame = '#418db0';
+      const ico = (d, extra) => '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + d + (extra || '') + '</svg>';
       root.innerHTML = `<style>
         :host{all:initial}
-        .mask{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;font-family:Verdana,Ubuntu,Arial,sans-serif}
-        .box{width:min(420px,92vw);max-height:min(86vh,640px);display:flex;flex-direction:column;min-width:0;background:#fff;color:#000;border:1px solid #000;box-shadow:3px 3px 0 rgba(0,0,0,.3);overflow:hidden}
-        .hd{background:${frame};color:#fff;font:bold 12px/22px Verdana,sans-serif;padding:0 10px;cursor:default;flex:none;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-        .bd{padding:12px 14px;font:12px/1.45 Verdana,sans-serif;overflow:auto;min-height:0;min-width:0;overflow-wrap:anywhere}
-        .bd p{margin:0 0 8px}
-        .note{color:#555;font-size:11px;overflow-wrap:anywhere}
-        .btns{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin-top:12px;min-width:0}
-        button{font:bold 12px Verdana,sans-serif;color:#000;background:#fff;border:1px solid #000;padding:4px 12px;cursor:pointer;max-width:100%;white-space:normal}
-        button:hover{background:#eee}button.go{background:#e8f3f8}
-        button:focus{outline:2px solid ${frame};outline-offset:1px}
+        *{box-sizing:border-box}
+        .mask{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;padding:16px;background:radial-gradient(ellipse at center,rgba(0,0,0,.5) 0%,rgba(0,0,0,.75) 100%);font-family:Verdana,Ubuntu,Arial,sans-serif;animation:hhFade .16s ease-out}
+        .card{width:min(380px,100%);display:flex;flex-direction:column;min-width:0;color:#1b1d1f;background:#e9e9e1;border:1px solid #000;border-radius:6px;box-shadow:inset 0 0 0 1px rgba(255,255,255,.75),0 6px 18px rgba(0,0,0,.45),0 2px 4px rgba(0,0,0,.35);overflow:hidden;outline:none;animation:hhPop .18s cubic-bezier(.2,.8,.3,1)}
+        .hd{display:flex;align-items:center;gap:7px;height:27px;padding:0 9px;background:#418db0;box-shadow:inset 0 2px 0 rgba(255,255,255,.2);border-bottom:1px solid #000;border-radius:5px 5px 0 0;flex:none}
+        .logo{display:flex;align-items:center;justify-content:center;color:#fff;flex:none}
+        .logo svg{width:14px;height:14px}
+        .brand{font-size:12px;font-weight:bold;letter-spacing:.1px;color:#fff;text-shadow:0 1px 0 rgba(0,0,0,.35)}
+        .bd{padding:13px 14px 12px;min-width:0;background:#e9e9e1;border-radius:0 0 5px 5px}
+        .q{margin:0 0 10px;font-size:12px;font-weight:bold;line-height:1.35;color:#1b1d1f}
+        .opts{display:flex;flex-direction:column;gap:7px}
+        button.opt{all:unset;box-sizing:border-box;display:flex;align-items:center;gap:10px;width:100%;padding:8px 10px;border-radius:4px;background:linear-gradient(#fff 0 50%,#ececea 50%);border:1px solid #000;box-shadow:inset 0 0 0 1px rgba(255,255,255,.7),0 1px 2px rgba(0,0,0,.12);cursor:pointer;transition:filter .1s ease,box-shadow .1s ease}
+        button.opt:hover{filter:brightness(1.04);background:linear-gradient(#fff 0 50%,#f3f3f1 50%)}
+        button.opt:active{filter:brightness(.9);box-shadow:inset 0 1px 2px rgba(0,0,0,.18)}
+        button.opt:focus-visible{outline:2px solid #1f5f7d;outline-offset:2px}
+        button.opt.go{background:linear-gradient(#4c93b5 0 50%,#3a7f9f 50%);border-color:#000;box-shadow:inset 0 0 0 1px rgba(255,255,255,.28),0 1px 2px rgba(0,0,0,.18)}
+        button.opt.go:hover{filter:none;background:linear-gradient(#5aa0c1 0 50%,#4489a9 50%)}
+        button.opt.go:active{filter:brightness(.9);background:linear-gradient(#3a7f9f 0 50%,#356f8b 50%)}
+        button.opt.go:focus-visible{outline:2px solid #1f5f7d;outline-offset:2px}
+        .oi{display:flex;align-items:center;justify-content:center;width:32px;height:32px;border-radius:4px;flex:none;color:#3f4a50;background:#e3e3dc;border:1px solid #9a9a92;box-shadow:inset 0 0 0 1px rgba(255,255,255,.7)}
+        .oi svg{width:18px;height:18px}
+        .go .oi{color:#fff;background:rgba(0,0,0,.14);border-color:rgba(0,0,0,.35);box-shadow:inset 0 0 0 1px rgba(255,255,255,.18)}
+        .tx{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1}
+        .tx b{font-size:12px;font-weight:bold;line-height:1.25;color:#1b1d1f}
+        .tx small{font-size:11px;line-height:1.3;color:#4d4d48}
+        .go .tx b{color:#fff;text-shadow:0 1px 0 rgba(0,0,0,.3)}
+        .go .tx small{color:#eef6fa}
+        .ar{display:flex;color:#5d5d58;flex:none;transition:transform .12s ease,color .12s ease}
+        .ar svg{width:16px;height:16px}
+        .go .ar{color:#eaf4f9}
+        button.opt:hover .ar,button.opt:focus-visible .ar{color:#1b1d1f;transform:translateX(2px)}
+        button.opt.go:hover .ar,button.opt.go:focus-visible .ar{color:#fff}
+        .note{margin:10px 0 0;text-align:center;font-size:10.5px;line-height:1.3;color:#4f4f4a}
+        @keyframes hhFade{from{opacity:0}to{opacity:1}}
+        @keyframes hhPop{from{opacity:0;transform:translateY(6px) scale(.98)}to{opacity:1;transform:none}}
+        @media (prefers-reduced-motion:reduce){.mask,.card{animation:none}button.opt,.ar{transition:none}}
       </style>
-      <div class="mask"><div class="box" role="dialog" aria-labelledby="lh" tabindex="-1">
-        <div class="hd" id="lh">Habbo hook</div>
+      <div class="mask"><div class="card" role="dialog" aria-modal="true" aria-labelledby="lh" aria-describedby="lq" tabindex="-1">
+        <div class="hd">
+          <span class="logo">${ico('<path d="M9 4v5M15 4v5M7 9h10v3a5 5 0 0 1-10 0zM12 17v4"/>')}</span>
+          <span class="brand" id="lh">Habbo Hook</span>
+        </div>
         <div class="bd">
-          <p>How should this page start?</p>
-          <p><b>Launch Scripter</b> patches the client so Explorer, the packet log and the .hab editor work.</p>
-          <p><b>Launch Normal</b> starts the original client untouched (no patch, no tools, no edited assets).</p>
-          <p class="note">This choice is for this page load. The default is in Mod Tools → Settings.</p>
-          <div class="btns">
-            <button type="button" data-id="normal">Launch Normal</button>
-            <button type="button" class="go" data-id="scripter">Launch Scripter</button>
+          <p class="q" id="lq">How should this page start?</p>
+          <div class="opts">
+            <button type="button" class="opt go" data-id="scripter">
+              <span class="oi">${ico('<path d="M8 7l-5 5 5 5M16 7l5 5-5 5"/>')}</span>
+              <span class="tx"><b>Launch Scripter</b><small>Patched client &amp; tools</small></span>
+              <span class="ar">${ico('<path d="M9 6l6 6-6 6"/>')}</span>
+            </button>
+            <button type="button" class="opt" data-id="normal">
+              <span class="oi">${ico('<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M10 9.5v5l4-2.5z" fill="currentColor" stroke="none"/>')}</span>
+              <span class="tx"><b>Launch Normal</b><small>Original unpatched client</small></span>
+              <span class="ar">${ico('<path d="M9 6l6 6-6 6"/>')}</span>
+            </button>
           </div>
+          <p class="note">Change default in Settings &rarr; General</p>
         </div>
       </div></div>`;
-      const finish = id => { try { host.remove(); } catch {} removeEventListener('keydown', onKey, true); resolve(id); };
+      let done = false;
+      const finish = id => { if (done) return; done = true; try { host.remove(); } catch {} removeEventListener('keydown', onKey, true); removeEventListener('keyup', onKeyUp, true); removeEventListener('keypress', onKeyUp, true); resolve(id); };
+      const opts = () => [...root.querySelectorAll('button.opt')];
       const onKey = e => {
-        e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation();
-        if (e.key === 'Enter') finish('scripter');
+        e.stopPropagation(); e.stopImmediatePropagation();
+        const k = e.key, list = opts(), cur = list.indexOf(root.activeElement);
+        if (k === 'Tab' || k === 'ArrowDown' || k === 'ArrowUp' || k === 'ArrowLeft' || k === 'ArrowRight') {
+          e.preventDefault();
+          const back = k === 'ArrowUp' || k === 'ArrowLeft' || (k === 'Tab' && e.shiftKey);
+          const next = cur < 0 ? (back ? list.length - 1 : 0) : (cur + (back ? -1 : 1) + list.length) % list.length;
+          try { list[next].focus(); } catch {}
+          return;
+        }
+        if (k === ' ' || k === 'Spacebar') {
+          // activate the focused option on key-up, like a native button
+          e.preventDefault();
+          return;
+        }
+        e.preventDefault();
+        if (k === 'Enter') {
+          if (e.repeat) return;
+          finish(cur >= 0 ? list[cur].dataset.id : 'scripter');
+        }
         // Escape does not pick a side - the client must not start by accident
       };
-      root.querySelector('.btns').addEventListener('click', e => {
+      const onKeyUp = e => {
+        e.stopPropagation(); e.stopImmediatePropagation();
+        if (e.type === 'keyup' && (e.key === ' ' || e.key === 'Spacebar')) {
+          e.preventDefault();
+          const b = root.activeElement; if (b && b.dataset && b.dataset.id) finish(b.dataset.id);
+        }
+      };
+      root.querySelector('.opts').addEventListener('click', e => {
         const b = e.target.closest('[data-id]'); if (b) { e.preventDefault(); e.stopPropagation(); finish(b.dataset.id); }
       });
       addEventListener('keydown', onKey, true);
+      addEventListener('keyup', onKeyUp, true);
+      addEventListener('keypress', onKeyUp, true);
       (document.documentElement || document.body).appendChild(host);
       const go = root.querySelector('[data-id=scripter]'); if (go) go.focus();
     });
   }
-
   async function run() {
     const h = H();
     if (h && h.launcherUrl) {

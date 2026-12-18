@@ -249,10 +249,21 @@
   `;
     }
 
-    const build = id => once('b:' + id, async () => {
+    // Leaderboard frame variants (badge leaderboard themes); each has its own skin with the same layout.
+    const LB = { all: 'habbo_skin_frame_leaderboard_all_xml', ach: 'habbo_skin_frame_leaderboard_ach_xml', uncommon: 'habbo_skin_frame_leaderboard_rarity_uncommon_xml', rare: 'habbo_skin_frame_leaderboard_rarity_1_xml', epic: 'habbo_skin_frame_leaderboard_rarity_2_xml', mythical: 'habbo_skin_frame_leaderboard_rarity_3_xml', legendary: 'habbo_skin_frame_leaderboard_rarity_4_xml', unique: 'habbo_skin_frame_leaderboard_rarity_5_xml' };
+    const lbSkin = async v => {
+      const want = LB[v] || LB.all;
+      try {
+        const hab = await open();
+        if (hab.files.has(want)) return want;
+        if (v === 'uncommon') for (const n of hab.files.keys()) if (/^habbo_skin_frame_leaderboard_rarity_uncom/i.test(n)) return n;
+      } catch (e) {}
+      return want;
+    };
+    const build = (id, variant) => once('b:' + id + (id === 'leaderboard' ? ':' + (LB[variant] ? variant : 'all') : ''), async () => {
       const S0 = SPEC[id]; if (!S0) throw new Error('unknown style');
       if (S0.plain) return { css: plainCss(), native: S0.native };
-      const [fsk, G] = await Promise.all([skin(S0.frame), geometry(S0.win)]);
+      const [fsk, G] = await Promise.all([skin(id === 'leaderboard' ? await lbSkin(variant) : S0.frame), geometry(S0.win)]);
       const fr = await draw(fsk, stateOf(fsk, 'default'), 0, 0, S0.tint), frS = slices(fr.ents, fr.B);
       const close = await part(S0.close, ['default', 'hovering', 'pressed']);
       const btn = await part(S0.button, ['default', 'hovering', 'pressed', 'disabled']);
@@ -315,6 +326,7 @@
     styles: Object.freeze([['default', 'Default'], ...Object.entries(SPEC).map(([id, s]) => [id, s.label])]),
     has: id => id === 'default' || Object.prototype.hasOwnProperty.call(SPEC, id),
     ready,
-    build: id => eng.build(id),
+    build: (id, variant) => eng.build(id, variant),
+    leaderboardVariants: Object.freeze(['all', 'ach', 'uncommon', 'rare', 'epic', 'mythical', 'legendary', 'unique']),
   });
 })();
