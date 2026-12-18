@@ -1,6 +1,6 @@
 // Build-agnostic patcher for the classic-js HabboAirLauncher.browser.js.
 (() => {
-  const PATCH_VERSION = 17;
+  const PATCH_VERSION = 18;
 
   const HOTELS = ['habbo.com', 'habbo.fi', 'habbo.com.br', 'habbo.es', 'habbo.de', 'habbo.fr', 'habbo.it', 'habbo.nl', 'habbo.com.tr'];
   const LAUNCHER_RE = /^https:\/\/images\.habbo\.(?:com|fi|com\.br|es|de|fr|it|nl|com\.tr)\/habbo-clients\/classic-js\/[\w.-]+\/((\d+)_classic-js-([0-9a-f]+))\/habbo-air\/HabboAirLauncher\.browser\.js(?:[?#].*)?$/;
@@ -369,6 +369,36 @@
           { pos: ctor.index + ctor[0].length - 1, del: 0, ins: ';try{globalThis.__hkRoomEngine=this}catch(__e){}' },
           { pos: m.index, del: 0, ins: method },
           { pos: dr.index + dr[0].length, del: 0, ins: `,${dr[1]}.__hkB={x:${dr[2]}.x,y:${dr[2]}.y}` },
+        ] };
+      }],
+      ['room-engine-render-options', () => {
+        // build 145+: screenshot method takes an options object (background, layers, crop)
+        const m = firstMatch(src, new RegExp(String.raw`(?<=[;}])(${ID})\((${ID}),(${ID}),(${ID}),(${ID})=\{\}\)\{let (${ID})=this\.getRoomCanvas\(\2,\3\);if\(\6==null\)return;`));
+        if (!m) return null;
+        const seg = src.slice(m.index, m.index + 3000);
+        const rc = firstMatch(seg, new RegExp(String.raw`,(${ID})=${ESC(m[6])}\.(${ID})\(`));
+        if (!rc) return null;
+        const R = rc[2], V = rc[1];
+        const enc = firstMatch(seg, new RegExp(String.raw`:(${ID})\.encode\(${ESC(V)}\)\}finally\{${ESC(V)}\.dispose\(\)\}`));
+        if (!enc) return null;
+        const ENC = enc[1];
+        const cs = src.lastIndexOf('=class', m.index);
+        if (cs < 0) return null;
+        const body = src.slice(cs, m.index);
+        if (!/get activeRoomId\(\)\{/.test(body) || !body.includes('_activeRoomActiveCanvas')) return null;
+        const ctor = firstMatch(src, new RegExp(String.raw`constructor\((${ID}),(${ID})=0\)\{super\(\1,\2\)\}`), cs, m.index);
+        if (!ctor) return null;
+        const rm = firstMatch(src, new RegExp(String.raw`(?<=[;}])${ESC(R)}\((${ID})=0,(${ID})=!1,(${ID})\)\{`));
+        if (!rm) return null;
+        const dr = firstMatch(src, new RegExp(String.raw`(${ID})\.draw\(this\.scene,(${ID}),[^()]*\)(?=,\1\})`), rm.index, rm.index + 6000);
+        if (!dr) return null;
+        const og = firstMatch(src, new RegExp(String.raw`${ESC(dr[2])}=[^;]*?:new ${ID}\(1,0,0,1,-(${ID})\.x,-\1\.y\)`), rm.index, dr.index);
+        if (!og) return null;
+        const method = `__hkRoomShot(){try{let __e=this.activeRoomId,__t=this._activeRoomActiveCanvas,__a=__t>=0?this.getRoomCanvas(__e,__t):null;for(let __i=0;__a==null&&__i<4;__i++)__a=this.getRoomCanvas(__e,__i);if(__a==null)return null;let __sc=__a.scale,__ox=__a.screenOffsetX,__oy=__a.screenOffsetY,__bw=__a.width/__sc,__bh=__a.height/__sc,__s=__a.${R}(),__b=__s.__hkB||null,__o;try{__o=${ENC}.encode(__s)}finally{__s.dispose()}let __u=typeof __o.toUint8Array=="function"?__o.toUint8Array():__o;return{png:Uint8Array.from(__u),scale:__sc,offsetX:__ox,offsetY:__oy,baseWidth:__bw,baseHeight:__bh,originX:__b?__b.x:null,originY:__b?__b.y:null}}catch(__x){return null}}`;
+        return { names: { ROOM_RENDER: R }, edits: [
+          { pos: ctor.index + ctor[0].length - 1, del: 0, ins: ';try{globalThis.__hkRoomEngine=this}catch(__e){}' },
+          { pos: m.index, del: 0, ins: method },
+          { pos: dr.index + dr[0].length, del: 0, ins: `,${dr[1]}.__hkB={x:${og[1]}.x,y:${og[1]}.y}` },
         ] };
       }],
     ]);

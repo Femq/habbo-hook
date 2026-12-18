@@ -1840,7 +1840,8 @@ button.prom{font-weight:700;outline:2px solid var(--acc);outline-offset:-2px}but
     pill.className = 'pill ' + (b ? (buildMatches() ? 'ok' : 'bad') : '');
     $('bund').checked = bundledOn();
     warn.className = 'warn'; warn.textContent = '';
-    if (b && buildMatches() && NAMES.auto) {
+    const nm = NAMES.mapped && NAMES.total ? [NAMES.mapped.in + NAMES.mapped.out, NAMES.total.in + NAMES.total.out] : null;
+    if (b && buildMatches() && NAMES.auto && !(nm && nm[1] > 0 && nm[0] === nm[1])) {
       if (!viaHabbo('names:' + b, 'warn', 'New build ' + b, 'Some packet names may be incomplete or approximate for this client version.')) {
         warn.className = 'warn show';
         warn.innerHTML = `Some packet names may be incomplete or approximate for client version <b>${esc(b)}</b>. Verify unfamiliar names.`;
@@ -2516,7 +2517,8 @@ button.prom{font-weight:700;outline:2px solid var(--acc);outline-offset:-2px}but
     if (mode === 'original' || mode === 'skip') return { label: 'Off', cls: 'hk-orig' };
     if (mode === 'fallback') return { label: 'Limited', cls: 'hk-fb' };
     if (mode === 'patched') {
-      const adapted = (st.namesInfo && st.namesInfo.source === 'auto') || (st.anchors && st.anchors.some(a => !a.ok));
+      const ni0 = st.namesInfo, namesGap = !!ni0 && ni0.source === 'auto' && !(ni0.total > 0 && ni0.mapped === ni0.total);
+      const adapted = namesGap || (st.anchors && st.anchors.some(a => !a.ok));
       return adapted ? { label: 'Partial', cls: 'hk-ad' } : { label: 'Ready', cls: 'hk-ok' };
     }
     return { label: '…', cls: 'hk-orig' };
@@ -2547,7 +2549,7 @@ button.prom{font-weight:700;outline:2px solid var(--acc);outline-offset:-2px}but
     const modeTxt = mode === 'patched' ? 'Ready' : mode === 'fallback' ? 'Limited' : mode === 'original' ? 'Off' : 'Starting…';
     const fb = typeof st.fallback === 'function' ? st.fallback() : null;
     const ni = st.namesInfo;
-    const namesTxt = !ni ? 'Unavailable' : ni.source === 'built-in' ? 'Available' : ni.source === 'auto' ? 'Partial; some packets show by ID' : 'Unavailable; packets show by ID';
+    const namesTxt = !ni ? 'Unavailable' : ni.source === 'built-in' ? 'Available' : ni.source === 'auto' ? (ni.total > 0 && ni.mapped === ni.total ? 'Auto-mapped (' + ni.mapped + '/' + ni.total + ')' : 'Partial; some packets show by ID') : 'Unavailable; packets show by ID';
     const chip = hookChip(st);
     const feat = hookFeatCount(st, fb);
     const hotel = H.hotel || (location.hostname === 'localhost' ? 'localhost' : location.hostname.replace(/^www\./, ''));
