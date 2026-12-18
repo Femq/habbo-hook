@@ -61,9 +61,5 @@
                     "Composer: grouped into Header \u0026 fields, Packet expression and Validate \u0026 send cards, with a To server / To client switch.",
                     "Packet details: added Copy expr and Hide #ID buttons.",
                     "Startup: redesigned launch popup in Habbo colours with Launch Scripter and Launch Normal cards and keyboard navigation."
-                ],
-    "1.5.3.1":  [
-                  "Fixed Room screenshot being unavailable on Habbo client build 145.",
-                  "Hook status: fully auto-mapped packet names now show the mapped count instead of Partial."
-              ]
+                ]
 }
