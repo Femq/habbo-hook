@@ -134,17 +134,29 @@
   // ---------- what to show ----------
   const f2 = v => (Number.isFinite(v) ? (Math.round(v * 100) / 100).toString() : '?');
   const q = v => (v == null ? '?' : v);
-  function furniLines(o, isWall) {
+  // owner name Habbo itself shows in the infostand (owner_region > owner_name)
+  function panelOwnerName(view) {
+    const w = safe(() => view && view.findChildByName('owner_name'));
+    const region = safe(() => view && view.findChildByName('owner_region'));
+    if (!w || !safe(() => w.visible, true) || (region && !safe(() => region.visible, true))) return '';
+    const t = String(safe(() => w.text, safe(() => w.caption, '')) || '').trim();
+    return t.startsWith('${') ? '' : t;
+  }
+  function furniLines(o, isWall, view) {
     const c = className(o.typeId, isWall);
-    const L = ['ID ' + o.id, 'Class ' + (c || '(loading)') + ' / ' + q(o.typeId)];
+    const L = ['ID ' + o.id, 'Class ' + (c || '(loading)')];
     if (isWall) L.push('Wall ' + q(o.loc));
     else {
       L.push('X ' + q(o.x) + '  Y ' + q(o.y) + '  Z ' + f2(o.z));
       L.push('Rot ' + q(o.dir) + (o.dir != null ? ' (' + (o.dir % 8) * 45 + '\u00b0)' : '') + (o.height != null ? '  H ' + f2(o.height) : ''));
     }
-    L.push('State ' + (o.state == null ? '?' : o.state === '' ? '-' : o.state));
-    L.push('Owner ' + (o.ownerName ? o.ownerName + ' ' : '') + '(' + q(o.ownerId) + ')');
-    return L;
+    // items recovered without their stuff data have no state: leave the line out instead of 'State ?'
+    if (o.state != null) L.push('State ' + (o.state === '' ? '-' : o.state));
+    let ownerName = o.ownerName || '';
+    if (!ownerName) ownerName = panelOwnerName(view);
+    if (ownerName || o.ownerId != null) L.push('Owner ' + (ownerName ? ownerName + ' ' : '') + (o.ownerId != null ? '(' + o.ownerId + ')' : ''));
+    else L.push('Owner -');
+    return L.map(s => s.trimEnd());
   }
   function unitLines(index) {
     const St = G.__habboState, u = St && St.user && St.user(index);
@@ -187,8 +199,11 @@
     if (FURNI_VIEW.test(viewName)) {
       const src = (cat === 10 || cat === 20) && Number.isFinite(id) ? { id, category: cat } : lastFurni;
       if (src) {
-        const w = src.category === 20, o = (w ? wall : floor).get(src.id) || safe(() => G.__habboHabAssets.roomFurni(src.id, src.category));
-        return o ? furniLines(o, w) : ['ID ' + src.id, 'Not tracked'];
+        const w = src.category === 20, map = w ? wall : floor;
+        let o = map.get(src.id);
+        if (!o) { backfill(); o = map.get(src.id); }
+        if (!o) o = safe(() => G.__habboHabAssets.roomFurni(src.id, src.category));
+        return o ? furniLines(o, w, view) : ['ID ' + src.id, 'Not tracked'];
       }
     } else if (UNIT_VIEW.test(viewName)) {
       const title = viewTitle(view);
@@ -310,11 +325,18 @@
     if (!tw) { const s = String(safe(() => it.text, safe(() => it.caption, '')) || ''); tw = Math.ceil(s.length * 6.2); }
     return Math.ceil(tw);
   }
+  // bottom edge of the wrapper in desktop coordinates
+  function wrapperBottom(wr) {
+    const r = { x: 0, y: 0, width: 0, height: 0 };
+    try { wr.getGlobalRectangle(r); if (isNum(r.y) && isNum(r.height) && r.height > 0) return r.y + r.height; } catch {}
+    return safe(() => wr.y, 0) + safe(() => wr.height, 0);
+  }
   function capture(p) {
     const { view, border, list } = p;
     let st = fits.get(view);
     if (st && st.applied && Math.round(safe(() => border.width, 0)) !== Math.round(st.borderW + st.grew)) { fits.delete(view); st = null; }
     if (st) return st;
+    if (!settled(p)) return null;
     const c = box, wr = wrapper(), close = closeOf(border), tpl = template(list);
     const tplW = safe(() => tpl && tpl.width, list.width);
     st = {
@@ -323,6 +345,7 @@
       cW: c ? c.width : view.width,
       wrW: wr ? wr.width : view.width, wrH: wr ? wr.height : view.height, wrX: wr ? wr.x : 0, wrY: wr ? wr.y : 0,
       closeX: close ? close.x : 0,
+      pinB: null, pinBottom: wr ? wrapperBottom(wr) : null,
       listPad: Math.max(0, border.width - list.width),
       textPad: isNum(tplW) ? Math.max(0, list.width - tplW) : 0,
       items: listItems(list).filter(it => !isMine(it)).map(it => ({ it, w: it.width })),
@@ -334,68 +357,85 @@
   function place(st) {
     const wr = st.wr; if (!wr) return;
     const desk = safe(() => wr.desktop) || safe(() => wr.parent);
-    const dw = safe(() => desk.width, 0) || 1920, dh = safe(() => desk.height, 0) || 900;
-    const newW = wr.width, newH = wr.height;
-    // keep Habbo's native right and bottom edges, then clamp inside the desktop
-    let x = st.wrX + st.wrW - newW, y = st.wrY + st.wrH - newH;
-    x = Math.max(8, Math.min(x, dw - newW - 10));
+    const dh = safe(() => desk.height, 0) || 900;
+    const newH = wr.height;
+    // keep Habbo's native bottom edge, then clamp inside the desktop; x is never touched
+    let y = st.wrY + st.wrH - newH;
     y = Math.max(8, Math.min(y, dh - newH - 8));
-    setIfDiff(wr, 'x', x); setIfDiff(wr, 'y', y);
+    setIfDiff(wr, 'y', y);
+    // remember where we put it and the bottom edge we pinned, to notice later moves by Habbo or by wrapped rows
+    st.pinB = wr.y; st.pinBottom = wrapperBottom(wr);
+  }
+  // Every tick: keep the pinned bottom edge. Habbo re-anchors the infostand when it updates a newly selected
+  // item, and a row that wraps after our layout grows the panel downward; both move the bottom edge.
+  function repin(p) {
+    const st = fits.get(p.view);
+    if (!st || !st.applied || !st.wr || !isNum(st.pinB) || !settled(p)) return;
+    const wr = st.wr;
+    const d = wrapperBottom(wr) - st.pinBottom;
+    if (Math.abs(d) >= 1) {
+      const desk = safe(() => wr.desktop) || safe(() => wr.parent);
+      const dh = safe(() => desk.height, 0) || 900;
+      const y = Math.max(8, Math.min(wr.y - d, dh - wr.height - 8));
+      setIfDiff(wr, 'y', y);
+    }
+    st.pinB = wr.y;
+  }
+  // Habbo's panel is laid out (not collapsed or mid-rebuild while switching selection)
+  function settled(p) {
+    const bw = safe(() => p.border.width, 0), lw = safe(() => p.list.width, 0), vw = safe(() => p.view.width, 0);
+    return isNum(bw) && isNum(lw) && isNum(vw) && bw >= 80 && lw >= 60 && vw >= 80;
+  }
+  // name_text stretches with the list and keeps a fixed right margin (XML: list 170, name 159).
+  // If it was left narrow (e.g. by an earlier collapsed capture) the title wraps one letter per line: put it back.
+  const namePads = new WeakMap(); // view -> native list.width - name_text.width
+  function fixName(p) {
+    const list = p.list, lw = safe(() => list.width, 0);
+    if (!isNum(lw) || lw < 60) return false;
+    let fixed = false;
+    for (const nm of ['name_text', 'name_extra_text']) {
+      const t = safe(() => list.getListItemByName(nm));
+      if (!t) continue;
+      const tw = safe(() => t.width, 0);
+      if (!isNum(tw)) continue;
+      let pads = namePads.get(p.view); if (!pads) namePads.set(p.view, pads = {});
+      if (tw >= lw * 0.6 && tw <= lw) pads[nm] = lw - tw;
+      const pad = pads[nm] != null ? pads[nm] : (nm === 'name_text' ? 11 : 11);
+      if (tw < lw * 0.6 || tw > lw) {
+        setIfDiff(t, 'width', lw - pad);
+        if (safe(() => t.visible, false)) { const h = Math.ceil((safe(() => t.textHeight, 12) || 12) + 5); if (h > 0) setIfDiff(t, 'height', h); }
+        fixed = true;
+      }
+    }
+    return fixed;
   }
   function fit(p) {
     const { view, border, list } = p;
     const st = capture(p);
-    let need = 0;
-    for (const it of listItems(list)) {
-      if (!isMine(it) || it.name === PFX + 'spacer' || !safe(() => it.visible, false)) continue;
-      if (!st.lineW.has(it)) st.lineW.set(it, lineWidth(it));
-      need = Math.max(need, st.lineW.get(it));
-    }
-    const wantList = Math.max(st.listW, listContentRight(list), need > 0 ? need + Math.max(6, st.textPad) + 2 : 0);
-    let wantBorder = Math.max(st.borderW, wantList + st.listPad);
-    let wantView = Math.max(st.viewW, wantBorder, buttonsRight(view));
-    const desk = safe(() => (st.wr || view).desktop) || safe(() => view.parent);
-    const dw = safe(() => desk.width, 0) || 1920;
-    wantView = Math.min(wantView, dw - 18);
-    wantBorder = Math.min(wantBorder, wantView);
-    const wl = Math.max(st.listW, Math.min(wantList, wantBorder - st.listPad));
-    const dList = wl - st.listW;
+    if (!st) return;
+    // keep Habbo's native width: our rows wrap inside the native list width
+    const tplW = st.listW - st.textPad;
     for (const it of listItems(list)) {
       if (!safe(() => it.visible, false)) continue;
-      if (isMine(it)) { if (it.name !== PFX + 'spacer') { setIfDiff(it, 'width', wl - st.textPad); setIfDiff(it, 'height', Math.max(12, (safe(() => it.textHeight, 12) || 12) + 3)); } continue; }
-      const o = st.items.find(e => e.it === it);
-      if (o && isNum(o.w) && o.w > 0 && o.w <= st.listW && typeof safe(() => it.text) === 'string') setIfDiff(it, 'width', o.w + dList);
+      if (isMine(it) && it.name !== PFX + 'spacer') { setIfDiff(it, 'width', tplW); setIfDiff(it, 'height', Math.max(12, (safe(() => it.textHeight, 12) || 12) + 3)); }
     }
-    setIfDiff(list, 'width', wl);
-    setIfDiff(border, 'width', wantBorder);
-    setIfDiff(view, 'width', wantView);
-    if (st.c && st.c !== view) setIfDiff(st.c, 'width', wantView);
-    if (st.wr && st.wr !== st.c) setIfDiff(st.wr, 'width', wantView);
     if (st.wr && st.c && st.wr !== st.c) setIfDiff(st.wr, 'height', st.c.height);
-    if (st.close) setIfDiff(st.close, 'x', st.closeX + (wantBorder - st.borderW));
-    st.grew = wantBorder - st.borderW; st.applied = true;
+    st.grew = 0; st.applied = true;
     place(st);
   }
   function restore(p) {
     const st = fits.get(p.view); if (!st) return;
     fits.delete(p.view);
-    for (const o of st.items) if (isNum(o.w)) setIfDiff(o.it, 'width', o.w);
-    setIfDiff(st.list, 'width', st.listW);
-    setIfDiff(st.border, 'width', st.borderW);
-    setIfDiff(st.view, 'width', st.viewW);
-    if (st.c && st.c !== st.view) setIfDiff(st.c, 'width', st.cW);
-    if (st.close) setIfDiff(st.close, 'x', st.closeX);
-    if (st.wr) {
-      if (st.wr !== st.c) setIfDiff(st.wr, 'width', st.wrW);
-      if (st.c && st.wr !== st.c) setIfDiff(st.wr, 'height', st.c.height);
-      // keep Habbo's native right / bottom edges for whatever height the panel has now
-      setIfDiff(st.wr, 'x', st.wrX + st.wrW - st.wr.width);
-      setIfDiff(st.wr, 'y', st.wrY + st.wrH - st.wr.height);
-    }
+    if (st.wr && st.c && st.wr !== st.c) setIfDiff(st.wr, 'height', st.c.height);
+    // keep Habbo's native bottom edge for whatever height the panel has now; x stays Habbo's
+    if (st.wr) setIfDiff(st.wr, 'y', st.wrY + st.wrH - st.wr.height);
   }
   function relayout(p, grow = true) {
     const { view, border, list } = p;
+    if (grow && !settled(p)) return; // panel mid-layout: next tick retries
     if (grow) capture(p); // remember Habbo's native size/position before anything changes
+    const nameFixed = fixName(p);
+    for (const it of mine(list)) if (it.name !== PFX + 'spacer') setIfDiff(it, 'height', Math.max(12, (safe(() => it.textHeight, 12) || 12) + 3));
     list.arrangeListItems();
     let b = 0; const n = list.numListItems;
     for (let i = 0; i < n; i++) { const it = list.getListItemAt(i); if (it && it.visible) b = Math.max(b, bottomOf(it)); }
@@ -412,7 +452,7 @@
       list.arrangeListItems();
       let b2 = 0; const n2 = list.numListItems;
       for (let i = 0; i < n2; i++) { const it = list.getListItemAt(i); if (it && it.visible) b2 = Math.max(b2, bottomOf(it)); }
-      if (b2 !== b) {
+      if (b2 !== b || nameFixed) {
         list.height = b2;
         border.height = b2 + 20;
         if (typeof view.arrangeListItems === 'function') view.arrangeListItems();
@@ -422,7 +462,7 @@
         if (c) c.height = view.height;
         fit(p);
       }
-    } else restore(p);
+    } else { restore(p); if (fixName(p)) { list.arrangeListItems(); } }
   }
   function template(list) {
     for (const n of TPL) { const t = safe(() => list.getListItemByName(n)); if (t && typeof t.clone === 'function') return t; }
@@ -439,11 +479,28 @@
   const sigs = new WeakMap();
   function inject(p, lines) {
     const mineNow = mine(p.list), sig = epoch + '|' + lines.join('\n');
-    if (mineNow.length === lines.length + 1 && sigs.get(p.view) === sig) {
+    if (!settled(p) && mineNow.length) return true; // wait until Habbo finished laying the panel out
+    if (mineNow.length === lines.length + 1 && lines.every((_, k) => mineNow.some(m => safe(() => m.name, '') === PFX + k))) {
+      // our rows are already at the bottom: update only those whose text changed, never touch Habbo's own rows
+      let changed = false;
+      for (let k = 0; k < lines.length; k++) {
+        const it = mineNow.find(m => safe(() => m.name, '') === PFX + k);
+        if (String(safe(() => it.text, safe(() => it.caption, ''))) !== lines[k]) { setText(it, lines[k]); changed = true; }
+      }
+      if (changed || sigs.get(p.view) !== sig) {
+        const st = fits.get(p.view); if (st) st.lineW = new Map(); // text changed: measure our rows again
+        relayout(p);
+        sigs.set(p.view, sig);
+        return true;
+      }
       let maxB = 0; const n = safe(() => p.list.numListItems, 0);
       for (let i = 0; i < n; i++) { const it = safe(() => p.list.getListItemAt(i)); if (it && safe(() => it.visible, false)) maxB = Math.max(maxB, bottomOf(it)); }
-      if (maxB > safe(() => p.list.height, 0) + 1 || safe(() => p.border.height, 0) < maxB + 18 || safe(() => p.view.height, 0) < safe(() => p.border.height, 0)) relayout(p);
-      else safe(() => fit(p));
+      const nameBad = ['name_text', 'name_extra_text'].some(nm => { const t = safe(() => p.list.getListItemByName(nm)); return t && safe(() => t.width, 999) < safe(() => p.list.width, 0) * 0.6; });
+      const grown = mineNow.some(it => it.name !== PFX + 'spacer' && safe(() => it.visible, false) && Math.round(safe(() => it.height, 0)) !== Math.round(Math.max(12, (safe(() => it.textHeight, 12) || 12) + 3)));
+      const c = box;
+      const unsynced = c && Math.round(safe(() => c.height, 0)) !== Math.round(safe(() => p.view.height, 0));
+      if (grown || unsynced || nameBad || maxB > safe(() => p.list.height, 0) + 1 || safe(() => p.border.height, 0) < maxB + 18 || safe(() => p.view.height, 0) < safe(() => p.border.height, 0)) relayout(p);
+      repin(p);
       return true;
     }
     for (const it of mineNow) { safe(() => p.list.removeListItem(it)); safe(() => (it.dispose ? it.dispose() : it.destroy())); }
