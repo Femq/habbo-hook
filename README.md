@@ -1,6 +1,6 @@
 # Habbo Hook
 
-Mod tools for the Habbo HTML5 (classic-js) client: packet log and composer, plugins (with a community Store), and .hab / theme editors in Habbo’s own window style. Works on every official hotel and adapts to new client builds (header names for 128, 133, and 134 are built in).
+Mod tools for the Habbo HTML5 (classic-js) client: packet log and composer, plugins (with a community Store and in-app Studio), and .hab / sprite / theme editors in Habbo's own window style. Works on every official hotel and adapts to new client builds (header names for build 140 are built in, with automatic header mapping for newer builds).
 
 Official builds ship on the [Chrome Web Store](https://chromewebstore.google.com/detail/hook-packet-tools/pfgfdpflkgkhipbohchbjblcpkcbjfgo) and [GitHub Releases](https://github.com/Femq/habbo-hook/releases). Plugins and pull requests are welcome.
 
@@ -31,14 +31,16 @@ To update, replace the folder’s contents (or load the new folder) and press th
 Keys (click the game first): **Ctrl+Shift+M** Mod Tools, **Ctrl+Shift+H** Explorer. Double-click a tab to pop it out; press **v** or drop it on Explorer’s title bar to dock it back. Double-click a window’s title bar to shrink it to a pill or restore it. In chat: `:hookallow` allows sending for all plugins, `:hookstop` stops all plugin sending.
 
 ## Features
-- **Packets**: live log with names, one-line summaries, decoded fields, structure, expression and hex; search, filters, repeat filter, export of shown or all packets.
-- **Composer**: build a packet from an expression or typed fields, checked against the client’s own signature. Recent sends (load or resend), batch send with delay, repeat and Stop, and Traffic rules to block packets or replace incoming ones (off after each reload, clearly marked while on).
-- **Plugins** (Mod Tools → Plugins): import a `.js` plugin or install one from the Store. Built in: Chat Log, Presets, Build Tools, Floor Tools.
-- **.hab editor**: XML/text editor and a pixel editor for the client’s asset bundles; edits are served to the client on reload.
-- **Sprite editor**: splits a pet or furni sheet into size, layer, direction and pose groups from the pack's own data, with pixel tools, group recolour and a live preview.
-- **Theme editor** and Habbo-styled windows read from your own client’s skin at runtime.
-- **Debug**: window and component inspector.
-- **Pop-out windows**: double-click a tab in Explorer to pop it out. Press **v** or drop it on Explorer’s title bar to dock it back. Double-click a window’s title bar to shrink it to a pill, or to restore it.
+- **Packets**: live log with names, one-line summaries, decoded fields, structure, expression, and hex; search, filters, repeat filter, export of shown or all packets.
+- **Composer**: build a packet from an expression or typed fields, checked against the client's own signature. Recent sends (load or resend), batch send with delay, repeat and Stop, and Traffic rules to block packets or replace incoming ones (off after each reload, clearly marked while on).
+- **Plugin Studio** (Explorer -> Studio): live JS plugin editor with syntax highlighting, live error checking, built-in `? API` quick reference, starter templates (including Room Furni for API 8), Console, Install, and Export `.hook`.
+- **Plugin Store & API 8** (Mod Tools -> Plugins): browse, install, and update SHA-256 verified community plugins or import `.js` / `.hook` files. Plugin API 8 adds shared room floor/wall furni state, shared furnidata caching, and Wired Variable FX alongside raw packet hooks. Built in: Chat Log, Presets (with `.hab` furni sprite rendering, Sprites toggle, and Opacity slider), Build Tools, Floor Tools.
+- **.hab editor**: XML/text editor and a pixel editor for the client's asset bundles; edits are served to the client on reload.
+- **Sprite editor**: splits a pet or furni sheet into size, layer, direction, and pose groups from the pack's own data, with pixel tools, group recolour, and a live preview.
+- **Window Styles & Theme editor**: 6 Habbo window skins (Plain, Classic, Modern, Clean, Dark, and Leaderboard with rarity colour variants) plus a theme editor read from your own client's skin at runtime.
+- **Inspector live edit**: inspect client windows and components, edit `X`, `Y`, `W`, `H`, `Visible`, and `Caption` live with Reset, and jump directly to the selected node's XML.
+- **Admin Mode**: optional toggle in Settings that adds extra IDs, class names, coordinates, rotation, state, and owner details inside the client's info panels.
+- **Pop-out windows**: double-click a tab in Explorer to pop it out. Press **v** or drop it on Explorer's title bar to dock it back. Double-click a window's title bar to shrink it to a pill, or to restore it.
 
 ## Screenshots
 
@@ -77,13 +79,12 @@ Adjust startup, keybinds, window styles, Leaderboard colours and themes from the
 
 ![Settings and themes](docs/images/settings.png)
 
-### Plugins
-Write your own, or install approved ones from the Store.
+## Plugins
+Write your own in **Explorer -> Studio** or your favourite editor, or install approved ones from the Store. Always target `// @api 8` for new plugins.
 
 | I want to… | Go to |
 |---|---|
-| Build a plugin | [docs/PLUGIN-GUIDE.md](docs/PLUGIN-GUIDE.md) |
-| Look up the full API | [PLUGINS.md](PLUGINS.md) |
+| Build a plugin / Plugin API 8 reference | [PLUGINS.md](PLUGINS.md) |
 | Install or submit a community plugin | [habbo-hook-store](https://github.com/Femq/habbo-hook-store) |
 
 Mod Tools → Plugins → **Store** lists plugins from [habbo-hook-store](https://github.com/Femq/habbo-hook-store). Downloads are checked against the SHA-256 in the registry; a plugin can only send packets after you allow it.
@@ -91,7 +92,7 @@ Mod Tools → Plugins → **Store** lists plugins from [habbo-hook-store](https:
 ## Contributing
 1. Clone the repo and **Load unpacked** the root folder.
 2. Develop and test there (same shape as public release zips).
-3. For plugins, use the [plugin guide](docs/PLUGIN-GUIDE.md) and [API reference](PLUGINS.md); submit community plugins via [habbo-hook-store](https://github.com/Femq/habbo-hook-store).
+3. For plugins, see [PLUGINS.md](PLUGINS.md); submit community plugins via [habbo-hook-store](https://github.com/Femq/habbo-hook-store).
 4. Open a pull request for fixes and improvements.
 
 ## Privacy

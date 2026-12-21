@@ -61,5 +61,19 @@
                     "Composer: grouped into Header \u0026 fields, Packet expression and Validate \u0026 send cards, with a To server / To client switch.",
                     "Packet details: added Copy expr and Hide #ID buttons.",
                     "Startup: redesigned launch popup in Habbo colours with Launch Scripter and Launch Normal cards and keyboard navigation."
-                ]
+                ],
+    "1.5.3.2":  [
+                    "Plugin API 8: high-level Core State for room floor and wall items (floorItems, wallItems), shared furnidata cache (ensureFurnidata, furniMeta), Wired Variable FX (variableFx), isRoomReady, real-time item/FX events, setInterval/clearInterval, apiVersion, and meta.",
+                    "Built-in Presets and Build Tools upgraded to Plugin API 8 core state; Presets room view now renders .hab furni sprites with a Sprites toggle and Opacity slider.",
+                    "Studio: added a ? API quick reference modal and upgraded templates, including a new Room Furni (API 8) starter.",
+                    "Admin Mode: fixed room-change reset so cached panel state clears properly when switching rooms."
+                ],
+    "1.5.4":  [
+                  "Faster startup & UI icons: fixed a startup bottleneck where icons (including the Plugins window and Settings) could take ~30 seconds to appear by sharing one .hab bundle cache and removing redundant sequential scans.",
+                  "Faster window styles + loading indicator: Modern, Clean, Dark, and Leaderboard window styles now build in parallel, cache their tinted CSS, preload quietly on the Appearance tab, and show a subtle building indicator on first click.",
+                  "Presets room map zoom, pan & furni sprites: zoom in/out (50% - 400% with mouse wheel or - / 100% / +) and pan around the room (right-drag, middle-drag, Space + drag, or the Pan toggle) with accurate zoomed-in tile selection, plus .hab furni sprite previews (Sprites toggle + Opacity slider).",
+                  "Plugin API 8 (core room state): tracks room floor items, wall items, furnidata, and Wired Variable FX once in the background (api.floorItems(), api.wallItems(), api.furniMeta(), api.variableFx(), api.isRoomReady(), and live events). Built-in Presets and Build Tools now use it, while existing Store plugins and raw packet handlers keep working unchanged.",
+                  "Plugin Studio improvements: added a built-in ? API quick reference, updated starter templates (including a new Room Furni template), and aligned Ctrl+Enter / Ctrl+S shortcut hints.",
+                  "Habbo build 145 built-in & fixes: added the built-in header table for 145_classic-js-2b526329cb8c (keeping builds 140 and 145 plus automatic mapping for future builds), removed older unused build tables, and fixed Admin Mode room-change resets."
+              ]
 }

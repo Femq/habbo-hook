@@ -75,24 +75,44 @@
   const yieldMain = () => new Promise(r => setTimeout(r, 0));
   async function load(H, fetchImpl = fetch) {
     const url = habUrl(H); if (!url) throw new Error('client asset URL unknown (launcher not seen yet)');
-    const res = await fetchImpl(url, { cache: 'force-cache', credentials: 'omit' });
-    if (!res.ok) throw new Error(`asset bundle HTTP ${res.status}`);
-    const hab = await HAB.read(new Uint8Array(await res.arrayBuffer()));
+    const HE = globalThis.__habboHabEdit;
+    let hab;
+    if (fetchImpl === fetch && HE && typeof HE.original === 'function') {
+      hab = await HE.original(BUNDLE, url);
+    } else {
+      const fImpl = (fetchImpl === fetch && HE && typeof HE.realFetch === 'function') ? HE.realFetch : fetchImpl;
+      const res = await fImpl(url, { cache: 'force-cache', credentials: 'omit' });
+      if (!res.ok) throw new Error(`asset bundle HTTP ${res.status}`);
+      hab = await HAB.read(new Uint8Array(await res.arrayBuffer()));
+    }
     await yieldMain();
     const f = async n => { const x = hab.files.get(n); if (!x) throw new Error('missing asset ' + n); return HAB.ensure(x); };
-    const elem = xml(await f('habbo_element_description_xml'));
+    const [elemB, textCssB, sheetB, frameB, headerB, closeB, buttonB, scrollB, tabB, checkB, wlB] = await Promise.all([
+      f('habbo_element_description_xml'),
+      f('text_styles_css'),
+      f('habbo_blue_skin_png'),
+      f('habbo_skin_frame_xml'),
+      f('habbo_skin_header_xml'),
+      f('habbo_skin_button_close_xml'),
+      f('habbo_skin_button_default_xml'),
+      f('habbo_skin_scrollbar_xml'),
+      f('habbo_skin_button_tab_xml'),
+      f('habbo_skin_button_checkbox_xml'),
+      f('habbo_window_layout_frame_xml'),
+    ]);
+    const elem = xml(elemB);
     const colorOf = (type, style) => { const w = elem.querySelector(`window[type="${type}"][style="${style}"]`); const c = w && w.getAttribute('color'); return c ? parseInt(c, 16) & 0xffffff : null; };
     const ORIG_FRAME = 0x418db0;
     const frameColor = ORIG_FRAME, headerColor = ORIG_FRAME;
-    const titleStyle = /frame_title\s*\{([^}]*)\}/.exec(td.decode(await f('text_styles_css')));
+    const titleStyle = /frame_title\s*\{([^}]*)\}/.exec(td.decode(textCssB));
     const titleColor = titleStyle && (/color:\s*(#[0-9a-f]{6})/i.exec(titleStyle[1]) || [])[1] || '#ffffff';
-    const sheet = await createImageBitmap(new Blob([await f('habbo_blue_skin_png')], { type: 'image/png' }));
+    const sheet = await createImageBitmap(new Blob([sheetB], { type: 'image/png' }));
     await yieldMain();
-    const frame = skin(xml(await f('habbo_skin_frame_xml'))), header = skin(xml(await f('habbo_skin_header_xml'))), close = skin(xml(await f('habbo_skin_button_close_xml')));
-    const button = skin(xml(await f('habbo_skin_button_default_xml'))), scroll = skin(xml(await f('habbo_skin_scrollbar_xml'))), tab = skin(xml(await f('habbo_skin_button_tab_xml'))), check = skin(xml(await f('habbo_skin_button_checkbox_xml')));
+    const frame = skin(xml(frameB)), header = skin(xml(headerB)), close = skin(xml(closeB));
+    const button = skin(xml(buttonB)), scroll = skin(xml(scrollB)), tab = skin(xml(tabB)), check = skin(xml(checkB));
     const firstLayout = s => Object.keys(s.layouts).find(k => k !== 'null');
     // window geometry from the frame's window layout (title bar and content area rectangles)
-    const wl = xml(await f('habbo_window_layout_frame_xml')), wroot = wl.querySelector('layout');
+    const wl = xml(wlB), wroot = wl.querySelector('layout');
     const at = (el, k) => Number(el.getAttribute(k));
     const tbar = wl.querySelector('header[name="titlebar"]'), carea = wl.querySelector('container[name="content_area"]');
     const G = { W: at(wroot, 'width'), H: at(wroot, 'height'), tx: at(tbar, 'x'), ty: at(tbar, 'y'), th: at(tbar, 'height'), cx: at(carea, 'x'), cy: at(carea, 'y'), cw: at(carea, 'width'), ch: at(carea, 'height') };

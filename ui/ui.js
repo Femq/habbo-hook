@@ -588,7 +588,7 @@ button.prom{font-weight:700;outline:2px solid var(--acc);outline-offset:-2px}but
 .sv2-tiles{display:none;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
 .sv2-tiles.sv2-has{display:grid}
 .sv2-tiles>span{display:none}
-.sv2-tiles button{display:flex;flex-direction:column;align-items:stretch;gap:3px;padding:4px;border:1px solid var(--line2);border-radius:5px;background:var(--bg);min-height:0;font-size:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sv2-tiles button{position:relative;display:flex;flex-direction:column;align-items:stretch;gap:3px;padding:4px;border:1px solid var(--line2);border-radius:5px;background:var(--bg);min-height:0;font-size:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .sv2-tiles button::before{content:'';display:block;height:30px;border:1px solid var(--line);border-radius:3px;background:var(--bg) linear-gradient(var(--bg2),var(--bg2)) 0 0/100% 9px no-repeat;box-shadow:inset 0 -22px 0 0 transparent}
 .sv2-tiles button[data-ws=plain]::before{background:#fff linear-gradient(#418db0,#418db0) 0 0/100% 9px no-repeat;border-color:#bbb}
 .sv2-tiles button[data-ws=modern]::before{background:#0e3f52 linear-gradient(#418db0,#418db0) 0 0/100% 9px no-repeat;border-color:#376275}
@@ -597,6 +597,13 @@ button.prom{font-weight:700;outline:2px solid var(--acc);outline-offset:-2px}but
 .sv2-tiles button[data-ws=leaderboard]::before{background:#fff linear-gradient(#b8860b,#b8860b) 0 0/100% 9px no-repeat;border:2px solid #8a6a14}
 .sv2-tiles button:hover{border-color:var(--acc);background:var(--hov)}
 .sv2-tiles button.on{border-color:var(--acc);box-shadow:inset 0 0 0 1px var(--acc);background:var(--sel);font-weight:700}
+@keyframes sv2WsPulse{0%,100%{opacity:1}50%{opacity:.5}}
+.sv2-tiles button.loading,.wsp-list button.loading,.sv2-lbvars button.loading{animation:sv2WsPulse 1s ease-in-out infinite;cursor:progress}
+.sv2-tiles button.loading::after{content:'Building...';position:absolute;top:11px;left:6px;right:6px;text-align:center;font-size:9px;font-weight:700;line-height:16px;color:#fff;background:rgba(0,0,0,.55);border-radius:3px;text-shadow:0 1px 1px rgba(0,0,0,.8);pointer-events:none}
+.sv2-pane.sv2-lb .sv2-tiles button.loading::after{top:4px;line-height:14px}
+.sv2-ws-status{display:flex;align-items:center;gap:6px;font-size:10px;color:var(--mut);padding:2px 2px 0;min-height:14px}
+.sv2-ws-status[hidden]{display:none}
+.sv2-ws-status::before{content:'';width:6px;height:6px;border-radius:50%;background:var(--acc,#418db0);animation:sv2WsPulse .9s ease-in-out infinite;flex:none}
 .sv2-presets{display:flex;flex-wrap:wrap;gap:5px}
 .sv2-presets button{display:inline-flex;align-items:center;gap:5px;padding:2px 8px 2px 5px;border-radius:11px;font-size:11px;min-height:22px}
 .sv2-presets button::before{content:'';flex:none;width:12px;height:12px;border-radius:50%;border:1px solid var(--line);background:var(--pc,#418db0)}
@@ -813,6 +820,19 @@ button.prom{font-weight:700;outline:2px solid var(--acc);outline-offset:-2px}but
 #panel .st-con-hd button{min-height:20px;padding:1px 7px;font-size:10.5px}
 #panel .st-log{padding:6px 10px;background:var(--bg)}
 #panel .st-row{padding:1px 0;margin:0 0 2px}
+#p-studio{position:relative}
+.st-api-ov{position:absolute;inset:0;background:rgba(0,0,0,.48);display:none;align-items:center;justify-content:center;padding:14px;z-index:20}
+.st-api-ov.open{display:flex}
+.st-api-card{width:min(620px,100%);max-height:100%;display:flex;flex-direction:column;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:6px;box-shadow:0 12px 32px rgba(0,0,0,.45);overflow:hidden}
+.st-api-hd{display:flex;align-items:center;gap:8px;padding:7px 10px;background:var(--bg2);border-bottom:1px solid var(--line2);font-size:12px;font-weight:700}
+.st-api-bd{overflow:auto;padding:10px 12px;font-size:11.5px;line-height:1.5;user-select:text}
+.st-api-bd h4{margin:10px 0 4px;font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--acc)}
+.st-api-bd h4:first-child{margin-top:0}
+.st-api-bd ul{margin:0 0 6px;padding:0;list-style:none}
+.st-api-bd li{padding:2px 0;border-bottom:1px solid var(--line2);display:flex;gap:8px;justify-content:space-between;flex-wrap:wrap}
+.st-api-bd li:last-child{border-bottom:0}
+.st-api-bd code{font-family:"IBM Plex Mono","Ubuntu Mono",ui-monospace,Menlo,Consolas,monospace;font-size:11px;color:var(--ink);font-weight:600}
+.st-api-bd span{color:var(--mut);font-size:11px}
 </style>
 <div class="panel mt" id="mt">
   <div class="hd" id="mthd"><span class="t"><span>Mod Tools</span></span><span class="sp"></span><span class="mn cpb" id="mtcpt" title="Compact: shrink to a short pill (click the pill or this button to restore)"><i class="cpi"></i></span><span class="x" id="mtx" title="Close">x</span></div>
@@ -859,6 +879,7 @@ button.prom{font-weight:700;outline:2px solid var(--acc);outline-offset:-2px}but
       <div class="sv2-title">Appearance</div>
       <div class="sv2-sub">Window style</div>
       <div class="sv2-tiles" id="setWinStyles"></div>
+      <div class="sv2-ws-status" id="setWsStatus" hidden></div>
       <div class="sv2-sub sv2-lbsub" id="setLbSub" hidden>Leaderboard colour</div>
       <div class="sv2-lbvars" id="setLbVars" hidden></div>
       <div class="sv2-sub">Colours</div>
@@ -1031,13 +1052,14 @@ button.prom{font-weight:700;outline:2px solid var(--acc);outline-offset:-2px}but
   <div class="pane" id="p-insp"><div class="insp" id="insp"><div class="empty" title="Enable Debug mode, then click">Enable Debug mode, then click an element.</div></div></div>
   <div class="pane" id="p-studio">
     <div class="bar st-bar">
-      <button type="button" class="go" id="stRun" title="Run (Ctrl+Enter)">Run</button>
+      <button type="button" class="go" id="stRun" title="Run (Ctrl+Enter or Ctrl+S)">Run</button>
       <button type="button" class="danger" id="stStop" disabled title="Stop">Stop</button>
       <span class="st-stat" id="stStat"><span class="st-ind"></span><span id="stStatTxt">Idle</span></span>
       <span class="exp-sep"></span>
       <label class="c" title="Auto-reload on edit"><input type="checkbox" id="stLive">Live</label>
       <label class="c" title="JS syntax highlighting"><input type="checkbox" id="stSyntax">Syntax</label>
-      <select id="stTpl" title="Starter templates"><option value="">Templates…</option><option value="minimal">Minimal</option><option value="window">Window</option><option value="logger">Packet logger</option><option value="pulse">Room Pulse</option></select>
+      <select id="stTpl" title="Starter templates"><option value="">Templates…</option><option value="minimal">Minimal</option><option value="window">Window</option><option value="furni">Room Furni</option><option value="logger">Packet logger</option><option value="pulse">Room Pulse</option></select>
+      <button type="button" id="stApi" title="Plugin API 8 quick reference">? API</button>
       <span class="sp"></span>
       <button type="button" id="stInstall" title="Save to Plugins">Install</button>
       <button type="button" id="stExport" title="Download .hook">Export .hook</button>
@@ -1047,13 +1069,51 @@ button.prom{font-weight:700;outline:2px solid var(--acc);outline-offset:-2px}but
       <div class="st-code-wrap">
         <div class="st-bands" aria-hidden="true"><div class="st-band act" id="stActBand"></div><div class="st-band err" id="stErrBand"></div></div>
         <pre class="st-hl" aria-hidden="true"><code id="stHl"></code></pre>
-        <textarea class="st-ta" id="stCode" spellcheck="false" wrap="off" autocomplete="off" autocorrect="off" autocapitalize="off" placeholder="// Write plugin JS, then Run (Ctrl+S)"></textarea>
+        <textarea class="st-ta" id="stCode" spellcheck="false" wrap="off" autocomplete="off" autocorrect="off" autocapitalize="off" placeholder="// Write plugin JS, then Run (Ctrl+Enter or Ctrl+S)"></textarea>
       </div>
     </div>
     <div class="st-diag ok" id="stDiag"><span class="st-diag-dot"></span><span class="st-diag-msg" id="stDiagMsg">JS OK</span><span class="sp"></span><span class="st-diag-pos" id="stDiagPos">Ln 1, Col 1</span></div>
     <div class="st-con">
       <div class="st-con-hd"><span>Console</span><span class="sp"></span><button type="button" id="stClear">Clear</button></div>
       <div class="st-log" id="stLog"></div>
+    </div>
+    <div class="st-api-ov" id="stApiOv" aria-hidden="true">
+      <div class="st-api-card" role="dialog" aria-label="Plugin API 8 Reference">
+        <div class="st-api-hd"><span>Plugin API 8 Quick Reference</span><span class="sp"></span><button type="button" id="stApiClose">Close</button></div>
+        <div class="st-api-bd">
+          <h4>High-Level Core State API</h4>
+          <ul>
+            <li><code>api.room()</code><span>Current room snapshot (id, name, owner, objectsLoaded, userCount)</span></li>
+            <li><code>api.isRoomReady()</code><span>True once room id is set and Objects packet has loaded</span></li>
+            <li><code>api.users() / api.user(idx) / api.userName(idx)</code><span>Tracked room avatars, pets, and bots</span></li>
+            <li><code>api.self()</code><span>Local player info (id, name, figure, index, gender)</span></li>
+            <li><code>api.friends() / api.friend(id)</code><span>Friend list snapshots</span></li>
+            <li><code>api.floorItems() / api.floorItem(id)</code><span>Cloned room floor furni (x, y, z, h, dir, state, stuff, owner)</span></li>
+            <li><code>api.wallItems() / api.wallItem(id)</code><span>Cloned room wall furni (loc, pos, state, owner)</span></li>
+            <li><code>api.ensureFurnidata()</code><span>Lazy-load &amp; cache /gamedata/furnidata_json/1 (Promise)</span></li>
+            <li><code>api.furniMeta(typeIdOrClass, wall)</code><span>Cached metadata (id, classname, name, revision, xdim, ydim, bcOfferId)</span></li>
+            <li><code>api.variableFx(itemOrId, opts)</code><span>Active Wired Variable FX slots (pass null for all, or { kind: 'user' })</span></li>
+            <li><code>api.on(event, fn)</code><span>room, users, self, move, friends, floorItem, floorItemData, wallItem, variableFx, *</span></li>
+          </ul>
+          <h4>Low-Level Raw Packet API</h4>
+          <ul>
+            <li><code>api.onPacket(dir, filter, fn)</code><span>Subscribe to 'in', 'out', or 'both' packets by name, header, or '*'</span></li>
+            <li><code>api.lastPackets(names)</code><span>Replay buffered room/inventory packets from current visit</span></li>
+            <li><code>api.waitFor(dir, filter, opts)</code><span>Promise resolving on next matching packet</span></li>
+            <li><code>api.intercept(dir, filter, fn) / api.block(dir, list, fn)</code><span>Modify or drop packets (requires send grant)</span></li>
+            <li><code>api.reader(bytes) / api.writer() / api.encode(spec, ...vals)</code><span>Binary EVA_WIRE reader, writer, and encoder</span></li>
+            <li><code>api.send(target, ...fields) / api.sendRaw(target, bytes)</code><span>Send outbound or inject inbound packets (requires send grant)</span></li>
+          </ul>
+          <h4>UI, Storage &amp; Timers</h4>
+          <ul>
+            <li><code>api.ui.window(title, opts) / api.ui.overlay(opts)</code><span>Managed draggable windows and game overlays</span></li>
+            <li><code>api.ui.style(css) / api.ui.toast(msg) / api.ui.confirm(t, msg)</code><span>Scoped CSS, toast notifications, and confirm dialogs</span></li>
+            <li><code>api.ui.el(tag, props, ...kids) / api.ui.shortcut(combo, fn)</code><span>DOM builder and keyboard shortcuts</span></li>
+            <li><code>api.storage.get / set / remove / keys</code><span>Per-plugin async IndexedDB key-value store</span></li>
+            <li><code>api.setTimeout / setInterval / log / onOpen / onUnload</code><span>Auto-cleaned timers, Studio log, and lifecycle hooks</span></li>
+          </ul>
+        </div>
+      </div>
     </div>
   </div>
   <div class="ft"><span id="stat"></span><span class="sp"></span><span class="toast" id="toast"></span></div>
@@ -1865,7 +1925,14 @@ button.prom{font-weight:700;outline:2px solid var(--acc);outline-offset:-2px}but
     }
   }
   let bTries = 0;
-  const bt = setInterval(() => { const old = namesBuild; refreshBuild(); if ((H.build && bTries++ > 2) || bTries > 600) clearInterval(bt); if (old !== namesBuild) { resummarise(); renderList(); } if (themeState.want && !themeState.fresh && !themeState.error) applyTheme(); }, 500);
+  const bt = setInterval(() => {
+    const old = namesBuild; refreshBuild();
+    if ((H.build && bTries++ > 2) || bTries > 600) clearInterval(bt);
+    if (old !== namesBuild) { resummarise(); renderList(); }
+    if (themeState.want && !themeState.fresh && !themeState.error) applyTheme();
+    if (WS && WS.ready() && !wsState.key && winStyleId() !== 'default') applyWinStyle();
+    if (H.launcherUrl) sv2LoadIcons().catch(() => {});
+  }, 500);
 
   // ---------- tabs / more ----------
   let curTab = 'log';
@@ -2273,19 +2340,59 @@ button.prom{font-weight:700;outline:2px solid var(--acc);outline-offset:-2px}but
   // ---------- window style (Settings > Appearance; built from the client's own window art) ----------
   const WS = globalThis.__habboWinStyle || null;
   const WS_LIST = WS ? WS.styles : [['default', 'Default']];
-  const wsState = { seq: 0, key: '', failed: '' };
+  const wsState = { seq: 0, key: '', failed: '', loadingId: '', loadingLb: '', status: '' };
+  const wsCssCache = new Map();
   function winStyleId() { const id = SETTINGS.windowStyle; return WS && WS.has(id) ? id : 'default'; }
+  function wsLabel(id) { const e = WS_LIST.find(x => x[0] === id); return e ? e[1] : id; }
+  function syncWsLoading() {
+    const busy = !!wsState.loadingId;
+    for (const b of root.querySelectorAll('#setWinStyles button[data-ws], .wsp-list button[data-ws]')) {
+      b.classList.toggle('loading', busy && b.dataset.ws === wsState.loadingId);
+    }
+    for (const b of root.querySelectorAll('#setLbVars button[data-lb]')) {
+      b.classList.toggle('loading', busy && wsState.loadingId === 'leaderboard' && b.dataset.lb === wsState.loadingLb);
+    }
+    const note = $('setWsStatus');
+    if (note) {
+      note.textContent = wsState.status || '';
+      note.hidden = !wsState.status;
+    }
+  }
+  function setWsLoading(id, lbv, status) {
+    wsState.loadingId = id || '';
+    wsState.loadingLb = lbv || '';
+    wsState.status = status || '';
+    syncWsLoading();
+  }
   async function applyWinStyle() {
     const id = winStyleId(), n = ++wsState.seq;
     let st = root.getElementById('habWinStyle');
-    if (id === 'default') { if (st) st.textContent = ''; wsState.key = ''; return; }
-    if (!WS.ready()) return;                                     // client address not known yet; applyHud runs again later
+    if (id === 'default') {
+      if (st) st.textContent = '';
+      wsState.key = '';
+      setWsLoading('', '', '');
+      return;
+    }
+    const lbv = id === 'leaderboard' ? lbVariant() : '';
+    if (!WS.ready()) {
+      setWsLoading(id, lbv, 'Waiting for Habbo client...');
+      return;                                                    // client address not known yet; bt / applyHud retries
+    }
     const hud = SETTINGS.hud || defaultHud();
     const synced = SETTINGS.syncToolsToTheme && SETTINGS.gameTheme;
     const tinted = !!((synced && SETTINGS.gameTheme) || (hud.preset !== 'default' && hud.frame));
-    const lbv = id === 'leaderboard' ? lbVariant() : '';
     const key = id + '|' + lbv + '|' + (tinted ? JSON.stringify([hud, synced ? SETTINGS.gameTheme : null]) : '');
-    if (key === wsState.key && st) return;
+    if (key === wsState.key && st) {
+      setWsLoading('', '', '');
+      return;
+    }
+    if (wsCssCache.has(key)) {
+      st = root.getElementById('habWinStyle'); if (!st) { st = document.createElement('style'); st.id = 'habWinStyle'; root.appendChild(st); }
+      st.textContent = wsCssCache.get(key); wsState.key = key; wsState.failed = '';
+      setWsLoading('', '', '');
+      return;
+    }
+    setWsLoading(id, lbv, 'Building ' + wsLabel(id) + ' theme...');
     try {
       const b = await WS.build(id, lbv);
       let css = b.css;
@@ -2294,12 +2401,16 @@ button.prom{font-weight:700;outline:2px solid var(--acc);outline-offset:-2px}but
         css = await TH.recolour(css, Object.assign({}, hud, { frame }), { frame: b.native, header: b.native });
       }
       if (n !== wsState.seq) return;
+      if (wsCssCache.size >= 40) wsCssCache.delete(wsCssCache.keys().next().value);
+      wsCssCache.set(key, css);
       st = root.getElementById('habWinStyle'); if (!st) { st = document.createElement('style'); st.id = 'habWinStyle'; root.appendChild(st); }
       st.textContent = css; wsState.key = key; wsState.failed = '';
+      setWsLoading('', '', '');
     } catch (e) {
       if (n !== wsState.seq) return;
       console.debug('[habbo-hook] window style failed', e);
       if (st) st.textContent = ''; wsState.key = '';
+      setWsLoading('', '', '');
       if (wsState.failed !== id) { wsState.failed = id; toast('Window style unavailable here'); }
     }
   }
@@ -2341,19 +2452,19 @@ button.prom{font-weight:700;outline:2px solid var(--acc);outline-offset:-2px}but
     lbSwatchBusy = true;
     try {
       const hab = await HE.original('habbo-window-manager-com');
-      for (const [id] of LB_VARS) {
-        if (lbSwatch[id]) continue;
-        const suffix = { all: 'all', ach: 'ach', uncommon: 'rarity_uncommon', rare: 'rarity_1', epic: 'rarity_2', mythical: 'rarity_3', legendary: 'rarity_4', unique: 'rarity_5' }[id];
-        let name = 'ubuntu_frame_leaderboard_' + suffix + '_png';
+      const SUFFIX = { all: 'all', ach: 'ach', uncommon: 'rarity_uncommon', rare: 'rarity_1', epic: 'rarity_2', mythical: 'rarity_3', legendary: 'rarity_4', unique: 'rarity_5' };
+      await Promise.all(LB_VARS.map(async ([id]) => {
+        if (lbSwatch[id]) return;
+        let name = 'ubuntu_frame_leaderboard_' + SUFFIX[id] + '_png';
         if (!hab.files.has(name) && id === 'uncommon') for (const n of hab.files.keys()) if (/^ubuntu_frame_leaderboard_rarity_uncom/i.test(n)) { name = n; break; }
-        const f = hab.files.get(name); if (!f) continue;
+        const f = hab.files.get(name); if (!f) return;
         const bytes = await HB.ensure(f);
         const bmp = await createImageBitmap(new Blob([bytes], { type: 'image/png' }));
         const c = document.createElement('canvas'); c.width = bmp.width; c.height = bmp.height;
         const g = c.getContext('2d'); g.drawImage(bmp, 0, 0);
         const px = g.getImageData(Math.round(bmp.width / 2), 8, 1, 1).data;
         if (px[3] > 200) lbSwatch[id] = '#' + [px[0], px[1], px[2]].map(v => v.toString(16).padStart(2, '0')).join('');
-      }
+      }));
       paint();
     } catch (e) {} finally { lbSwatchBusy = false; }
   }
@@ -2398,6 +2509,7 @@ button.prom{font-weight:700;outline:2px solid var(--acc);outline-offset:-2px}but
     }
     fillLbPicker();
     sv2Sync();
+    syncWsLoading();
   }
   function pickPreset(id) {
     const pr = HUD_PRESETS[id] || HUD_PRESETS.default;
@@ -2433,6 +2545,9 @@ button.prom{font-weight:700;outline:2px solid var(--acc);outline-offset:-2px}but
     for (const p of box.querySelectorAll('.sv2-pane')) p.classList.toggle('show', p.dataset.pane === id);
     for (const b of box.querySelectorAll('.sv2-nav')) { const on = b.dataset.pane === id; b.classList.toggle('on', on); b.setAttribute('aria-selected', on ? 'true' : 'false'); }
     const m = box.querySelector('.sv2-main'); if (m) m.scrollTop = 0;
+    if (id === 'appearance' && WS && WS.ready && WS.ready() && WS.warm) {
+      whenIdle(() => { WS.warm(); }, 1500);
+    }
   }
   for (const b of root.querySelectorAll('#sv2 .sv2-nav')) b.onclick = () => sv2Show(b.dataset.pane);
   function sv2Sync() {
@@ -2465,15 +2580,16 @@ button.prom{font-weight:700;outline:2px solid var(--acc);outline-offset:-2px}but
     if (sv2IconBusy) return;
     const HE = globalThis.__habboHabEdit, HB = globalThis.__habboHab;
     if (!HE || !HB || typeof HE.original !== 'function') return sv2IconRetry();
+    // Wait until the client asset URL is known instead of failing through every bundle.
+    if (typeof HE.bundleUrl === 'function' && !HE.bundleUrl('habbo-window-manager-com')) return sv2IconRetry();
     sv2IconBusy = true;
-    const all = Array.isArray(HE.BUNDLES) ? HE.BUNDLES : [];
     try {
-      for (const el of slots) {
+      await Promise.all(slots.map(async el => {
         const id = el.dataset.ico, spec = SV2_ICONS[id];
-        if (!spec || sv2IconDone[id]) continue;
-        const libs = [...spec.libs, ...all.filter(b => !spec.libs.includes(b))];
-        for (const lib of libs) {
-          let hab; try { hab = await HE.original(lib); } catch (e) { continue; }
+        if (!spec || sv2IconDone[id]) return;
+        let fetchedAny = false;
+        for (const lib of spec.libs) {
+          let hab; try { hab = await HE.original(lib); fetchedAny = true; } catch (e) { continue; }
           const f = hab && hab.files ? sv2FindEntry(hab, spec.names) : null;
           if (!f || !/png/i.test(f.mimeType || 'png')) continue;
           try {
@@ -2486,13 +2602,16 @@ button.prom{font-weight:700;outline:2px solid var(--acc);outline-offset:-2px}but
             el.appendChild(img);
             sv2IconDone[id] = true;
           } catch (e) {}
-          break;
+          return;
         }
-      }
+        // If we successfully checked the known bundles and the icon is not in this client build,
+        // keep the inline SVG fallback instead of downloading all 28 .hab bundles.
+        if (fetchedAny) sv2IconDone[id] = true;
+      }));
     } finally { sv2IconBusy = false; }
     if (!slots.every(el => sv2IconDone[el.dataset.ico])) sv2IconRetry();
   }
-  function sv2IconRetry() { if (sv2IconTries++ < 40) setTimeout(() => sv2LoadIcons().catch(() => {}), 1500); }
+  function sv2IconRetry() { if (sv2IconTries++ < 40) setTimeout(() => sv2LoadIcons().catch(() => {}), 500); }
   sv2LoadIcons().catch(() => {});
   function setSettingsOpen(v) {
     const el = $('setwin'); el.classList.toggle('show', v);
@@ -4319,11 +4438,11 @@ button.prom{font-weight:700;outline:2px solid var(--acc);outline-offset:-2px}but
         '// @version 1.0.0',
         '// @author You',
         '// @description Minimal plugin template',
-        '// @api 7',
+        '// @api 8',
         '// ==/HabboPlugin==',
         '',
         'const room = api.room();',
-        "console.log('Loaded in:', room ? room.name : 'No room', '| users:', api.users().length);",
+        "api.log('Loaded in:', room ? room.name : 'No room', '| users:', api.users().length, '| floor items:', api.floorItems().length);",
       ].join('\n'),
       window: [
         '// ==HabboPlugin==',
@@ -4332,12 +4451,37 @@ button.prom{font-weight:700;outline:2px solid var(--acc);outline-offset:-2px}but
         '// @version 1.0.0',
         '// @author You',
         '// @description Basic window plugin',
-        '// @api 7',
+        '// @api 8',
         '// ==/HabboPlugin==',
         '',
         "const win = api.ui.window('My Window', { id: 'main', width: 320, height: 220, minWidth: 220, minHeight: 160 });",
         "win.body.innerHTML = '<div style=\"padding:10px\"><b>Hello from Studio!</b></div>';",
         'api.onOpen(() => win.show());',
+      ].join('\n'),
+      furni: [
+        '// ==HabboPlugin==',
+        '// @id room-furni',
+        '// @name Room Furni',
+        '// @version 1.0.0',
+        '// @author You',
+        '// @description Lists room floor items using Core State API 8',
+        '// @api 8',
+        '// ==/HabboPlugin==',
+        '',
+        'async function summarize() {',
+        '  await api.ensureFurnidata();',
+        '  const items = api.floorItems();',
+        "  api.log('Room ready:', api.isRoomReady(), '| floor items:', items.length);",
+        '  for (const it of items.slice(0, 10)) {',
+        '    const meta = api.furniMeta(it.typeId, false);',
+        "    api.log('#' + it.id, meta ? meta.classname : 'type:' + it.typeId, '@', it.x + ',' + it.y + ',' + it.z, 'state=' + it.state);",
+        '  }',
+        '}',
+        '',
+        'summarize();',
+        "api.on('floorItem', ev => {",
+        "  api.log('[floorItem]', ev.action, ev.items ? ev.items.length : ev.count);",
+        '});',
       ].join('\n'),
       logger: [
         '// ==HabboPlugin==',
@@ -4346,12 +4490,12 @@ button.prom{font-weight:700;outline:2px solid var(--acc);outline-offset:-2px}but
         '// @version 1.0.0',
         '// @author You',
         '// @description Logs incoming named packets',
-        '// @api 7',
+        '// @api 8',
         '// ==/HabboPlugin==',
         '',
-        "console.log('Listening for incoming packets…');",
+        "api.log('Listening for incoming packets...');",
         "api.onPacket('in', '*', p => {",
-        "  if (p.name) console.log('[IN]', p.name, '#' + p.header, '(' + p.length + 'b)');",
+        "  if (p.name) api.log('[IN]', p.name, '#' + p.header, '(' + p.length + 'b)');",
         '});',
       ].join('\n'),
       pulse: [
@@ -4361,7 +4505,7 @@ button.prom{font-weight:700;outline:2px solid var(--acc);outline-offset:-2px}but
         '// @version 1.0.0',
         '// @author Hook',
         '// @description Live room activity & chat monitor',
-        '// @api 7',
+        '// @api 8',
         '// ==/HabboPlugin==',
         '',
         "const esc = s => String(s == null ? '' : s).replace(/[&<>\"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '\"': '&quot;' }[c]));",
@@ -4385,7 +4529,7 @@ button.prom{font-weight:700;outline:2px solid var(--acc);outline-offset:-2px}but
         'win.body.innerHTML =',
         "  '<div class=\"rp-wrap\">' +",
         "  '<div class=\"rp-top\"><span class=\"rp-room\" id=\"rpRoom\">No room</span><span class=\"rp-bdg ok\" id=\"rpUsers\">0 users</span><span class=\"rp-bdg\" id=\"rpMsgs\">0 msgs</span></div>' +",
-        "  '<div class=\"rp-bar\"><input id=\"rpQ\" type=\"search\" placeholder=\"Filter chat…\"><button id=\"rpClr\">Clear</button></div>' +",
+        "  '<div class=\"rp-bar\"><input id=\"rpQ\" type=\"search\" placeholder=\"Filter chat...\"><button id=\"rpClr\">Clear</button></div>' +",
         "  '<div class=\"rp-feed\" id=\"rpFeed\"></div></div>';",
         "const $r = id => win.body.querySelector('#' + id);",
         "$r('rpQ').addEventListener('input', e => { filter = e.target.value.trim().toLowerCase(); render(); });",
@@ -4398,7 +4542,7 @@ button.prom{font-weight:700;outline:2px solid var(--acc);outline-offset:-2px}but
         "  const list = filter ? feed.filter(m => (m.user + ' ' + m.text).toLowerCase().includes(filter)) : feed;",
         "  $r('rpFeed').innerHTML = list.length",
         "    ? list.map(m => '<div class=\"rp-row ' + esc(m.type) + '\"><span class=\"rp-t\">' + esc(m.time) + '</span><span class=\"rp-tag\">' + esc(m.type) + '</span><span class=\"rp-msg\"><b>' + esc(m.user) + ':</b> ' + esc(m.text) + '</span></div>').join('')",
-        "    : '<div style=\"color:var(--mut);padding:6px\">Waiting for chat…</div>';",
+        "    : '<div style=\"color:var(--mut);padding:6px\">Waiting for chat...</div>';",
         '}',
         "api.on('room', render);",
         "api.on('users', render);",
@@ -4406,7 +4550,7 @@ button.prom{font-weight:700;outline:2px solid var(--acc);outline-offset:-2px}but
         '  const c = p.chat; if (!c) return;',
         "  const item = { time: api.formatTime(Date.now()), type: c.type || 'normal', user: c.userName || '#' + c.index, text: c.text };",
         '  feed.unshift(item); if (feed.length > 80) feed.pop();',
-        "  console.log('[' + item.type + '] ' + item.user + ': ' + item.text);",
+        "  api.log('[' + item.type + '] ' + item.user + ': ' + item.text);",
         '  render();',
         '});',
         'api.onOpen(() => { render(); win.show(); });',
@@ -4415,6 +4559,7 @@ button.prom{font-weight:700;outline:2px solid var(--acc);outline-offset:-2px}but
 
     const codeEl = $('stCode'), gutEl = $('stGut'), logEl = $('stLog');
     const runBtn = $('stRun'), stopBtn = $('stStop'), liveEl = $('stLive'), tplEl = $('stTpl'), syntaxEl = $('stSyntax');
+    const apiBtn = $('stApi'), apiOv = $('stApiOv'), apiClose = $('stApiClose');
     const instBtn = $('stInstall'), expBtn = $('stExport'), clrBtn = $('stClear');
     const statEl = $('stStat'), statTxt = $('stStatTxt'), tabDot = $('stTabDot');
     if (!codeEl) return;
@@ -4503,6 +4648,15 @@ button.prom{font-weight:700;outline:2px solid var(--acc);outline-offset:-2px}but
     runBtn.addEventListener('click', () => runStudio(false));
     stopBtn.addEventListener('click', stopStudio);
     clrBtn.addEventListener('click', () => { logEl.textContent = ''; });
+    const setApiOpen = open => {
+      if (!apiOv) return;
+      apiOv.classList.toggle('open', !!open);
+      apiOv.setAttribute('aria-hidden', open ? 'false' : 'true');
+    };
+    if (apiBtn) apiBtn.addEventListener('click', () => setApiOpen(!apiOv.classList.contains('open')));
+    if (apiClose) apiClose.addEventListener('click', () => setApiOpen(false));
+    if (apiOv) apiOv.addEventListener('click', e => { if (e.target === apiOv) setApiOpen(false); });
+    panel.addEventListener('keydown', e => { if (e.key === 'Escape' && apiOv && apiOv.classList.contains('open')) { setApiOpen(false); e.stopPropagation(); } });
     liveEl.addEventListener('change', () => { try { localStorage.setItem(LIVE_KEY, liveEl.checked ? '1' : '0'); } catch {} });
     if (syntaxEl) syntaxEl.addEventListener('change', () => {
       try { localStorage.setItem(SYNTAX_KEY, syntaxEl.checked ? '1' : '0'); } catch {}

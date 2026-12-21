@@ -22,7 +22,7 @@
   const ID_RE = /^[A-Za-z_$][\w$]*/;
   const NUM_RE = /^(?:0[xX][0-9a-fA-F_]+|0[bB][01_]+|0[oO][0-7_]+|(?:\d[\d_]*\.?\d*|\.\d+)(?:[eE][+-]?\d+)?)n?/;
   const PLUGIN_ID_RE = /^[a-z0-9][a-z0-9._-]{1,62}$/;
-  const API_VERSION = 7;
+  const currentApiVersion = () => (globalThis.__habboPlugins && globalThis.__habboPlugins.API_VERSION) || 8;
   const HIGHLIGHT_MAX = 150000;
 
   function canStartRegex(prevKind, prevVal) {
@@ -458,8 +458,9 @@
     if (!PLUGIN_ID_RE.test(meta.id)) return { line: metaLines.id || headerStartLine, col: 1, message: 'Warn: invalid // @id' };
     if (!meta.name) return { line: headerStartLine, col: 1, message: 'Warn: missing // @name' };
     if (!meta.version) return { line: headerStartLine, col: 1, message: 'Warn: missing // @version' };
-    if (meta.api && (Number.isNaN(Number(meta.api)) || Number(meta.api) > API_VERSION)) {
-      return { line: metaLines.api || headerStartLine, col: 1, message: 'Warn: @api ' + meta.api + ' > ' + API_VERSION };
+    const apiVer = currentApiVersion();
+    if (meta.api && (Number.isNaN(Number(meta.api)) || Number(meta.api) > apiVer)) {
+      return { line: metaLines.api || headerStartLine, col: 1, message: 'Warn: @api ' + meta.api + ' > ' + apiVer };
     }
     return null;
   }

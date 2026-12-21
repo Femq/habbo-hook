@@ -11,7 +11,7 @@
     }
     return ui.__pluginHost;
   };
-  const API_VERSION = 7, MAX_SIZE = 512 * 1024, MAX_KV = 4 * 1024 * 1024;
+  const API_VERSION = 8, MAX_SIZE = 512 * 1024, MAX_KV = 4 * 1024 * 1024;
   const ID_RE = /^[a-z0-9][a-z0-9._-]{1,62}$/;
   const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
@@ -597,7 +597,7 @@
   }
   const FAKE = new Map();               // fake furni id -> plugin id
   let fakeNext = 2147400000;
-  const fakeId = () => { for (let k = 0; k < 80000; k++) { const id = fakeNext++; if (fakeNext > 2147480000) fakeNext = 2147400000; if (!FAKE.has(id)) return id; } throw new Error('too many highlights'); };
+  const fakeId = () => { for (let k = 0; k < 80000; k++) { const id = fakeNext++; if (fakeNext > 2147480000) fakeNext = 2147400000; if (!FAKE.has(id) && !(ST && ST.floorItem && ST.floorItem(id))) return id; } throw new Error('too many highlights'); };
   function isFakeRef(fields) {
     for (let k = 0; k < Math.min(2, fields.length); k++) {
       const v = fields[k];
@@ -1266,7 +1266,7 @@
         noteNeeds(rec, dir, filter);
         const sub = { dir, filter, fn }; ctx.subs.add(sub); return () => ctx.subs.delete(sub);
       },
-      on(type, fn) { if (!['room', 'users', 'self', 'move', 'friends', '*'].includes(type)) throw new Error('on: event must be room, users, self, move, friends or *'); const s = { type, fn }; ctx.stateSubs.add(s); return () => ctx.stateSubs.delete(s); },
+      on(type, fn) { if (!['room', 'users', 'self', 'move', 'friends', 'floorItem', 'floorItemData', 'wallItem', 'variableFx', '*'].includes(type)) throw new Error('on: event must be room, users, self, move, friends, floorItem, floorItemData, wallItem, variableFx or *'); const s = { type, fn }; ctx.stateSubs.add(s); return () => ctx.stateSubs.delete(s); },
       room: () => ST ? ST.room() : null,
       users: () => ST ? ST.users() : [],
       user: idx => ST ? ST.user(idx) : null,
@@ -1274,6 +1274,14 @@
       self: () => ST ? ST.self() : null,
       friends: () => ST && ST.friends ? ST.friends() : [],
       friend: id => ST && ST.friend ? ST.friend(id) : null,
+      floorItems: () => ST && ST.floorItems ? ST.floorItems() : [],
+      floorItem: id => ST && ST.floorItem ? ST.floorItem(id) : null,
+      wallItems: () => ST && ST.wallItems ? ST.wallItems() : [],
+      wallItem: id => ST && ST.wallItem ? ST.wallItem(id) : null,
+      furniMeta: (typeIdOrClass, wall) => ST && ST.furniMeta ? ST.furniMeta(typeIdOrClass, wall) : null,
+      ensureFurnidata: () => ST && ST.ensureFurnidata ? ST.ensureFurnidata() : Promise.resolve(null),
+      variableFx: (itemOrId, opts) => ST && ST.variableFx ? ST.variableFx(itemOrId, opts) : (itemOrId == null ? { furni: [], user: [] } : []),
+      isRoomReady: () => ST && ST.isRoomReady ? ST.isRoomReady() : false,
       mods: () => modsNow(),
       alert: (text, opts) => alertUser(rec, text, opts),
       packetName: (dir, h) => { const t = tblOf(dir, h); return t && t.n || null; },
@@ -1935,7 +1943,7 @@
 /* v3: sharp icons (native 1:1 when it fits, smooth downscale only when larger than the box) + compact status tags */
 .plw .plic .plic-img,.sto .plic .plic-img{position:static;inset:auto;width:auto;height:auto;max-width:100%;max-height:100%;object-fit:contain;image-rendering:pixelated;image-rendering:crisp-edges;flex:none}
 .plw .plic .plic-img.plic-down,.sto .plic .plic-img.plic-down{image-rendering:auto}
-.plw .plic:has(> img.plic-img) > .plic-l{display:none}
+.plw .plic:has(> img.plic-img) > .plic-l,.plw .plic:has(> img.plic-img) > svg{display:none}
 .sto .plic:has(> img.plic-img) > .plic-l{display:none}
 .plw .plc-i .plic{--s:40px!important}
 .plw .pld-i .plic{--s:52px!important}
@@ -2041,17 +2049,38 @@
   // Furni icons straight from Habbo's furni image server (loaded at runtime, kept in memory only).
   const FURNI_ICONS = { 'stack-dropper': 'tile_stackmagic', stackdropper: 'tile_stackmagic' };
   const furniImgs = new Map();
+  function u8ToDataUrl(u8, mime = 'image/png') {
+    let s = '';
+    for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000));
+    return 'data:' + mime + ';base64,' + btoa(s);
+  }
   function furniIcon(cls) {
     if (furniImgs.has(cls)) return furniImgs.get(cls);
     const p = (async () => {
-      let rev = 70084;
-      try { const A = globalThis.__habboHabAssets; if (A && A.ensureFurnidata) { await A.ensureFurnidata(); const pk = A.furniPack ? await A.furniPack(cls) : null; if (pk && pk.revision) rev = pk.revision; } } catch {}
-      const res = await fetch('https://images.habbo.com/dcr/hof_furni/' + rev + '/' + cls + '_icon.png', { cache: 'force-cache', credentials: 'omit' }); if (!res.ok) throw new Error('HTTP ' + res.status);
-      const bmp = await createImageBitmap(await res.blob());
-      const c = document.createElement('canvas'); c.width = bmp.width; c.height = bmp.height;
-      c.getContext('2d').drawImage(bmp, 0, 0);
-      return c.toDataURL('image/png');
-    })().catch(() => null);
+      const HE = globalThis.__habboHabEdit;
+      const fImpl = (HE && typeof HE.realFetch === 'function') ? HE.realFetch : fetch;
+      const A = globalThis.__habboHabAssets;
+      // Use already-loaded furnidata revision synchronously if available, otherwise try the known revision first
+      // so we never block icon display on downloading the entire multi-MB furnidata_json.
+      const meta = A && typeof A.furniMeta === 'function' ? A.furniMeta(cls) : null;
+      let rev = (meta && meta.revision) || 70084;
+      const fetchIcon = r => fImpl('https://images.habbo.com/dcr/hof_furni/' + r + '/' + cls + '_icon.png', { cache: 'force-cache', credentials: 'omit' });
+      let res = await fetchIcon(rev);
+      if (!res.ok && A && typeof A.ensureFurnidata === 'function') {
+        try {
+          await A.ensureFurnidata();
+          const pk = A.furniPack ? await A.furniPack(cls) : null;
+          if (pk && pk.revision && String(pk.revision) !== String(rev)) {
+            rev = pk.revision;
+            res = await fetchIcon(rev);
+          }
+        } catch {}
+      }
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      const url = u8ToDataUrl(new Uint8Array(await res.arrayBuffer()), 'image/png');
+      p.url = url;
+      return url;
+    })().catch(() => { furniImgs.delete(cls); return null; });
     furniImgs.set(cls, p);
     return p;
   }
@@ -2066,19 +2095,25 @@
     if (habImgs.has(key)) return habImgs.get(key);
     const p = (async () => {
       const HAB = globalThis.__habboHab; if (!HAB) throw new Error('no hab reader');
-      if (!habBundles.has(bundle)) habBundles.set(bundle, (async () => {
-        const url = habBundleUrl(bundle); if (!url) throw new Error('client asset address unknown');
-        const res = await fetch(url, { cache: 'force-cache', credentials: 'omit' }); if (!res.ok) throw new Error('HTTP ' + res.status);
-        return HAB.read(new Uint8Array(await res.arrayBuffer()));
-      })().catch(e => { habBundles.delete(bundle); throw e; }));
-      const hab = await habBundles.get(bundle);
+      const url = habBundleUrl(bundle); if (!url) throw new Error('client asset address unknown');
+      const HE = globalThis.__habboHabEdit;
+      let hab;
+      if (HE && typeof HE.original === 'function') {
+        hab = await HE.original(bundle, url);
+      } else {
+        if (!habBundles.has(bundle)) habBundles.set(bundle, (async () => {
+          const fImpl = (HE && typeof HE.realFetch === 'function') ? HE.realFetch : fetch;
+          const res = await fImpl(url, { cache: 'force-cache', credentials: 'omit' }); if (!res.ok) throw new Error('HTTP ' + res.status);
+          return HAB.read(new Uint8Array(await res.arrayBuffer()));
+        })().catch(e => { habBundles.delete(bundle); throw e; }));
+        hab = await habBundles.get(bundle);
+      }
       const f = hab.files.get(sym); if (!f) throw new Error('missing ' + key);
       const bytes = await HAB.ensure(f);
-      const bmp = await createImageBitmap(new Blob([bytes], { type: 'image/png' }));
-      const c = document.createElement('canvas'); c.width = bmp.width; c.height = bmp.height;
-      c.getContext('2d').drawImage(bmp, 0, 0);
-      return c.toDataURL('image/png');
-    })().catch(() => null);
+      const dataUrl = u8ToDataUrl(bytes, 'image/png');
+      p.url = dataUrl;
+      return dataUrl;
+    })().catch(() => { habImgs.delete(key); return null; });
     habImgs.set(key, p);
     return p;
   }
@@ -2102,22 +2137,35 @@
   function watchIcon(im) { const fit = () => fitIcon(im); if (im.complete && im.naturalWidth) fit(); else im.addEventListener('load', fit); }
   function putIcon(y, url) { const im = document.createElement('img'); im.className = 'plic-img'; im.alt = ''; im.draggable = false; im.dataset.w = '1'; im.addEventListener('error', () => im.remove()); watchIcon(im); im.src = url; y.appendChild(im); }
   // Swap in Habbo bitmaps once loaded (non-blocking); re-renders use the cached data URL directly.
-  function fillIcons(scope) {
+  function fillIcons(scope, retry = 0) {
     if (!scope) return;
     for (const img of scope.querySelectorAll('img.plic-img:not([data-w])')) { img.dataset.w = '1'; watchIcon(img); const drop = () => img.remove(); img.addEventListener('error', drop); }
-    for (const el of scope.querySelectorAll('.plic[data-hab]')) {
-      if (el.querySelector('img.plic-img')) continue;
-      const k = el.dataset.hab, [b, s] = k.split('/');
-      const p = habBitmap(b, s);
-      if (el.dataset.habAlt) { const [b2, s2] = el.dataset.habAlt.split('/'); p.then(u => u || habBitmap(b2, s2)).then(u => { if (u && el.isConnected && !el.querySelector('img.plic-img')) putIcon(el, u); }); }
-      p.then(url => { p.url = url || ''; if (!url) return;
-        for (const y of (scope.getRootNode ? scope.getRootNode() : scope).querySelectorAll('.plic[data-hab="' + k + '"]')) if (!y.querySelector('img.plic-img')) { const im = document.createElement('img'); im.className = 'plic-img'; im.alt = ''; im.draggable = false; im.dataset.w = '1'; im.addEventListener('error', () => im.remove()); watchIcon(im); im.src = url; y.appendChild(im); }
-      });
+    const habEls = [...scope.querySelectorAll('.plic[data-hab]')].filter(el => !el.querySelector('img.plic-img'));
+    if (habEls.length) {
+      if (!habBundleUrl('habbo-window-manager-com')) {
+        if (retry < 30) setTimeout(() => { if (scope.isConnected) fillIcons(scope, retry + 1); }, 500);
+      } else {
+        const seen = new Set();
+        for (const el of habEls) {
+          const k = el.dataset.hab, [b, s] = k.split('/');
+          const p = habBitmap(b, s);
+          if (el.dataset.habAlt) { const [b2, s2] = el.dataset.habAlt.split('/'); p.then(u => u || habBitmap(b2, s2)).then(u => { if (u && el.isConnected && !el.querySelector('img.plic-img')) putIcon(el, u); }); }
+          if (seen.has(k)) continue;
+          seen.add(k);
+          p.then(url => { if (!url) return;
+            for (const y of (scope.getRootNode ? scope.getRootNode() : scope).querySelectorAll('.plic[data-hab="' + k + '"]')) if (!y.querySelector('img.plic-img')) putIcon(y, url);
+          });
+        }
+      }
     }
+    const furniSeen = new Set();
     for (const el of scope.querySelectorAll('.plic[data-furni]')) {
       if (el.querySelector('img.plic-img')) continue;
-      const k = el.dataset.furni, p = furniIcon(k);
-      p.then(url => { p.url = url || ''; if (!url) return;
+      const k = el.dataset.furni;
+      if (furniSeen.has(k)) continue;
+      furniSeen.add(k);
+      const p = furniIcon(k);
+      p.then(url => { if (!url) return;
         for (const y of (scope.getRootNode ? scope.getRootNode() : scope).querySelectorAll('.plic[data-furni="' + k + '"]')) if (!y.querySelector('img.plic-img')) putIcon(y, url);
       });
     }

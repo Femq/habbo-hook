@@ -5,165 +5,49 @@
   const D = () => globalThis.__habboDecode;
   const realFetch = (...a) => (HE() && HE().realFetch ? HE().realFetch(...a) : fetch(...a));
 
-  // ---- room floor/wall items: id -> typeId ----
-  const floor = new Map();
-  const wall = new Map();
+  // ---- room floor/wall items (delegated to __habboState) + inventory & pets ----
+  const St = () => globalThis.__habboState || null;
+  const roomHints = { floor: new Map(), wall: new Map() };
   const inv = new Map(); // inventory itemId -> { id, typeId, wall }
   const pets = new Map(); // roomIndex -> { typeId, figure, petId }
   let roomVisit = -1;
-  function clearRoom() { floor.clear(); wall.clear(); pets.clear(); }
-  /** Clear floor/wall/pets only when the state room visit changes (avoid wiping after Objects). */
+  function clearRoom() { roomHints.floor.clear(); roomHints.wall.clear(); pets.clear(); }
   function clearRoomIfNewVisit() {
     try {
-      const St = globalThis.__habboState;
-      const v = St && St.room ? St.room().visit : -1;
+      const st = St();
+      const v = st && st.room ? st.room().visit : -1;
       if (v !== roomVisit) { roomVisit = v; clearRoom(); }
     } catch { clearRoom(); }
   }
-  function readFloorItem(rd) {
-    const id = rd('i'), typeId = rd('i'), x = rd('i'), y = rd('i'), dir = rd('i');
-    rd('s'); rd('s'); rd('i'); rd('i'); rd('i'); rd('i'); rd('s');
-    return { id, typeId, x, y, dir };
+  function floorMap() {
+    const m = new Map(roomHints.floor);
+    const st = St();
+    if (st && st.floorItems) for (const it of st.floorItems()) m.set(it.id, it);
+    return m;
   }
-  // Build 133 room Objects packets have evolved beyond the older fixed tail
-  // assumed by readFloorItem(). Recover the stable header directly from the
-  // byte stream: id/typeId/x/y/direction followed by numeric z/height strings.
-  // This deliberately does not depend on owner-map indices, so BC furni and
-  // objects belonging to other users are treated exactly like owned furni.
-  function scanObjectHeaders(u8) {
-    const bytes = u8 instanceof Uint8Array ? u8 : new Uint8Array(u8);
-    const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-    const out = new Map();
-    const intAt = p => p + 4 <= bytes.length ? dv.getInt32(p, false) : null;
-    const strAt = p => {
-      if (p + 2 > bytes.length) return null;
-      const n = dv.getUint16(p, false);
-      if (n > 256 || p + 2 + n > bytes.length) return null;
-      try { return { value: new TextDecoder('utf-8', { fatal: true }).decode(bytes.subarray(p + 2, p + 2 + n)), next: p + 2 + n }; }
-      catch { return null; }
-    };
-    for (let p = 0; p + 24 <= bytes.length; p++) {
-      const id = intAt(p), typeId = intAt(p + 4), x = intAt(p + 8), y = intAt(p + 12), dir = intAt(p + 16);
-      if (!Number.isInteger(id) || id === 0 || !Number.isInteger(typeId) || typeId <= 0 || typeId > 200000 ||
-          !Number.isInteger(x) || x < -1 || x > 1000 || !Number.isInteger(y) || y < -1 || y > 1000 ||
-          !Number.isInteger(dir) || dir < 0 || dir > 7) continue;
-      const z = strAt(p + 20); if (!z || z.value.length > 32 || !/^-?\d+(?:\.\d+)?$/.test(z.value)) continue;
-      const h = strAt(z.next); if (!h || h.value.length > 32 || !/^-?\d+(?:\.\d+)?$/.test(h.value)) continue;
-      // Require a plausible item tail (the current protocol carries extra
-      // state integers and a string after the stable geometry fields).
-      if (h.next + 16 > bytes.length) continue;
-      const tailInt1 = intAt(h.next), tailInt2 = intAt(h.next + 4), tailInt3 = intAt(h.next + 8);
-      if (tailInt1 == null || tailInt2 == null || tailInt3 == null) continue;
-      // Prefer the first occurrence of an ID; later packet bytes can contain
-      // the same integer sequence as unrelated furniture state.
-      if (!out.has(id)) out.set(id, { id, typeId, x, y, dir, z: Number(z.value), height: Number(h.value), source: 'Objects byte-scan' });
+  function wallMap() {
+    const m = new Map(roomHints.wall);
+    const st = St();
+    if (st && st.wallItems) for (const it of st.wallItems()) m.set(it.id, it);
+    return m;
+  }
+  try {
+    const st = St();
+    if (st && st.on) {
+      st.on((type, data) => {
+        if (type === 'room') { clearRoomIfNewVisit(); return; }
+        if ((type === 'floorItem' || type === 'wallItem') && data && data.action === 'remove' && Array.isArray(data.items)) {
+          const debug = globalThis.__habboDebug;
+          const cat = type === 'wallItem' ? 20 : 10;
+          for (const it of data.items) {
+            if (!it || it.id == null) continue;
+            (type === 'wallItem' ? roomHints.wall : roomHints.floor).delete(it.id);
+            if (debug && debug.roomObjectRemoved) debug.roomObjectRemoved(it.id, cat);
+          }
+        }
+      });
     }
-    return out;
-  }
-  function readObjects(u8) {
-    // First try the historical structured parser. Its tail layout is not
-    // compatible with every live build-133 Objects record, so retain a
-    // byte-scanned recovery path rather than abandoning the entire list.
-    let parsed = new Map();
-    try {
-      const { rd } = D().tokenReader(u8);
-      const no = rd('i'); if (no < 0 || no > 5000) throw new Error('bad owner count');
-      for (let i = 0; i < no; i++) { rd('i'); rd('s'); }
-      const n = rd('i'); if (n < 0 || n > 20000) throw new Error('bad object count');
-      for (let i = 0; i < n; i++) {
-        try { const o = readFloorItem(rd); parsed.set(o.id, o); }
-        catch { break; }
-      }
-    } catch {}
-    const scanned = scanObjectHeaders(u8);
-    const structuredCount = parsed.size;
-    // Merge both parsers. Structured records provide fallback geometry and
-    // trailing fields; scanned records recover entries missed by the old tail
-    // parser. Scanned identity/geometry wins for the same furniture ID.
-    for (const [id, o] of scanned) parsed.set(id, o);
-    if (parsed.size) {
-      floor.clear();
-      for (const [id, o] of parsed) floor.set(id, o);
-    }
-    console.debug('[habbo-hook] Objects parsed', { structured: structuredCount, scanned: scanned.size, floor: floor.size });
-  }
-  function readObjectAdd(u8) {
-    const { rd } = D().tokenReader(u8);
-    const id = rd('i'), typeId = rd('i'), x = rd('i'), y = rd('i'), dir = rd('i');
-    floor.set(id, { id, typeId, x, y, dir });
-  }
-  /** ObjectUpdate carries the same floor-item header as Objects entries (typeId included). */
-  function readObjectUpdate(u8) {
-    try {
-      const { rd } = D().tokenReader(u8);
-      const id = rd('i'), typeId = rd('i'), x = rd('i'), y = rd('i'), dir = rd('i');
-      if (Number.isSafeInteger(id) && Number.isFinite(typeId) && floor.has(id)) {
-        floor.set(id, { id, typeId, x, y, dir });
-      } else if (Number.isSafeInteger(id) && Number.isFinite(typeId)) {
-        floor.set(id, { id, typeId, x, y, dir });
-      }
-    } catch {}
-  }
-  function readObjectRemove(u8) {
-    let id = null;
-    // Classic-js normally sends this as a string, but some build variants use
-    // the numeric furniture ID directly. Try both readers independently.
-    try {
-      const { rd } = D().tokenReader(u8);
-      const raw = rd('s');
-      const n = Number.parseInt(String(raw).split('\t')[0], 10);
-      if (Number.isSafeInteger(n) && n !== 0) id = n;
-    } catch {}
-    if (id == null) {
-      try {
-        const { rd } = D().tokenReader(u8);
-        const n = rd('i');
-        if (Number.isSafeInteger(n) && n !== 0) id = n;
-      } catch {}
-    }
-    if (id != null) {
-      floor.delete(id);
-      const debug = globalThis.__habboDebug;
-      if (debug && debug.roomObjectRemoved) debug.roomObjectRemoved(id, 10);
-    }
-  }
-  function readItems(u8) {
-    const { rd } = D().tokenReader(u8);
-    const no = rd('i'); if (no < 0 || no > 5000) return;
-    for (let i = 0; i < no; i++) { rd('i'); rd('s'); }
-    const n = rd('i'); if (n < 0 || n > 20000) return;
-    wall.clear();
-    for (let i = 0; i < n; i++) {
-      const id = Number.parseInt(rd('s'), 10), typeId = rd('i'), loc = rd('s');
-      rd('s'); rd('i'); rd('i'); rd('i');
-      if (Number.isFinite(id)) wall.set(id, { id, typeId, loc });
-    }
-  }
-  function readItemAdd(u8) {
-    const { rd } = D().tokenReader(u8);
-    const id = Number.parseInt(rd('s'), 10), typeId = rd('i'), loc = rd('s');
-    if (Number.isFinite(id)) wall.set(id, { id, typeId, loc });
-  }
-  function readItemRemove(u8) {
-    let id = null;
-    try {
-      const { rd } = D().tokenReader(u8);
-      const n = Number.parseInt(String(rd('s')).split('\t')[0], 10);
-      if (Number.isSafeInteger(n) && n !== 0) id = n;
-    } catch {}
-    if (id == null) {
-      try {
-        const { rd } = D().tokenReader(u8);
-        const n = rd('i');
-        if (Number.isSafeInteger(n) && n !== 0) id = n;
-      } catch {}
-    }
-    if (id != null) {
-      wall.delete(id);
-      const debug = globalThis.__habboDebug;
-      if (debug && debug.roomObjectRemoved) debug.roomObjectRemoved(id, 20);
-    }
-  }
+  } catch {}
 
   // FurniList item = isiiiiBBBBiBisi (classic-js / names134). Not Nitro StuffData.
   function readFurniListItem(rd) {
@@ -239,18 +123,10 @@
   const IN = {
     OpenConnection() {
       clearRoom();
-      try { const St = globalThis.__habboState; roomVisit = St && St.room ? St.room().visit : -1; } catch { roomVisit = -1; }
+      try { const st = St(); roomVisit = st && st.room ? st.room().visit : -1; } catch { roomVisit = -1; }
     },
     RoomReady() { clearRoomIfNewVisit(); },
     CloseConnection() { clearRoom(); roomVisit = -1; },
-    Objects: readObjects,
-    ObjectAdd: readObjectAdd,
-    ObjectUpdate: readObjectUpdate,
-    ObjectRemove: readObjectRemove,
-    Items: readItems,
-    ItemAdd: readItemAdd,
-    ItemUpdate: readItemAdd,
-    ItemRemove: readItemRemove,
     FurniList: readFurniList,
     FurniListAddOrUpdate: readFurniListAdd,
     FurniListRemove: readFurniListRemove,
@@ -259,8 +135,8 @@
     PetFigureUpdate: readPetFigureUpdate,
   };
   function pktName(h) {
-    const St = globalThis.__habboState;
-    if (St && St.nameOf) return St.nameOf('in', h);
+    const st = St();
+    if (st && st.nameOf) return st.nameOf('in', h);
     const hook = H();
     const t = hook && hook.names && hook.names.in && hook.names.in[h];
     if (t && t.n) return t.n;
@@ -276,20 +152,14 @@
   if (H().subscribe) H().subscribe(onEntry);
 
   function backfillRoom() {
-    const St = globalThis.__habboState;
-    if (!St || !St.snapshot || !D()) return;
+    const st = St();
+    if (!st || !st.snapshot || !D()) return;
     try {
-      const rows = St.snapshot([
-        'Objects', 'ObjectAdd', 'ObjectUpdate', 'ObjectRemove',
-        'Items', 'ItemAdd', 'ItemUpdate', 'ItemRemove',
+      const rows = st.snapshot([
         'PetFigureUpdate', 'FurniList', 'FurniListAddOrUpdate', 'FurniListRemoveMultiple',
       ]);
       if (!rows || !rows.length) return;
-      let clearedFloor = false, clearedWall = false;
       for (const r of rows) {
-        // Full snapshots replace maps; don't wipe on RoomReady-only backfill.
-        if (r.name === 'Objects' && !clearedFloor) { floor.clear(); clearedFloor = true; }
-        if (r.name === 'Items' && !clearedWall) { wall.clear(); clearedWall = true; }
         const fn = IN[r.name];
         if (fn && !/^(OpenConnection|RoomReady|CloseConnection)$/.test(r.name)) {
           try { fn(r.data); } catch {}
@@ -297,50 +167,18 @@
       }
     } catch (e) { console.debug('[habbo-hook] habassets backfill', e && e.message); }
   }
-  /** Last-resort: scan snapshot payloads for this furni id as the leading int of a floor item. */
-  function findFloorInSnapshot(furniId) {
-    const St = globalThis.__habboState;
-    if (!St || !St.snapshot || !D()) return null;
-    const id = Number(furniId);
-    if (!Number.isFinite(id)) return null;
-    try {
-      const rows = St.snapshot(['Objects', 'ObjectAdd', 'ObjectUpdate']);
-      for (let i = rows.length - 1; i >= 0; i--) {
-        const r = rows[i];
-        if (!r || !r.data) continue;
-        try {
-          if (r.name === 'ObjectAdd' || r.name === 'ObjectUpdate') {
-            const { rd } = D().tokenReader(r.data);
-            const o = readFloorItem(rd);
-            if (o.id === id) return o;
-          } else if (r.name === 'Objects') {
-            const scanned = scanObjectHeaders(r.data);
-            if (scanned.has(id)) return scanned.get(id);
-            const { rd } = D().tokenReader(r.data);
-            const no = rd('i'); if (no < 0 || no > 5000) continue;
-            for (let k = 0; k < no; k++) { rd('i'); rd('s'); }
-            const n = rd('i'); if (n < 0 || n > 20000) continue;
-            for (let k = 0; k < n; k++) {
-              const o = readFloorItem(rd);
-              if (o.id === id) return o;
-            }
-          }
-        } catch {}
-      }
-    } catch {}
-    return null;
-  }
   function roomFurni(id, category) {
     id = Number(id);
+    if (!Number.isFinite(id)) return null;
+    const st = St();
     const wallFirst = Number(category) === 20;
-    const pick = () => wallFirst ? (wall.get(id) || floor.get(id) || null) : (Number(category) === 10 ? (floor.get(id) || wall.get(id) || null) : (floor.get(id) || wall.get(id) || null));
-    let o = pick();
-    if (!o) { backfillRoom(); o = pick(); }
-    if (!o && Number(category) !== 20) {
-      const found = findFloorInSnapshot(id);
-      if (found) { floor.set(found.id, found); o = found; }
-    }
-    return o ? { ...o, wall: wall.has(id) && (!floor.has(id) || wallFirst) } : null;
+    const getFloor = () => (st && st.floorItem ? st.floorItem(id) : null) || roomHints.floor.get(id) || null;
+    const getWall = () => (st && st.wallItem ? st.wallItem(id) : null) || roomHints.wall.get(id) || null;
+    const f = getFloor(), w = getWall();
+    const o = wallFirst ? (w || f) : (f || w);
+    if (!o) return null;
+    const isWall = !!w && (!f || wallFirst);
+    return { ...o, wall: isWall };
   }
   function invItem(id) {
     id = Number(id);
@@ -407,7 +245,16 @@
         if (!arr) return;
         for (const it of arr) {
           if (!it || it.id == null || !it.classname) continue;
-          const rec = { id: +it.id, classname: String(it.classname), revision: it.revision != null ? String(it.revision) : null, wall: !!wallish, name: it.name || it.classname };
+          const rec = {
+            id: +it.id,
+            classname: String(it.classname),
+            name: it.name || it.classname,
+            revision: it.revision != null ? String(it.revision) : null,
+            xdim: +it.xdim || 1,
+            ydim: +it.ydim || 1,
+            bcOfferId: it.bcofferid != null ? +it.bcofferid : -1,
+            wall: !!wallish,
+          };
           // Furnidata IDs are scoped by item family: floor and wall entries can
           // reuse the same numeric ID. Never let the later wall section overwrite
           // a floor item (or vice versa). Keep a legacy map only as a fallback.
@@ -427,6 +274,28 @@
     const id = Number(typeId);
     const rec = wallHint ? (furniWallById.get(id) || furniFloorById.get(id)) : (furniFloorById.get(id) || furniWallById.get(id));
     return rec || furniById.get(id) || null;
+  }
+  function furniMeta(typeIdOrClass, wallHint) {
+    if (typeIdOrClass == null) return null;
+    let rec = null;
+    if (typeof typeIdOrClass === 'number' || /^\d+$/.test(String(typeIdOrClass))) {
+      const id = +typeIdOrClass;
+      rec = wallHint === true
+        ? (furniWallById.get(id) || furniFloorById.get(id) || furniById.get(id))
+        : (furniFloorById.get(id) || furniWallById.get(id) || furniById.get(id));
+    } else {
+      const raw = String(typeIdOrClass).replace(/^f:/, '');
+      const base = furniBaseName(raw);
+      rec = furniByClass.get(raw) || furniByClass.get(base) || null;
+      if (!rec && base) {
+        const low = raw.toLowerCase(), lowBase = base.toLowerCase();
+        for (const r of furniByClass.values()) {
+          const cn = r.classname.toLowerCase();
+          if (cn === low || furniBaseName(cn) === lowBase) { rec = r; break; }
+        }
+      }
+    }
+    return rec ? { ...rec } : null;
   }
   function furniRoot() {
     const he = HE();
@@ -502,19 +371,23 @@
       if (invHit && invHit.typeId != null) o = { id: Number(furniId), typeId: invHit.typeId, from: 'inventory' };
     }
     if (!o) {
+      const st = St();
+      const fc = st && st.floorItems ? st.floorItems().length : 0;
+      const wc = st && st.wallItems ? st.wallItems().length : 0;
       return {
         room: null, pack: null,
-        note: `No room furniture mapping for id ${Number(furniId)} (category ${hint && hint.category != null ? hint.category : 'unknown'}). Tracked floor: ${floor.size}, wall: ${wall.size}. Check whether Objects/ObjectAdd or Items/ItemAdd/ItemUpdate arrived for this room.`,
+        note: `No room furniture mapping for id ${Number(furniId)} (category ${hint && hint.category != null ? hint.category : 'unknown'}). Tracked floor: ${fc}, wall: ${wc}. Check whether Objects/ObjectAdd or Items/ItemAdd/ItemUpdate arrived for this room.`,
       };
     }
     try {
       const key = o.typeId != null ? o.typeId : o.classname;
       const pack = await furniPack(key, o.wall === true);
       if (pack && o.typeId == null && pack.typeId != null) o.typeId = pack.typeId;
-      // Remember for later inspects in this room.
+      // Remember fallback hint for later inspects in this room when not in __habboState.
       if (o.typeId != null && Number.isFinite(o.id)) {
-        const target = o.wall || Number(hint && hint.category) === 20 ? wall : floor;
-        target.set(o.id, { id: o.id, typeId: o.typeId, x: o.x, y: o.y, dir: o.dir, wall: target === wall });
+        const isWall = o.wall || Number(hint && hint.category) === 20;
+        const target = isWall ? roomHints.wall : roomHints.floor;
+        target.set(o.id, { id: o.id, typeId: o.typeId, x: o.x, y: o.y, dir: o.dir, wall: isWall });
       }
       return { room: o, pack, source: o.from || (o.wall ? 'wall packet map' : 'floor packet map'), note: pack ? null : 'typeId/classname ' + key + ' not in furnidata' };
     } catch (e) {
@@ -783,7 +656,8 @@
       if (inv.has(id)) return { source: 'inventory', item: inv.get(id) };
     }
     for (const id of ids) {
-      if (floor.has(id) || wall.has(id)) return { source: 'room', item: floor.get(id) || wall.get(id) };
+      const rf = roomFurni(id);
+      if (rf) return { source: 'room', item: rf };
     }
     // Inventory tile controls can nest their data-bearing child several levels below
     // the clicked window. Walk a bounded subtree and inspect common client properties.
@@ -858,8 +732,11 @@
   }
 
   const api = {
-    roomFurni, floor, wall, inv, pets, clearRoom, backfillRoom, invItem,
-    ensureBases, ensureFurnidata, furniRecord, furniPack, resolveRoomAsset, resolveInvAsset,
+    roomFurni,
+    get floor() { return floorMap(); },
+    get wall() { return wallMap(); },
+    inv, pets, clearRoom, backfillRoom, invItem,
+    ensureBases, ensureFurnidata, furniRecord, furniMeta, furniPack, resolveRoomAsset, resolveInvAsset,
     ensureFigureMeta, figureLibs, petLibs, resolveUnitAssets, petInfo, parseFigure, looksLikeFigure,
     searchPacks, furniIconUrl, furniBaseName, guessWindowAsset, resolveWindowAsset, petRaces: () => petRaces.slice(),
     _feed: onEntry,

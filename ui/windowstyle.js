@@ -32,7 +32,10 @@
     const open = () => once('hab', async () => {
       if (!HAB() || !globalThis.__habboHook) throw new Error('extension loader not found');
       const url = habUrl(); if (!url) throw new Error('client asset address unknown');
-      const res = await fetch(url, { cache: 'force-cache', credentials: 'omit' });
+      const HE = globalThis.__habboHabEdit;
+      if (HE && typeof HE.original === 'function') return HE.original('habbo-window-manager-com', url);
+      const fImpl = (HE && typeof HE.realFetch === 'function') ? HE.realFetch : fetch;
+      const res = await fImpl(url, { cache: 'force-cache', credentials: 'omit' });
       if (!res.ok) throw new Error('asset bundle HTTP ' + res.status);
       return HAB().read(new Uint8Array(await res.arrayBuffer()));
     });
@@ -120,23 +123,28 @@
       return { c, url: c.toDataURL('image/png'), w, h, B: { w, h }, ents: core.map(e => Object.assign({}, e, { r: { x: e.r.x - x0, y: e.r.y - y0, w: e.r.w, h: e.r.h } })) };
     };
 
-    const part = async (name, states, W, H, tint) => {
-      if (!name) return null;
-      try {
-        const sk = await skin(name);
-        const out = []; let last = null;
-        for (const want of states) {
-          const st = stateOf(sk, want) || last; if (!st) return null;
-          let d = await draw(sk, st, W, H, tint);
-          if (d.ents.some(e => /^glow/.test(e.name))) d = trim(d);
-          d.slices = slices(d.ents, d.B);
-          out.push(d); last = st;
-        }
-        return out;
-      } catch (e) { return null; }
+    const part = (name, states, W, H, tint) => {
+      if (!name) return Promise.resolve(null);
+      const key = 'p:' + name + ':' + states.join(',') + ':' + (W || 0) + ':' + (H || 0) + ':' + (tint == null ? '' : tint);
+      return once(key, async () => {
+        try {
+          const sk = await skin(name);
+          const resolved = []; let last = null;
+          for (const want of states) {
+            const st = stateOf(sk, want) || last; if (!st) return null;
+            resolved.push(st); last = st;
+          }
+          return await Promise.all(resolved.map(async st => {
+            let d = await draw(sk, st, W, H, tint);
+            if (d.ents.some(e => /^glow/.test(e.name))) d = trim(d);
+            d.slices = slices(d.ents, d.B);
+            return d;
+          }));
+        } catch (e) { return null; }
+      });
     };
 
-    async function geometry(winName) {
+    const geometry = winName => once('g:' + winName, async () => {
       const d = await xml(winName), root = d.querySelector('layout'), at = (e, k) => Number(e.getAttribute(k));
       const tb = d.querySelector('[name="titlebar"]'), ca = d.querySelector('[name="content_area"]'), cl = d.querySelector('[name="header_button_close"]');
       if (!root || !tb || !ca) throw new Error('window layout missing');
@@ -145,22 +153,26 @@
       if (sh) { const a = at(sh, 'angle') * Math.PI / 180, dist = at(sh, 'distance'); G.shadow = `drop-shadow(${Math.round(Math.cos(a) * dist)}px ${Math.round(Math.sin(a) * dist)}px ${Math.round(at(sh, 'blurX') / 2)}px rgba(0,0,0,${at(sh, 'alpha')}))`; }
       if (cl && tb.tagName === 'container') G.close = { x: at(cl, 'x'), y: at(cl, 'y'), w: at(cl, 'width'), h: at(cl, 'height') };
       return G;
-    }
+    });
 
-    async function titleColor(ts) {
+    const titleColor = ts => once('tc:' + ts, async () => {
       try {
         const css = td.decode(await file('text_styles_css'));
         const m = new RegExp('(?:^|\\n)' + ts + '\\s*\\{([^}]*)\\}').exec(css);
         const c = m && /(?:^|[;\s])color:\s*(#[0-9a-f]{6})\b/i.exec(m[1]);
         return c ? c[1] : '#000000';
       } catch (e) { return '#000000'; }
-    }
+    });
 
     // The close button art is one bitmap with its symbol baked in. For the minimize / pop-out buttons the
     // same bitmap is reused with only the symbol removed (each symbol pixel takes the colour of its row
     // beside it), and Hook's own glyph is drawn on top in the symbol's colour.
     function blank(d) {
-      const W = d.w, H = d.h, g = d.c.getContext('2d'), im = g.getImageData(0, 0, W, H), p = im.data, ins = 2;
+      if (d._blank) return d._blank;
+      const W = d.w, H = d.h;
+      const c = document.createElement('canvas'); c.width = W; c.height = H;
+      const g = c.getContext('2d'); g.drawImage(d.c, 0, 0);
+      const im = g.getImageData(0, 0, W, H), p = im.data, ins = 2;
       const L = i => p[i] * 0.3 + p[i + 1] * 0.59 + p[i + 2] * 0.11, at = (x, y) => (y * W + x) * 4;
       const mask = new Uint8Array(W * H); let n = 0, cr = 0, cg = 0, cb = 0;
       for (let y = ins; y < H - ins; y++) {
@@ -185,7 +197,8 @@
         p[di] = src[si]; p[di + 1] = src[si + 1]; p[di + 2] = src[si + 2]; p[di + 3] = src[si + 3];
       }
       g.putImageData(im, 0, 0);
-      return { url: d.c.toDataURL('image/png'), w: W, h: H, ink: n ? hex6(((cr / n | 0) << 16) | ((cg / n | 0) << 8) | (cb / n | 0)) : '#ffffff' };
+      d._blank = { url: c.toDataURL('image/png'), w: W, h: H, ink: n ? hex6(((cr / n | 0) << 16) | ((cg / n | 0) << 8) | (cb / n | 0)) : '#ffffff' };
+      return d._blank;
     }
 
     // Builds the override CSS for Hook's windows from one client style. Selectors mirror the ones
@@ -233,11 +246,13 @@
     };
 
     // Scrollbars from a style's own scrollbar skin (lift = thumb, track = groove; no arrow buttons).
-    async function scrollCss(sc, bg) {
-      const sk = await skin(sc.skin), PX = 'image-rendering:pixelated;';
+    const scrollParts = sc => once('sc:' + sc.skin, async () => {
+      const sk = await skin(sc.skin);
       const get = async (layout, template) => { const d = await draw(sk, { layout, template }); d.slices = slices(d.ents, d.B); return d; };
-      const [lv, tv, lh, th] = await Promise.all([get(sc.liftV, 'lift_vertical_default'), get(sc.trackV, 'track_vertical_default'), get(sc.liftH, 'lift_horizontal_default'), get(sc.trackH, 'track_horizontal_default')]);
-      const W = lv.w;
+      return Promise.all([get(sc.liftV, 'lift_vertical_default'), get(sc.trackV, 'track_vertical_default'), get(sc.liftH, 'lift_horizontal_default'), get(sc.trackH, 'track_horizontal_default')]);
+    });
+    function scrollCssFrom([lv, tv, lh, th], bg) {
+      const PX = 'image-rendering:pixelated;', W = lv.w;
       return `
   ${P} ::-webkit-scrollbar{width:${W}px;height:${W}px;background:${bg}}
   ${P} ::-webkit-scrollbar-button,${P} ::-webkit-scrollbar-button:vertical:start:decrement,${P} ::-webkit-scrollbar-button:vertical:end:increment,${P} ::-webkit-scrollbar-button:horizontal:start:decrement,${P} ::-webkit-scrollbar-button:horizontal:end:increment{display:none!important;width:0;height:0}
@@ -263,16 +278,20 @@
     const build = (id, variant) => once('b:' + id + (id === 'leaderboard' ? ':' + (LB[variant] ? variant : 'all') : ''), async () => {
       const S0 = SPEC[id]; if (!S0) throw new Error('unknown style');
       if (S0.plain) return { css: plainCss(), native: S0.native };
-      const [fsk, G] = await Promise.all([skin(id === 'leaderboard' ? await lbSkin(variant) : S0.frame), geometry(S0.win)]);
-      const fr = await draw(fsk, stateOf(fsk, 'default'), 0, 0, S0.tint), frS = slices(fr.ents, fr.B);
-      const close = await part(S0.close, ['default', 'hovering', 'pressed']);
-      const btn = await part(S0.button, ['default', 'hovering', 'pressed', 'disabled']);
-      const tab = await part(S0.tab, ['default', 'hovering', 'selected']);
-      const chk = await part(S0.check, ['default', 'selected']);
+      const [fr, G, close, btn, tab, chk, title, scParts] = await Promise.all([
+        (id === 'leaderboard' ? lbSkin(variant).then(skin) : skin(S0.frame)).then(fsk => draw(fsk, stateOf(fsk, 'default'), 0, 0, S0.tint)),
+        geometry(S0.win),
+        part(S0.close, ['default', 'hovering', 'pressed']),
+        part(S0.button, ['default', 'hovering', 'pressed', 'disabled']),
+        part(S0.tab, ['default', 'hovering', 'selected']),
+        part(S0.check, ['default', 'selected']),
+        S0.title ? Promise.resolve(S0.title) : titleColor(S0.ts),
+        S0.scroll ? scrollParts(S0.scroll) : Promise.resolve(null),
+      ]);
+      const frS = slices(fr.ents, fr.B);
       const gone = [['close', close], ['button', btn], ['tab', tab], ['checkbox', chk]].filter(x => !x[1]).map(x => x[0]);
       if (gone.length) throw new Error('this client has no ' + gone.join(', ') + ' art for ' + S0.label);
       const btS = btn[0].slices, tbS = tab[0].slices;
-      const title = S0.title || await titleColor(S0.ts);
       const mn = close.map(blank);
       const bb = Math.min(G.H - G.cy - G.ch, G.tx);
       let br = G.W - G.tx - G.tw, bl = G.tx, hdM = '';
@@ -313,7 +332,7 @@
       ].join('\n') + '\n';
       if (S0.titleShadow) extra += `${P} .hd .t{text-shadow:${S0.titleShadow}}\n`;
       if (S0.dark) extra += darkCss(content);
-      if (S0.scroll) extra += await scrollCss(S0.scroll, content);
+      if (scParts) extra += scrollCssFrom(scParts, content);
       return { css: css + extra, native: S0.tint ? hex6(S0.tint) : null, content };
     });
 
@@ -326,6 +345,7 @@
     styles: Object.freeze([['default', 'Default'], ...Object.entries(SPEC).map(([id, s]) => [id, s.label])]),
     has: id => id === 'default' || Object.prototype.hasOwnProperty.call(SPEC, id),
     ready,
+    warm: () => (ready() ? eng.open().catch(() => null) : Promise.resolve(null)),
     build: (id, variant) => eng.build(id, variant),
     leaderboardVariants: Object.freeze(['all', 'ach', 'uncommon', 'rare', 'epic', 'mythical', 'legendary', 'unique']),
   });

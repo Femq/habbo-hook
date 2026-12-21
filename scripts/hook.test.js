@@ -53,4 +53,5 @@ api.log('hello', 1 + 1);
     assert.strictEqual(hm.version, dec.container.version, rel + ' version matches');
   }
   console.log('hook round-trip: all ok');
+  require('./state.test.js').runTests();
 })().catch(e => { console.error('FAIL', e.message); process.exit(1); });

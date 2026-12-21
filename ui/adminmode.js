@@ -111,7 +111,7 @@
     if (n && NAMES.has(n)) feed(n, e.data);
   }
   safe(() => HK().subscribe && HK().subscribe(onEntry));
-  safe(() => G.__habboState && G.__habboState.subscribe && G.__habboState.subscribe((ev) => { if (ev === 'room') { resetViewState(); if (on) tick(); } }));
+  safe(() => G.__habboState && G.__habboState.on && G.__habboState.on((ev) => { if (ev === 'room') { resetViewState(); if (on) tick(); } }));
   function backfill() {
     const St = G.__habboState; if (!St || !St.snapshot) return;
     try { for (const row of St.snapshot([...NAMES])) feed(row.name, row.data); } catch {}
