@@ -379,18 +379,27 @@
         const rc = firstMatch(seg, new RegExp(String.raw`,(${ID})=${ESC(m[6])}\.(${ID})\(`));
         if (!rc) return null;
         const R = rc[2], V = rc[1];
-        const enc = firstMatch(seg, new RegExp(String.raw`:(${ID})\.encode\(${ESC(V)}\)\}finally\{${ESC(V)}\.dispose\(\)\}`));
-        if (!enc) return null;
-        const ENC = enc[1];
         const cs = src.lastIndexOf('=class', m.index);
         if (cs < 0) return null;
         const body = src.slice(cs, m.index);
         if (!/get activeRoomId\(\)\{/.test(body) || !body.includes('_activeRoomActiveCanvas')) return null;
+        const enc = firstMatch(seg, new RegExp(String.raw`:(${ID})\.encode\(${ESC(V)}\)\}finally\{${ESC(V)}\.dispose\(\)\}`));
+        let ENC = enc && enc[1];
+        if (!ENC) {
+          // build 147+: encoding moved to a static helper on the same class
+          const hlp = firstMatch(seg, new RegExp(String.raw`=${ID}\.(${ID})\(${ESC(V)}[^)]*\)\}finally\{${ESC(V)}\.dispose\(\)\}`));
+          if (hlp) {
+            const hm = firstMatch(body, new RegExp(String.raw`static ${ESC(hlp[1])}\([^)]*\)\{`));
+            const he = hm && firstMatch(body, new RegExp(String.raw`(?<![\w$])(${ID})\.encode\(`), hm.index, hm.index + 2000);
+            if (he) ENC = he[1];
+          }
+        }
+        if (!ENC) return null;
         const ctor = firstMatch(src, new RegExp(String.raw`constructor\((${ID}),(${ID})=0\)\{super\(\1,\2\)\}`), cs, m.index);
         if (!ctor) return null;
-        const rm = firstMatch(src, new RegExp(String.raw`(?<=[;}])${ESC(R)}\((${ID})=0,(${ID})=!1,(${ID})\)\{`));
+        const rm = firstMatch(src, new RegExp(String.raw`(?<=[;}])${ESC(R)}\((${ID})=0,(${ID})=!1,(${ID})(?:,${ID}=!1)?\)\{`));
         if (!rm) return null;
-        const dr = firstMatch(src, new RegExp(String.raw`(${ID})\.draw\(this\.scene,(${ID}),[^()]*\)(?=,\1\})`), rm.index, rm.index + 6000);
+        const dr = firstMatch(src, new RegExp(String.raw`(${ID})\.draw\(this\.scene,(${ID}),[^()]*\)(?=[,}])`), rm.index, rm.index + 6000);
         if (!dr) return null;
         const og = firstMatch(src, new RegExp(String.raw`${ESC(dr[2])}=[^;]*?:new ${ID}\(1,0,0,1,-(${ID})\.x,-\1\.y\)`), rm.index, dr.index);
         if (!og) return null;

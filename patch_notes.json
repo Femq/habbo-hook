@@ -1,4 +1,8 @@
 {
+    "1.5.4.1":  [
+                    "Habbo client build 147 support: updated built-in packet header table for 147_classic-js-0922c19fdb53 (1289/1289 headers matched, keeping builds 145 and 147).",
+                    "Room screenshot (room-render) fix: updated the patcher anchor for Habbo build 147's static encoder helper and render method signature."
+                ],
     "1.5.0":  [
                   "Added a Patch Notes window showing the changes for the current version.",
                   "Formatting XML or JSON no longer triggers an unsaved-changes prompt by itself.",

@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Hook Packet Tools",
-  "version": "1.5.4",
+  "version": "1.5.4.1",
   "description": "Packet logger, composer, Plugin Studio & Store, and sprite/.hab tools for the Habbo HTML5 client. Runs locally, collects no data.",
   "minimum_chrome_version": "111",
   "icons": {
@@ -51,8 +51,8 @@
         "core/hook.js",
         "core/notify.js",
         "core/launch.js",
-        "data/names140.js",
         "data/names145.js",
+        "data/names147.js",
         "data/shapes.js",
         "data/namesauto.js",
         "core/adapt.js",

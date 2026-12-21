@@ -86,11 +86,17 @@ function writeWallItem(w, it, intId) {
     .i(it.ownerId != null ? it.ownerId : 1);
 }
 
-// Load build-140 names + summaries + state in Node
-require(path.join(__dirname, '..', 'data', 'names140.js'));
-globalThis.__HABBO_NAMES = globalThis.__HABBO_NAMES_BY_BUILD['140_classic-js-017c98ab5911'];
-globalThis.__habboDecode = require(path.join(__dirname, '..', 'data', 'decode.js'));
-globalThis.__habboSummary = require(path.join(__dirname, '..', 'data', 'summaries.js'));
+// Load latest bundled names + summaries + state in Node
+const fs = require('fs');
+const dataDir = path.join(__dirname, '..', 'data');
+const latestNames = fs.readdirSync(dataDir)
+  .filter(f => /^names\d+\.js$/.test(f))
+  .sort((a, b) => Number(a.match(/\d+/)[0]) - Number(b.match(/\d+/)[0]))
+  .pop();
+if (!latestNames) throw new Error('No data/names<N>.js file found');
+require(path.join(dataDir, latestNames));
+globalThis.__habboDecode = require(path.join(dataDir, 'decode.js'));
+globalThis.__habboSummary = require(path.join(dataDir, 'summaries.js'));
 const state = require(path.join(__dirname, '..', 'core', 'state.js'));
 
 const headerOf = (dir, name) => {
