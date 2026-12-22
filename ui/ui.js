@@ -3440,7 +3440,6 @@ button.prom{font-weight:700;outline:2px solid var(--acc);outline-offset:-2px}but
       grp.appendChild(cnt);
       frag.appendChild(grp);
       for (const p of list) {
-        habS.items.push({ b: p.id, n: '', pack: true, url: p.url });
         frag.appendChild(habPackHitEl(p));
       }
       box.appendChild(frag);
@@ -3491,17 +3490,19 @@ button.prom{font-weight:700;outline:2px solid var(--acc);outline-offset:-2px}but
   }
   function markSel() {
     let el = null;
-    for (const r of $('hFiles').querySelectorAll('.fi')) { const on = r.dataset.b === habS.bundle && r.dataset.n === habS.file; r.classList.toggle('sel', on); if (on && !el) el = r; }
+    for (const r of $('hFiles').querySelectorAll('.fi:not(.pkhit)')) { const on = r.dataset.b === habS.bundle && r.dataset.n === habS.file; r.classList.toggle('sel', on); if (on && !el) el = r; }
     if (el) el.scrollIntoView({ block: 'nearest' });
     return el;
   }
-  const curIdx = () => habS.items.findIndex(x => x.b === habS.bundle && x.n === habS.file);
+  const navItems = () => habS.items.filter(x => !x.pack);
+  const curIdx = (items = navItems()) => items.findIndex(x => x.b === habS.bundle && x.n === habS.file);
   let habNavTok = 0;
   async function habGo(i, keepFocus) {
-    if (!habS.items.length) return; i = Math.max(0, Math.min(habS.items.length - 1, i));
-    const it = habS.items[i], tok = ++habNavTok;
-    if (it.pack) await habOpenPack(it.b, it.url);
-    else await habOpenFile(it.b, it.n, it.line);
+    const items = navItems();
+    if (!items.length) return;
+    i = Math.max(0, Math.min(items.length - 1, i));
+    const it = items[i], tok = ++habNavTok;
+    await habOpenFile(it.b, it.n, it.line);
     if (keepFocus && tok === habNavTok) $('hFiles').focus({ preventScroll: true });
   }
   async function habOpenFile(b, n, line, needle) {
@@ -3524,12 +3525,24 @@ button.prom{font-weight:700;outline:2px solid var(--acc);outline-offset:-2px}but
     return true;
   }
   $('hFiles').addEventListener('keydown', e => {
-    const page = Math.max(1, Math.floor($('hFiles').clientHeight / 18) - 1), i = curIdx();
-    const to = { ArrowDown: i + 1, ArrowUp: i < 0 ? 0 : i - 1, PageDown: i + page, PageUp: i - page, Home: 0, End: habS.items.length - 1 }[e.key];
+    const items = navItems(), len = items.length;
+    if (!len) return;
+    const page = Math.max(1, Math.floor($('hFiles').clientHeight / 18) - 1), i = curIdx(items);
+    const to = {
+      ArrowDown: i < 0 ? 0 : (i + 1) % len,
+      ArrowUp: i < 0 ? len - 1 : (i - 1 + len) % len,
+      PageDown: i + page,
+      PageUp: i - page,
+      Home: 0,
+      End: len - 1,
+    }[e.key];
     if (to == null) { if (e.key === 'Enter' && i >= 0) { e.preventDefault(); const t = habS.ce || habS.ed; if (habS.ce) habS.ce.root.querySelector('textarea').focus(); } return; }
     e.preventDefault(); habGo(to, true);
   });
-  $('hQ').addEventListener('keydown', e => { if ((e.key === 'ArrowDown' || e.key === 'Enter') && habS.items.length) { e.preventDefault(); $('hFiles').focus({ preventScroll: true }); habGo(Math.max(0, curIdx()), true); } });
+  $('hQ').addEventListener('keydown', e => {
+    const items = navItems();
+    if ((e.key === 'ArrowDown' || e.key === 'Enter') && items.length) { e.preventDefault(); $('hFiles').focus({ preventScroll: true }); habGo(Math.max(0, curIdx(items)), true); }
+  });
   const IE = globalThis.__habboImgEdit, CE = globalThis.__habboCodeEdit;
   const SP = globalThis.__habboSpritePreview, PP = globalThis.__habboPetPreview, IP = globalThis.__habboItemPreview;
   async function getPackPreview(hab) {
