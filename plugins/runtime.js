@@ -1861,13 +1861,21 @@
 .plw .plpill{display:flex;flex-direction:column;align-items:center;min-width:58px;padding:2px 8px;border:1px solid #173f55;border-radius:6px;background:#2f7597;color:#fff;line-height:1.15}
 .plw .plpill i{font-style:normal;font-size:9px;color:#d4e6f0}.plw .plpill b{font-size:12px}
 .plw .plsearch{width:110px;min-width:60px;height:20px;margin:0 4px 3px 0;align-self:center;flex:0 1 110px}
+.plw .plsort{height:20px;line-height:16px;padding:0 4px;margin:0 4px 3px 0;align-self:center;flex:none;font-size:11px;cursor:pointer}
 .plw .pllist.plmd-on{padding:0;overflow:hidden;display:flex;flex-direction:column}
 .plw .plmd{display:flex;flex:1;min-height:0;gap:6px;padding:6px}
 .plw .plmd-empty{flex-direction:column;align-items:center;justify-content:center;gap:6px}
-.plw .plside{flex:0 0 185px;min-width:120px;overflow:auto;padding:4px;border:1px solid #b9b9b0;border-radius:6px;background:#c9c9c9;display:flex;flex-direction:column;gap:4px}
-.plw .plc{display:flex;align-items:center;gap:6px;padding:4px 6px;border:1px solid #bdb8aa;border-radius:6px;background:#f4efe3;cursor:pointer;min-width:0;flex:none}
+.plw .plside{flex:0 0 196px;min-width:120px;overflow:auto;padding:4px;border:1px solid #b9b9b0;border-radius:6px;background:#c9c9c9;display:flex;flex-direction:column;gap:4px}
+.plw .plc{position:relative;display:flex;align-items:center;gap:5px;padding:4px 6px;border:1px solid #bdb8aa;border-radius:6px;background:#f4efe3;cursor:pointer;min-width:0;flex:none}
 .plw .plc:hover{background:#faf6ec}
 .plw .plc.sel{background:#efd18b;border-color:#a88438}
+.plw .plc-grip{flex:none;display:inline-flex;align-items:center;justify-content:center;width:10px;align-self:stretch;margin:-2px -1px -2px -3px;color:#8c8577;font-size:11px;line-height:1;letter-spacing:-2px;cursor:grab;opacity:.55;user-select:none}
+.plw .plc:hover .plc-grip,.plw .plc.sel .plc-grip{opacity:1;color:#5f5a4e}
+.plw .plc.dragging-row{opacity:.45;cursor:grabbing}
+.plw .plc.dragging-row .plc-grip{cursor:grabbing}
+.plw .plc.drop-before::before,.plw .plc.drop-after::after{content:'';position:absolute;left:2px;right:2px;height:2px;background:#276484;border-radius:2px;pointer-events:none;z-index:1}
+.plw .plc.drop-before::before{top:-3px}
+.plw .plc.drop-after::after{bottom:-3px}
 .plw .plc.off .plc-i{opacity:.55}
 .plw .plc-i,.pld-i{flex:none;display:flex}.plw .plc-i svg,.plw .pld-i svg{display:block}
 .plw .plc-t{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
@@ -1914,6 +1922,10 @@
 .plw[data-win-style="dark"] .plc{background:#2a2e35;border-color:#3f454e}
 .plw[data-win-style="dark"] .plc:hover{background:#32373f}
 .plw[data-win-style="dark"] .plc.sel{background:#4a4430;border-color:#c9a24a}
+.plw[data-win-style="dark"] .plc-grip{color:#7d828c}
+.plw[data-win-style="dark"] .plc:hover .plc-grip,.plw[data-win-style="dark"] .plc.sel .plc-grip{color:#c9c4b8}
+.plw[data-win-style="dark"] .plc.drop-before::before,.plw[data-win-style="dark"] .plc.drop-after::after{background:#e0b553}
+.plw[data-win-style="dark"] .plsort,.plw[data-win-style="dark"] .plsort option{background:#1f2227;color:#ece9df;border-color:#000}
 .plw[data-win-style="dark"] .plc-name{color:#ece9df}.plw[data-win-style="dark"] .plc-v{color:#a9a59b}
 .plw[data-win-style="dark"] .pldetail{background:#23211d;border-color:#3f3a30}
 .plw[data-win-style="dark"] .pld-h,.plw[data-win-style="dark"] .pld-a{background:#2a2e35;border-color:#43403a}
@@ -1970,7 +1982,7 @@
     win = h.makeWindow({ title: 'Plugins', key: 'plugins', width: 640, height: 460, minWidth: 420, minHeight: 260, cls: 'plw', popOut: false });
     win.el.id = 'plwin';
     win.body.innerHTML = `<div class="plban"><span class="plbico plic" style="--s:48px" data-hab="habbo-window-manager-com/icons_toolbar_inventory_normal">${BANNER_ICON}</span><div class="plbtxt"><b>Plugins</b><span>Installed tools &amp; add-ons</span></div><span class="sp"></span><span class="plpill"><i>Installed</i><b id="plNInst">0</b></span><span class="plpill"><i>Enabled</i><b id="plNAct">0</b></span></div>
-      <div class="pltabs"><span class="pltab sel" data-tab="installed">Installed</span><span class="pltab" data-tab="store">Store<b class="plupd" hidden></b></span><span class="sp"></span><input type="search" id="plSearch" class="plsearch" placeholder="Search"><button type="button" id="plImport" class="go" title="Choose a .js, .habplugin or .hook file, or drop one on this window">+ Import</button><input type="file" id="plFile" accept=".js,.habplugin,.hook,text/javascript" hidden></div>
+      <div class="pltabs"><span class="pltab sel" data-tab="installed">Installed</span><span class="pltab" data-tab="store">Store<b class="plupd" hidden></b></span><span class="sp"></span><select id="plSort" class="plsort" title="Sort installed plugins" aria-label="Sort installed plugins"><option value="custom">Custom</option><option value="az">A - Z</option><option value="za">Z - A</option></select><input type="search" id="plSearch" class="plsearch" placeholder="Search"><button type="button" id="plImport" class="go" title="Choose a .js, .habplugin or .hook file, or drop one on this window">+ Import</button><input type="file" id="plFile" accept=".js,.habplugin,.hook,text/javascript" hidden></div>
       <div class="plmsg" id="plMsg" hidden></div>
       <div class="pllist" id="plList"><div class="pldrop">Drop to install the plugin</div><div id="plRows"></div></div>
       <div class="plbar plsend" id="plSend"><span class="st"></span><span class="sp"></span><details><summary title="Rate limits for plugin sending">Limits</summary><label>Per plugin/s <input type="number" min="1" max="50" data-l="perPlugin"></label><label>Burst <input type="number" min="1" max="50" data-l="burst"></label><label>All plugins/s <input type="number" min="1" max="50" data-l="global"></label><label>Min gap ms <input type="number" min="0" max="2000" data-l="floorMs"></label></details><button type="button" class="danger" data-a="stop" title="Stop all plugin sending (:hookstop)">Stop all</button><button type="button" data-a="resume" hidden>Resume</button></div>`;
@@ -1978,6 +1990,8 @@
     renderMsg();
     const $ = sel => win.body.querySelector(sel);
     $('#plImport').onclick = () => $('#plFile').click();
+    $('#plSort').value = plSort;
+    $('#plSort').onchange = ev => { const v = ev.target.value; if (!VALID_SORTS.has(v)) return; plSort = v; savePlSort(); render(); };
     $('#plSearch').oninput = ev => { plQuery = ev.target.value; render(); };
     $('#plSend').addEventListener('click', ev => { const b = ev.target.closest('button[data-a]'); if (!b) return; if (b.dataset.a === 'stop') { abortAll('stopped by you', true); hostNotice('warn', 'Plugins', 'Sending stopped (Resume on the Stop chip)', 'stop:' + Date.now()); } else resume(); render(); });
     $('#plSend').addEventListener('change', ev => { const i = ev.target.closest('input[data-l]'); if (i) setLimits({ [i.dataset.l]: i.value }); });
@@ -2007,6 +2021,72 @@
       else if (act === 'retry') { await setEnabled(id, true); const r = reg.get(id); if (r && !isBackground(r)) open(id); }
       render();
     });
+    let dragPluginId = null, dropTarget = null;
+    const clearDrop = () => {
+      if (dropTarget && dropTarget.el) dropTarget.el.classList.remove('drop-before', 'drop-after');
+      dropTarget = null;
+    };
+    const clearDrag = () => {
+      clearDrop();
+      dragPluginId = null;
+      for (const el of $('#plRows').querySelectorAll('.plc.dragging-row')) el.classList.remove('dragging-row');
+    };
+    $('#plRows').addEventListener('dragstart', ev => {
+      const card = ev.target && ev.target.closest ? ev.target.closest('.plc[data-id]') : null;
+      if (!card) return;
+      if (ev.target && ev.target.closest && ev.target.closest('button, input, select, textarea, a, label')) { ev.preventDefault(); return; }
+      dragPluginId = card.dataset.id;
+      if (ev.dataTransfer) {
+        ev.dataTransfer.effectAllowed = 'move';
+        try { ev.dataTransfer.setData('text/plain', dragPluginId); } catch {}
+      }
+      requestAnimationFrame(() => { if (dragPluginId === card.dataset.id && card.isConnected) card.classList.add('dragging-row'); });
+    });
+    $('#plRows').addEventListener('dragover', ev => {
+      if (!dragPluginId) return;
+      const card = ev.target && ev.target.closest ? ev.target.closest('.plc[data-id]') : null;
+      if (!card) {
+        if (ev.target && ev.target.closest && ev.target.closest('.plside')) {
+          ev.preventDefault();
+          if (ev.dataTransfer) ev.dataTransfer.dropEffect = 'move';
+        }
+        return;
+      }
+      ev.preventDefault();
+      if (ev.dataTransfer) ev.dataTransfer.dropEffect = 'move';
+      if (card.dataset.id === dragPluginId) { clearDrop(); return; }
+      const rect = card.getBoundingClientRect();
+      const after = ev.clientY >= rect.top + rect.height / 2;
+      if (!dropTarget || dropTarget.el !== card || dropTarget.after !== after) {
+        clearDrop();
+        card.classList.add(after ? 'drop-after' : 'drop-before');
+        dropTarget = { el: card, id: card.dataset.id, after };
+      }
+    });
+    $('#plRows').addEventListener('dragleave', ev => {
+      if (!dragPluginId) return;
+      const side = ev.target && ev.target.classList && ev.target.classList.contains('plside') ? ev.target : null;
+      if (side && (!ev.relatedTarget || !side.contains(ev.relatedTarget))) clearDrop();
+    });
+    $('#plRows').addEventListener('drop', ev => {
+      if (!dragPluginId) return;
+      ev.preventDefault();
+      ev.stopPropagation();
+      let targetId = dropTarget ? dropTarget.id : null;
+      let after = dropTarget ? dropTarget.after : false;
+      if (!targetId) {
+        const card = ev.target && ev.target.closest ? ev.target.closest('.plc[data-id]') : null;
+        if (card && card.dataset.id !== dragPluginId) {
+          targetId = card.dataset.id;
+          const rect = card.getBoundingClientRect();
+          after = ev.clientY >= rect.top + rect.height / 2;
+        }
+      }
+      const fromId = dragPluginId;
+      clearDrag();
+      if (targetId && targetId !== fromId) reorderPlugin(fromId, targetId, after);
+    });
+    $('#plRows').addEventListener('dragend', () => { clearDrag(); });
     $('#plRows').addEventListener('change', async ev => {
       const g = ev.target.closest('input[data-act=send]');
       if (g) { const id = g.closest('[data-id]').dataset.id; if (g.checked) { g.checked = false; const r = reg.get(id); if (r && await ensureGrant(r)) g.checked = true; } else { grants[id] = { ...(grants[id] || {}), send: false }; await saveGrants(); const r = reg.get(id); if (r && r.ctx) for (const j of [...r.ctx.jobs]) j.abort('send permission removed'); } render(); return; }
@@ -2174,6 +2254,52 @@
 
   // ---------- Installed: Habbicons-style master / detail ----------
   let selId = null, plQuery = '';
+  const SORT_KEY = 'habboHook.pluginSort', ORDER_KEY = 'habboHook.pluginOrder';
+  const VALID_SORTS = new Set(['custom', 'az', 'za']);
+  let plSort = (() => { try { const v = JSON.parse(localStorage.getItem(SORT_KEY) || 'null'); return VALID_SORTS.has(v) ? v : 'custom'; } catch { return 'custom'; } })();
+  let plOrder = (() => { try { const v = JSON.parse(localStorage.getItem(ORDER_KEY) || '[]'); return Array.isArray(v) ? v.filter(x => typeof x === 'string' && x) : []; } catch { return []; } })();
+  const savePlSort = () => { try { localStorage.setItem(SORT_KEY, JSON.stringify(plSort)); } catch {} };
+  const savePlOrder = () => { try { localStorage.setItem(ORDER_KEY, JSON.stringify(plOrder)); } catch {} };
+  const cmpNameAsc = (a, b) => a.meta.name.localeCompare(b.meta.name, undefined, { sensitivity: 'base' }) || a.id.localeCompare(b.id);
+  const cmpNameDesc = (a, b) => b.meta.name.localeCompare(a.meta.name, undefined, { sensitivity: 'base' }) || b.id.localeCompare(a.id);
+  const cmpDefault = (a, b) => (b.builtin - a.builtin) || cmpNameAsc(a, b);
+  function syncPlOrder(all) {
+    const byId = new Map(all.map(r => [r.id, r]));
+    const seen = new Set(), next = [];
+    for (const id of plOrder) {
+      if (byId.has(id) && !seen.has(id)) { seen.add(id); next.push(id); }
+    }
+    const rest = all.filter(r => !seen.has(r.id)).sort(cmpDefault);
+    for (const r of rest) next.push(r.id);
+    if (ready.done && (next.length !== plOrder.length || next.some((id, i) => plOrder[i] !== id))) {
+      plOrder = next;
+      savePlOrder();
+    }
+    return next.map(id => byId.get(id)).filter(Boolean);
+  }
+  function sortPlugins(all) {
+    if (plSort === 'az') return all.slice().sort(cmpNameAsc);
+    if (plSort === 'za') return all.slice().sort(cmpNameDesc);
+    return syncPlOrder(all);
+  }
+  function reorderPlugin(fromId, toId, after) {
+    const all = [...reg.values()].filter(r => !r.preview);
+    const order = sortPlugins(all).map(r => r.id);
+    const fromIdx = order.indexOf(fromId);
+    if (fromIdx < 0) return;
+    order.splice(fromIdx, 1);
+    const toIdx = order.indexOf(toId);
+    if (toIdx < 0) return;
+    order.splice(after ? toIdx + 1 : toIdx, 0, fromId);
+    plOrder = order;
+    savePlOrder();
+    if (plSort !== 'custom') { plSort = 'custom'; savePlSort(); }
+    const side = win && win.body.querySelector('.plside');
+    const scrollTop = side ? side.scrollTop : 0;
+    render();
+    const nextSide = win && win.body.querySelector('.plside');
+    if (nextSide) nextSide.scrollTop = scrollTop;
+  }
   const plSvg = (inner, fill) => '<svg viewBox="0 0 16 16" width="28" height="28" shape-rendering="crispEdges" aria-hidden="true">' + inner.replace(/F/g, fill) + '</svg>';
   const PL_ICONS = {
     tools: '<path d="M10 1h3l2 2v3l-2-1-2 2 5 5-2 2-5-5-2 2 1 2H5L3 11V8l4-4-1-2z" fill="F"/><path d="M2 14l3-3 1 1-3 3z" fill="F"/>',
@@ -2206,13 +2332,14 @@
     try { const S = globalThis.__habboStore, reg = S && S.state && S.state.reg; const e = reg && reg.plugins.find(p => p.id === r.id); return e && e.icon || null; } catch { return null; }
   }
   function installedHtml() {
-    const all = [...reg.values()].filter(r => !r.preview).sort((a, b) => (b.builtin - a.builtin) || a.meta.name.localeCompare(b.meta.name));
+    const all = sortPlugins([...reg.values()].filter(r => !r.preview));
     const q = plQuery.trim().toLowerCase();
     const recs = q ? all.filter(r => (r.meta.name + ' ' + r.id + ' ' + (r.meta.author || '') + ' ' + (r.meta.description || '')).toLowerCase().includes(q)) : all;
     if (!all.length) return '<div class="plmd plmd-empty"><div class="plempty">No plugins installed.</div><button type="button" data-act="gostore" class="go">Store</button></div>';
     if (!recs.some(r => r.id === selId)) selId = (recs[0] || all[0]).id;
     const fmt = t => { const h = host(); return h ? h.fmtTime(t) : new Date(t).toLocaleTimeString(); };
-    const cards = recs.map(r => '<div class="plc' + (r.id === selId ? ' sel' : '') + (r.enabled ? '' : ' off') + '" data-id="' + esc(r.id) + '" data-sel="' + esc(r.id) + '" title="' + esc(r.meta.name) + '">' +
+    const cards = recs.map(r => '<div class="plc' + (r.id === selId ? ' sel' : '') + (r.enabled ? '' : ' off') + '" draggable="true" data-id="' + esc(r.id) + '" data-sel="' + esc(r.id) + '" title="' + esc(r.meta.name) + '">' +
+      '<span class="plc-grip" title="Drag to reorder" aria-hidden="true">&#8942;&#8942;</span>' +
       '<span class="plc-i">' + iconHtml({ id: r.id, name: r.meta.name, icon: iconOf(r), size: 40 }) + '</span><span class="plc-t"><span class="plc-n"><span class="plc-name">' + esc(r.meta.name) + '</span><span class="plc-v">v' + esc(r.meta.version) + '</span></span>' +
       (st => '<span class="pltag ' + st[1] + '"><i></i>' + st[0] + '</span>')(r.status === 'error' && r.enabled ? ['Error', 'err'] : !r.enabled ? ['Off', 'off'] : r.status === 'running' ? ['Running', 'run'] : ['Enabled', 'idle']) + '</span></div>').join('') || '<div class="plempty">No matches.</div>';
     const r = reg.get(selId);
@@ -2265,6 +2392,7 @@
     if (ni) ni.textContent = String(allRecs.length);
     if (na) na.textContent = String(allRecs.filter(r => r.enabled).length);
     const qs = win.body.querySelector('#plSearch'); if (qs) qs.hidden = tab === 'store';
+    const so = win.body.querySelector('#plSort'); if (so) { so.hidden = tab === 'store'; if (so.value !== plSort) so.value = plSort; }
     try { win.el.dataset.winStyle = (JSON.parse(localStorage.getItem('habboHook.settings') || '{}') || {}).windowStyle || 'default'; } catch { win.el.dataset.winStyle = 'default'; }
     const listEl = win.body.querySelector('#plList'); if (listEl) listEl.classList.toggle('plmd-on', tab !== 'store');
     if (tab === 'store') { if (storeView) storeView(rows); else rows.innerHTML = '<div class="plempty">Store unavailable.</div>'; fillIcons(rows); return; }
