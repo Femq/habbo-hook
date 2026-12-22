@@ -306,7 +306,7 @@ pre{margin:2px 0 6px;padding:5px;background:var(--bg);border:1px solid var(--lin
 .hab .pks-bar{flex:none;display:flex;gap:6px;align-items:center;padding:8px;border-bottom:1px solid var(--line2);background:var(--bg2)}
 .hab .pks-bar input[type=search]{flex:1;min-width:0;height:26px}
 .hab .pks-grid{flex:1;overflow:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:8px;padding:8px;align-content:start}
-.hab .pks-card{border:1px solid var(--line2);background:var(--bg3);padding:8px 6px 6px;cursor:pointer;text-align:center;min-width:0;border-radius:2px}
+.hab .pks-card{border:1px solid var(--line2);background:var(--bg3);padding:8px 6px 6px;cursor:pointer;text-align:center;min-width:0;border-radius:2px;content-visibility:auto;contain-intrinsic-size:auto 96px}
 .hab .pks-card:hover{background:var(--hov);border-color:var(--line)}
 .hab .pks-card:focus{outline:2px solid var(--acc);outline-offset:1px}
 .hab .pks-ico{width:48px;height:48px;object-fit:contain;image-rendering:pixelated;display:block;margin:0 auto 6px;background:repeating-conic-gradient(#ececec 0 25%,#fff 0 50%) 0 0/8px 8px;border:1px solid var(--line2)}
@@ -314,7 +314,7 @@ pre{margin:2px 0 6px;padding:5px;background:var(--bg);border:1px solid var(--lin
 .hab .pks-nm{font-size:11px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .hab .pks-sub{font-size:10px;color:var(--mut);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-top:2px}
 .hab .pks-empty{padding:18px 12px;color:var(--mut);text-align:center}
-.hab .pkhit{display:flex;align-items:center;gap:6px;padding:3px 8px}
+.hab .pkhit{display:flex;align-items:center;gap:6px;padding:3px 8px;content-visibility:auto;contain-intrinsic-size:auto 38px}
 .hab .pkhit .pks-ico,.hab .pkhit .pks-ph{width:32px;height:32px;margin:0;flex:none;font-size:9px}
 .hab .pkhit .pkhit-t{font-weight:700;overflow:hidden;text-overflow:ellipsis}
 .hab .pkhit .legend{flex:none}
@@ -3307,6 +3307,21 @@ button.prom{font-weight:700;outline:2px solid var(--acc);outline-offset:-2px}but
     const close = $('hPackClose');
     if (close) close.onclick = () => { habBox().classList.remove('searching'); habS.mode = 'files'; habS.items = []; habMeta(habS.bundle ? (HE.displayName ? HE.displayName(habS.bundle) : habS.bundle) : 'No pack open', habS.hab ? 'Select a file' : 'Open a pack or search again'); $('hFiles').innerHTML = habS.hab ? '' : '<div class="empty">Pick a pack.</div>'; if (habS.hab) habList(); };
   }
+  function habPackIconEls(p, kind) {
+    const ph = document.createElement('div');
+    ph.className = 'pks-ph';
+    ph.textContent = (p.icon ? (p.name || '?') : (kind || '?')).slice(0, 2);
+    if (!p.icon) return [ph];
+    ph.style.display = 'none';
+    const img = document.createElement('img');
+    img.className = 'pks-ico';
+    img.loading = 'lazy';
+    img.decoding = 'async';
+    img.alt = '';
+    img.src = p.icon;
+    img.onerror = () => { img.style.display = 'none'; ph.style.display = 'flex'; };
+    return [img, ph];
+  }
   function habRenderPackResults(list, q) {
     const grid = $('hPackResults'); if (!grid) return;
     habS.items = list.map(p => ({ b: p.id, n: '', pack: true, url: p.url }));
@@ -3315,20 +3330,31 @@ button.prom{font-weight:700;outline:2px solid var(--acc);outline-offset:-2px}but
       grid.innerHTML = `<div class="pks-empty">No packs matched. Try a furni name, classname, or typeId.</div>`;
       return;
     }
-    let h = '';
+    const frag = document.createDocumentFragment();
     for (const p of list) {
       const kind = packKindLabel(p.kind === 'gordon' && p.race ? 'pet' : p.kind);
       const title = p.furniName || p.name;
       const sub = p.kind === 'furni'
         ? `${p.name}${p.typeId != null ? ' · #' + p.typeId : ''}`
         : `${kind}${p.revision ? ' · r' + p.revision : ''}`;
-      const ico = p.icon
-        ? `<img class="pks-ico" loading="lazy" decoding="async" alt="" src="${esc(p.icon)}" onerror="this.style.display='none';this.nextElementSibling&&(this.nextElementSibling.style.display='flex')">`
-          + `<div class="pks-ph" style="display:none">${esc((p.name || '?').slice(0, 2))}</div>`
-        : `<div class="pks-ph">${esc((kind || '?').slice(0, 2))}</div>`;
-      h += `<button type="button" class="pks-card" data-pack="${esc(p.id)}" data-url="${esc(p.url || '')}" title="${esc(p.url || p.id)}">${ico}<div class="pks-nm">${esc(title)}</div><div class="pks-sub">${esc(sub)}</div></button>`;
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'pks-card';
+      btn.dataset.pack = p.id;
+      btn.dataset.url = p.url || '';
+      btn.title = p.url || p.id;
+      for (const el of habPackIconEls(p, kind)) btn.appendChild(el);
+      const nm = document.createElement('div');
+      nm.className = 'pks-nm';
+      nm.textContent = title;
+      const sb = document.createElement('div');
+      sb.className = 'pks-sub';
+      sb.textContent = sub;
+      btn.appendChild(nm);
+      btn.appendChild(sb);
+      frag.appendChild(btn);
     }
-    grid.innerHTML = h;
+    grid.replaceChildren(frag);
   }
   let habPackSearchT = 0, habPackSearchTok = 0;
   async function habRunPackSearch(q) {
@@ -3343,7 +3369,7 @@ button.prom{font-weight:700;outline:2px solid var(--acc);outline-offset:-2px}but
     const tok = ++habPackSearchTok;
     grid.innerHTML = `<div class="pks-empty">Searching…</div>`;
     try {
-      const list = await HA.searchPacks(q, { limit: 80 });
+      const list = await HA.searchPacks(q);
       if (tok !== habPackSearchTok) return;
       habRenderPackResults(list, q);
     } catch (e) {
@@ -3373,15 +3399,25 @@ button.prom{font-weight:700;outline:2px solid var(--acc);outline-offset:-2px}but
     if (q0.trim()) await habRunPackSearch(q0);
   }
   let habMainPackTok = 0, habMainPackT = 0;
-  function habPackHitHtml(p) {
+  function habPackHitEl(p) {
     const kind = packKindLabel(p.kind === 'gordon' && p.race ? 'pet' : p.kind);
     const title = p.furniName || p.name;
     const sub = p.kind === 'furni' ? p.name + (p.typeId != null ? ' · #' + p.typeId : '') : kind + (p.revision ? ' · r' + p.revision : '');
-    const ico = p.icon
-      ? '<img class="pks-ico" loading="lazy" decoding="async" alt="" src="' + esc(p.icon) + '" onerror="this.hidden=true;if(this.nextElementSibling)this.nextElementSibling.hidden=false">'
-        + '<div class="pks-ph" hidden>' + esc((p.name || '?').slice(0, 2)) + '</div>'
-      : '<div class="pks-ph">' + esc((kind || '?').slice(0, 2)) + '</div>';
-    return '<div class="fi pkhit" data-pack="' + esc(p.id) + '" data-url="' + esc(p.url || '') + '" title="' + esc(p.url || p.id) + '">' + ico + '<span class="pkhit-t">' + esc(title) + '</span><span class="legend">' + esc(sub) + '</span></div>';
+    const row = document.createElement('div');
+    row.className = 'fi pkhit';
+    row.dataset.pack = p.id;
+    row.dataset.url = p.url || '';
+    row.title = p.url || p.id;
+    for (const el of habPackIconEls(p, kind)) row.appendChild(el);
+    const t = document.createElement('span');
+    t.className = 'pkhit-t';
+    t.textContent = title;
+    const lg = document.createElement('span');
+    lg.className = 'legend';
+    lg.textContent = sub;
+    row.appendChild(t);
+    row.appendChild(lg);
+    return row;
   }
   function habMainPacks(q) {
     const tok = ++habMainPackTok; clearTimeout(habMainPackT);
@@ -3389,14 +3425,25 @@ button.prom{font-weight:700;outline:2px solid var(--acc);outline-offset:-2px}but
     if (!on || !q || (q.length < 2 && !/^\d+$/.test(q)) || !HA || !HA.searchPacks || habS.mode === 'search') return;
     habMainPackT = setTimeout(async () => {
       let list;
-      try { list = await HA.searchPacks(q, { limit: 40 }); } catch { return; }
+      try { list = await HA.searchPacks(q); } catch { return; }
       if (tok !== habMainPackTok || habS.mode === 'search' || !$('hPacks').checked) return;
       if ($('hQ').value.trim().toLowerCase() !== q || !list || !list.length) return;
       const box = $('hFiles');
       const empty = box.querySelector(':scope > .empty'); if (empty) empty.remove();
-      let h = '<div class="grp">Packs <span class="legend">(' + list.length + ')</span></div>';
-      for (const p of list) { habS.items.push({ b: p.id, n: '', pack: true, url: p.url }); h += habPackHitHtml(p); }
-      box.insertAdjacentHTML('beforeend', h);
+      const frag = document.createDocumentFragment();
+      const grp = document.createElement('div');
+      grp.className = 'grp';
+      grp.append('Packs ');
+      const cnt = document.createElement('span');
+      cnt.className = 'legend';
+      cnt.textContent = '(' + list.length + ')';
+      grp.appendChild(cnt);
+      frag.appendChild(grp);
+      for (const p of list) {
+        habS.items.push({ b: p.id, n: '', pack: true, url: p.url });
+        frag.appendChild(habPackHitEl(p));
+      }
+      box.appendChild(frag);
     }, 180);
   }
   let habIdxRun = 0;

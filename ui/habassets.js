@@ -570,44 +570,82 @@
     };
   }
 
-  // ---- search packs by name (furnidata first - find furni without ever seeing it) ----
+  // ---- search packs by name (all sources, ranked by match quality) ----
+  function packMatchRank(text, q) {
+    if (!text) return 99;
+    const low = String(text).toLowerCase();
+    if (low === q) return 0;
+    if (low.startsWith(q)) return 2;
+    const idx = low.indexOf(q);
+    if (idx < 0) return 99;
+    const prev = low.charCodeAt(idx - 1);
+    if (prev === 95 || prev === 45 || prev === 32 || prev === 46 || prev === 47) return 4;
+    return 6;
+  }
+  function rankPack(pack, q, numeric) {
+    const stemRank = packMatchRank(pack.name, q);
+    const titleRank = pack.furniName ? packMatchRank(pack.furniName, q) + 1 : 99;
+    const idRank = numeric && (String(pack.typeId) === q || String(pack.petTypeId) === q) ? 1 : 99;
+    return Math.min(stemRank, titleRank, idRank);
+  }
   async function searchPacks(q, opts = {}) {
     q = String(q || '').trim().toLowerCase();
-    const numeric = /^\d+$/.test(q);
-    if (!q || (q.length < 2 && !numeric)) return [];
-    const limit = opts.limit || 60;
-    const out = [];
+    const qStem = q.endsWith('.hab') && q.length > 4 ? q.slice(0, -4) : q;
+    const numeric = /^\d+$/.test(qStem);
+    if (!qStem || (qStem.length < 2 && !numeric)) return [];
+    const limit = opts && opts.limit > 0 ? opts.limit : 0;
     const he = HE();
     await Promise.all([ensureFurnidata().catch(() => null), ensureFigureMap().catch(() => null), ensureBases().catch(() => null)]);
-    // Furni first - sync pack build (no per-item await) so search stays snappy.
-    // Dedupe by base .hab id (color variants share one pack).
-    const seenPack = new Set();
+    // Collect all matches across furni, UI bundles, pets, and figure libs before ranking.
+    // Dedupe by pack id so color variants share one pack and keep the best match rank.
+    const scored = [];
+    const byPackId = new Map();
+    const addPack = (pack, extraRank) => {
+      if (!pack || !pack.id) return;
+      const r = Math.min(rankPack(pack, qStem, numeric), extraRank == null ? 99 : extraRank);
+      const prev = byPackId.get(pack.id);
+      if (prev) {
+        if (r < prev.rank) prev.rank = r;
+        return;
+      }
+      const entry = { pack, rank: r, nameLow: String(pack.name || '').toLowerCase() };
+      byPackId.set(pack.id, entry);
+      scored.push(entry);
+    };
     for (const rec of furniByClass.values()) {
-      if (rec.classname.toLowerCase().includes(q) || (rec.name && rec.name.toLowerCase().includes(q)) || String(rec.id) === q) {
-        const pack = packFromFurniRec(rec);
-        if (pack && !seenPack.has(pack.id)) {
-          seenPack.add(pack.id);
-          out.push(pack);
+      const cnLow = rec.classname.toLowerCase();
+      const nmLow = rec.name ? rec.name.toLowerCase() : '';
+      const idHit = numeric && String(rec.id) === qStem;
+      if (cnLow.includes(qStem) || (nmLow && nmLow.includes(qStem)) || idHit) {
+        const base = furniBaseName(rec.classname);
+        const pid = 'f:' + base;
+        const prev = byPackId.get(pid);
+        if (prev) {
+          const r = Math.min(packMatchRank(base, qStem), nmLow ? packMatchRank(nmLow, qStem) + 1 : 99, idHit ? 1 : 99);
+          if (r < prev.rank) prev.rank = r;
+        } else {
+          const pack = packFromFurniRec(rec);
+          addPack(pack, idHit ? 1 : 99);
         }
       }
-      if (out.length >= limit) return out;
     }
     if (he && he.BUNDLES) {
       for (const b of he.BUNDLES) {
-        if (b.toLowerCase().includes(q)) out.push({ kind: 'ui', id: b, name: b, label: b, url: he.bundleUrl && he.bundleUrl(b) });
-        if (out.length >= limit) return out;
+        if (b.toLowerCase().includes(qStem)) addPack({ kind: 'ui', id: b, name: b, label: b, url: he.bundleUrl && he.bundleUrl(b) });
       }
-    }
-    for (const lib of libIndex) {
-      if (lib.toLowerCase().includes(q)) out.push(gordonPack(lib));
-      if (out.length >= limit) return out;
     }
     for (let i = 0; i < petRaces.length; i++) {
       const race = petRaces[i];
-      if (race.toLowerCase().includes(q) || String(i) === q) out.push(gordonPack(race, { petTypeId: i, race }));
-      if (out.length >= limit) return out;
+      if (race.toLowerCase().includes(qStem) || (numeric && String(i) === qStem)) {
+        addPack(gordonPack(race, { petTypeId: i, race }));
+      }
     }
-    return out;
+    for (const lib of libIndex) {
+      if (lib.toLowerCase().includes(qStem)) addPack(gordonPack(lib));
+    }
+    scored.sort((a, b) => a.rank - b.rank || a.nameLow.length - b.nameLow.length || (a.nameLow < b.nameLow ? -1 : a.nameLow > b.nameLow ? 1 : 0));
+    const out = scored.map(x => x.pack);
+    return limit ? out.slice(0, limit) : out;
   }
 
   function pushId(ids, v) {
