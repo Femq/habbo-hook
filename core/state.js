@@ -334,18 +334,54 @@
   }
   function snapshotRoom() { return { id: room.id, name: room.name, ownerId: room.ownerId, ownerName: room.ownerName, visit: room.visit, enteredAt: room.enteredAt, objectsLoaded: !!room.objectsLoaded, userCount: room.users.size }; }
   // ---- per-visit packet buffer (C6) ----
-  const SNAP = new Set(['OpenConnection', 'RoomReady', 'RoomEntryInfo', 'HeightMap', 'FloorHeightMap', 'HeightMapUpdate', 'Objects', 'ObjectAdd', 'ObjectRemove', 'ObjectRemoveMultiple',
-    'ObjectUpdate', 'ObjectDataUpdate', 'ObjectsDataUpdate', 'SlideObjectBundle', 'WiredMovements', 'FurniRecolorUpdate', 'Items', 'ItemAdd',
-    'ItemRemove', 'ItemUpdate', 'ItemDataUpdate', 'VariableFxStatus', 'VariableFxStatusRemoved', 'VariableFxConfigs', 'VariableFxConfigsRemoved',
-    'WiredPermissions', 'YouAreController', 'YouAreNotController', 'YouAreOwner', 'Users', 'UserRemove', 'GetGuestRoomResult']);
+  const BOOT = new Set([
+    'OpenConnection', 'RoomReady', 'RoomEntryInfo', 'FloorHeightMap', 'HeightMap',
+    'RoomEntryTile', 'RoomVisualizationSettings', 'Objects', 'Items',
+    'YouAreController', 'YouAreNotController', 'YouAreOwner', 'WiredPermissions', 'GetGuestRoomResult',
+  ]);
+  const SESSION_BOOT = new Set(['BuildersClubSubscriptionStatus', 'UserObject']);
+  const SNAP = new Set([
+    'HeightMapUpdate', 'ObjectAdd', 'ObjectRemove', 'ObjectRemoveMultiple',
+    'ObjectUpdate', 'ObjectDataUpdate', 'ObjectsDataUpdate', 'SlideObjectBundle', 'WiredMovements', 'FurniRecolorUpdate',
+    'ItemAdd', 'ItemRemove', 'ItemUpdate', 'ItemDataUpdate',
+    'VariableFxStatus', 'VariableFxStatusRemoved', 'VariableFxConfigs', 'VariableFxConfigsRemoved',
+    'Users', 'UserRemove',
+  ]);
   const INV = new Set(['FurniList', 'FurniListAddOrUpdate', 'FurniListRemove', 'FurniListRemoveMultiple', 'FurniListInvalidate']);
   const SNAP_CAP = 30000, INV_CAP = 400;
   let snap = [], inv = [];
+  const boot = new Map();
+  const sessionBoot = new Map();
+  function packetRoomId(name, data) {
+    try {
+      const { rd } = rdr(data);
+      if (name === 'OpenConnection') return rd('i');
+      if (name === 'RoomReady') { rd('s'); return rd('i'); }
+    } catch {}
+    return null;
+  }
   function keep(e, n) {
     const r = { seq: e.seq, t: e.t, dir: e.dir, h: e.h, name: n, data: e.data };
-    if (SNAP.has(n)) {
-      if (n === 'OpenConnection' || n === 'RoomReady') { if (!snap.length || snap[0].name !== 'OpenConnection' || n === 'OpenConnection') snap = []; }
-      snap.push(r); if (snap.length > SNAP_CAP) snap.splice(1, snap.length - SNAP_CAP);
+    if (SESSION_BOOT.has(n)) {
+      sessionBoot.set(n, r);
+    } else if (BOOT.has(n)) {
+      if (n === 'OpenConnection') {
+        snap = []; boot.clear();
+      } else if (n === 'RoomReady') {
+        const oc = boot.get('OpenConnection');
+        const ocId = oc ? packetRoomId('OpenConnection', oc.data) : null;
+        const rrId = packetRoomId('RoomReady', e.data);
+        if (boot.has('RoomReady') || boot.has('FloorHeightMap') || boot.has('Objects') || (oc && ocId != null && rrId != null && ocId !== rrId)) {
+          snap = []; boot.clear();
+        }
+      } else if (n === 'YouAreController') {
+        boot.delete('YouAreNotController');
+      } else if (n === 'YouAreNotController') {
+        boot.delete('YouAreController');
+      }
+      boot.set(n, r);
+    } else if (SNAP.has(n)) {
+      snap.push(r); if (snap.length > SNAP_CAP) snap.splice(0, snap.length - SNAP_CAP);
     } else if (INV.has(n)) {
       if (n === 'FurniList') { try { if (new DataView(e.data.buffer, e.data.byteOffset, e.data.byteLength).getInt32(4) === 0) inv = []; } catch {} }
       inv.push(r); if (inv.length > INV_CAP) inv.splice(0, inv.length - INV_CAP);
@@ -353,11 +389,19 @@
   }
   function snapshot(names) {
     const want = names ? new Set([].concat(names)) : null;
-    return [...snap, ...inv].filter(r => !want || want.has(r.name)).sort((a, b) => a.seq - b.seq).map(r => ({ ...r, data: r.data.slice() }));
+    const seen = new Set();
+    const out = [];
+    for (const r of [...sessionBoot.values(), ...boot.values(), ...snap, ...inv]) {
+      if (seen.has(r.seq)) continue;
+      seen.add(r.seq);
+      if (want && !want.has(r.name)) continue;
+      out.push(r);
+    }
+    return out.sort((a, b) => a.seq - b.seq).map(r => ({ ...r, data: r.data.slice() }));
   }
-  function enter(id) {
+  function enter(id, force) {
     id = Number(id);
-    if (room.id === id && room.enteredAt && Date.now() - room.enteredAt < 4000) return;
+    if (!force && room.id === id) return;
     clearRoomData(); self.index = null;
     room.id = id; room.visit++; room.enteredAt = Date.now();
     const c = roomInfo.get(id) || {}; room.name = c.name || null; room.ownerId = c.ownerId ?? null; room.ownerName = c.ownerName || null;
@@ -370,17 +414,16 @@
   }
 
   const IN = {
-    OpenConnection(u8) { enter(rdr(u8).rd('i')); },
-    RoomReady(u8) { const { rd } = rdr(u8); rd('s'); enter(rd('i')); },
-    RoomEntryInfo(u8) { enter(rdr(u8).rd('i')); },
+    OpenConnection(u8) { enter(rdr(u8).rd('i'), true); },
+    RoomReady(u8) { const { rd } = rdr(u8); rd('s'); const id = rd('i'); enter(id, room.id !== id || room.objectsLoaded); },
+    RoomEntryInfo(u8) { const id = rdr(u8).rd('i'); if (room.id !== id) enter(id, false); },
     RoomForward() {},
-    CloseConnection() { leave(); snap = []; },
+    CloseConnection() { leave(); snap = []; boot.clear(); },
     GetGuestRoomResult(u8) {
-      const { rd } = rdr(u8); const enterRoom = rd('B'), id = rd('i'), name = rd('s'), ownerId = rd('i'), ownerName = rd('s');
+      const { rd } = rdr(u8); rd('B'); const id = rd('i'), name = rd('s'), ownerId = rd('i'), ownerName = rd('s');
       roomInfo.set(id, { name, ownerId, ownerName }); if (roomInfo.size > 300) roomInfo.delete(roomInfo.keys().next().value);
-      if (room.id === id || (enterRoom && room.id == null)) {
-        if (room.id == null) enter(id);
-        const changed = room.name !== name || room.ownerName !== ownerName;
+      if (room.id === id) {
+        const changed = room.name !== name || room.ownerId !== ownerId || room.ownerName !== ownerName;
         room.name = name; room.ownerId = ownerId; room.ownerName = ownerName;
         if (changed) emit('room', snapshotRoom());
       }
@@ -816,7 +859,11 @@
     if (e.dir === 'in' && e.by && e.by !== 'server') return;   // injected packets change only the client's view, not the tracked state
     if (e.dir === 'in') keep(e, n);
     const fn = (e.dir === 'in' ? IN : OUT)[n]; if (!fn) return;
-    try { fn(e.data); } catch (err) { console.debug('[habbo-hook] state: could not read ' + e.dir + ' ' + n, err && err.message); }
+    try { fn(e.data); } catch (err) {
+      const msg = '[habbo-hook] state: could not read ' + e.dir + ' ' + n;
+      if (n === 'Objects' || n === 'Items') console.warn(msg, err && err.message);
+      else console.debug(msg, err && err.message);
+    }
   }
   if (H && H.subscribe) H.subscribe(onEntry);
 
@@ -853,7 +900,7 @@
     nameOf, parseChat, classifyChat, WIRED_STYLE, BOT_STYLE, takeWhisperTarget, snapshot,
     _feed: onEntry,
     _reset() {
-      snap = []; inv = [];
+      snap = []; inv = []; boot.clear(); sessionBoot.clear();
       clearRoomData();
       room.id = null; room.name = null; room.ownerId = null; room.ownerName = null; room.visit = 0; room.enteredAt = null;
       roomInfo.clear(); self.id = self.name = self.index = null; friends.clear();

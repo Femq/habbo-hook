@@ -402,6 +402,108 @@ function runTests() {
   assert.strictEqual(state.isRoomReady(), false);
   assert.strictEqual(state.floorItems().length, 0);
 
+  // 14. Regression: RoomEntryInfo arriving > 4s after OpenConnection / GetGuestRoomResult preserves items & ready state
+  state._reset();
+  const realNow = Date.now;
+  let fakeNow = 1000000;
+  Date.now = () => fakeNow;
+  try {
+    feedIn('OpenConnection', new Writer().i(3001).bytes());
+    feedIn('GetGuestRoomResult', new Writer().B(true).i(3001).s('Slow Room').i(10).s('Alice').bytes());
+    feedIn('RoomReady', new Writer().s('model_s').i(3001).bytes());
+    const slowObj = new Writer().i(1).i(10).s('Alice').i(1);
+    writeFloorItem(slowObj, { id: 3101, typeId: 500, x: 2, y: 3, dir: 0, z: 0, ownerId: 10, stuff: { type: 0, state: 'ok' } });
+    feedIn('Objects', slowObj.bytes());
+    const slowItems = new Writer().i(1).i(10).s('Alice').i(1);
+    writeWallItem(slowItems, { id: 3201, typeId: 900, loc: ':w=1,1 l=2,3 l', state: 'on', ownerId: 10 });
+    feedIn('Items', slowItems.bytes());
+    assert.strictEqual(state.isRoomReady(), true);
+    assert.strictEqual(state.floorItems().length, 1);
+    assert.strictEqual(state.wallItems().length, 1);
+
+    // Advance wall clock by > 4 seconds before RoomEntryInfo arrives
+    fakeNow += 10000;
+    feedIn('RoomEntryInfo', new Writer().i(3001).B(true).bytes());
+    assert.strictEqual(state.room().id, 3001);
+    assert.strictEqual(state.room().name, 'Slow Room');
+    assert.strictEqual(state.isRoomReady(), true, 'RoomEntryInfo >4s must not wipe ready state');
+    assert.strictEqual(state.floorItems().length, 1, 'RoomEntryInfo >4s must preserve floorItems');
+    assert.strictEqual(state.wallItems().length, 1, 'RoomEntryInfo >4s must preserve wallItems');
+
+    // 15. Regression: same-room reload via OpenConnection or RoomReady within < 4s clears old room data cleanly
+    fakeNow += 500;
+    feedIn('OpenConnection', new Writer().i(3001).bytes());
+    assert.strictEqual(state.room().id, 3001);
+    assert.strictEqual(state.isRoomReady(), false, 'OpenConnection same-room reload clears objectsLoaded');
+    assert.strictEqual(state.floorItems().length, 0, 'OpenConnection same-room reload clears floorItems');
+    assert.strictEqual(state.wallItems().length, 0, 'OpenConnection same-room reload clears wallItems');
+
+    // Reload again after Objects loaded via RoomReady within < 4s
+    feedIn('RoomReady', new Writer().s('model_s').i(3001).bytes());
+    feedIn('Objects', slowObj.bytes());
+    assert.strictEqual(state.isRoomReady(), true);
+    assert.strictEqual(state.floorItems().length, 1);
+
+    fakeNow += 500;
+    feedIn('RoomReady', new Writer().s('model_s').i(3001).bytes());
+    assert.strictEqual(state.room().id, 3001);
+    assert.strictEqual(state.isRoomReady(), false, 'RoomReady same-room reload clears objectsLoaded');
+    assert.strictEqual(state.floorItems().length, 0, 'RoomReady same-room reload clears floorItems');
+  } finally {
+    Date.now = realNow;
+  }
+
+  // 16. Regression: SNAP_CAP overflow (> 30,000 packets) preserves pinned room bootstrap packets in snapshot()
+  state._reset();
+  feedIn('BuildersClubSubscriptionStatus', new Writer().i(3600).i(100).i(1000).bytes());
+  feedIn('OpenConnection', new Writer().i(4001).bytes());
+  feedIn('RoomReady', new Writer().s('model_big').i(4001).bytes());
+  feedIn('FloorHeightMap', new Writer().B(true).i(-1).s('000\r000').bytes());
+  feedIn('HeightMap', new Writer().i(3).i(6).u(0).u(0).u(0).u(0).u(0).u(0).bytes());
+  feedIn('RoomEntryTile', new Writer().i(0).i(0).i(2).bytes());
+  feedIn('RoomVisualizationSettings', new Writer().B(false).i(0).i(0).bytes());
+  feedIn('YouAreController', new Writer().i(4).bytes());
+  feedIn('YouAreOwner', new Uint8Array(0));
+  feedIn('WiredPermissions', new Writer().B(true).B(true).bytes());
+  const bigObj = new Writer().i(0).i(1);
+  writeFloorItem(bigObj, { id: 4101, typeId: 500, x: 0, y: 0, dir: 0, z: 0, ownerId: 10, stuff: { type: 0, state: '0' } });
+  feedIn('Objects', bigObj.bytes());
+  const bigItems = new Writer().i(0).i(1);
+  writeWallItem(bigItems, { id: 4201, typeId: 900, loc: ':w=0,0 l=1,1 l', state: '0', ownerId: 10 });
+  feedIn('Items', bigItems.bytes());
+
+  // Flood > 30,000 delta packets into snap
+  const deltaData = new Writer().i(4101).i(0).s('1').bytes();
+  const oduHeader = headerOf('in', 'ObjectDataUpdate');
+  for (let k = 0; k < 30100; k++) {
+    state._feed({ seq: seq++, t: 0, dir: 'in', h: oduHeader, data: deltaData });
+  }
+
+  const pinnedNames = [
+    'BuildersClubSubscriptionStatus', 'OpenConnection', 'RoomReady', 'FloorHeightMap', 'HeightMap',
+    'RoomEntryTile', 'RoomVisualizationSettings', 'YouAreController', 'YouAreOwner',
+    'WiredPermissions', 'Objects', 'Items',
+  ];
+  const pinnedSnap = state.snapshot(pinnedNames);
+  const pinnedSet = new Set(pinnedSnap.map(p => p.name));
+  for (const name of pinnedNames) {
+    assert.ok(pinnedSet.has(name), 'SNAP_CAP overflow must preserve ' + name);
+  }
+
+  // 17. Regression: Direct room switch via RoomReady without OpenConnection clears previous room's snap/boot
+  const prevAdd = new Writer();
+  writeFloorItem(prevAdd, { id: 4999, typeId: 500, x: 1, y: 1, dir: 0, z: 0, ownerId: 10, stuff: { type: 0, state: 'x' } });
+  feedIn('ObjectAdd', prevAdd.bytes());
+  assert.ok(state.snapshot(['ObjectAdd']).length > 0);
+  assert.ok(state.snapshot(['FloorHeightMap']).length > 0);
+
+  feedIn('RoomReady', new Writer().s('model_next').i(4002).bytes());
+  assert.strictEqual(state.room().id, 4002);
+  assert.strictEqual(state.snapshot(['ObjectAdd']).length, 0, 'RoomReady room switch clears previous room snap');
+  assert.strictEqual(state.snapshot(['FloorHeightMap', 'Objects', 'Items', 'YouAreController']).length, 0, 'RoomReady room switch clears previous room boot');
+  assert.strictEqual(state.snapshot(['RoomReady']).length, 1, 'RoomReady room switch keeps new RoomReady');
+  assert.strictEqual(state.snapshot(['BuildersClubSubscriptionStatus']).length, 1, 'RoomReady room switch preserves sessionBoot');
+
   off();
   console.log('core state (API 8): all ok');
 }
