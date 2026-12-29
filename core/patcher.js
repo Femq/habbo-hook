@@ -1,6 +1,6 @@
 // Build-agnostic patcher for the classic-js HabboAirLauncher.browser.js.
 (() => {
-  const PATCH_VERSION = 18;
+  const PATCH_VERSION = 19;
 
   const HOTELS = ['habbo.com', 'habbo.fi', 'habbo.com.br', 'habbo.es', 'habbo.de', 'habbo.fr', 'habbo.it', 'habbo.nl', 'habbo.com.tr'];
   const LAUNCHER_RE = /^https:\/\/images\.habbo\.(?:com|fi|com\.br|es|de|fr|it|nl|com\.tr)\/habbo-clients\/classic-js\/[\w.-]+\/((\d+)_classic-js-([0-9a-f]+))\/habbo-air\/HabboAirLauncher\.browser\.js(?:[?#].*)?$/;

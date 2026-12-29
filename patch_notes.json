@@ -75,5 +75,10 @@
                   "Plugin API 8 (core room state): tracks room floor items, wall items, furnidata, and Wired Variable FX once in the background (api.floorItems(), api.wallItems(), api.furniMeta(), api.variableFx(), api.isRoomReady(), and live events). Built-in Presets and Build Tools now use it, while existing Store plugins and raw packet handlers keep working unchanged.",
                   "Plugin Studio improvements: added a built-in ? API quick reference, updated starter templates (including a new Room Furni template), and aligned Ctrl+Enter / Ctrl+S shortcut hints.",
                   "Habbo build 145 built-in & fixes: added the built-in header table for 145_classic-js-2b526329cb8c (keeping builds 140 and 145 plus automatic mapping for future builds), removed older unused build tables, and fixed Admin Mode room-change resets."
+              ],
+    "1.5.5":  [
+                  "Habbo client build 149 support: added the built-in packet table for 149_classic-js-0e4320313ac1 (keeping builds 147 and 149), including the new Classic Avatar session switching packets.",
+                  "Presets: added support for the new Wired UI boxes (wf_ui_*: Notification, Warning, Confirmation, Keyboard and Cutscene Options), saved and restored with the room.",
+                  "Fixed Room screenshot and the room hook showing as unavailable on client builds 147 and 149 when an older cached adaptation was reused. Cached adaptations are refreshed automatically, which also restores plugins that need the room hook, such as DOOM TV."
               ]
 }
